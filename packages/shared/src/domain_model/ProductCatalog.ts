@@ -104,6 +104,23 @@ export function itemize(state: ItemizeState, entitlements: ElectionEntitlements)
         .map(({ product, quantity }) => catalogLineItem(product, quantity));
 }
 
+// What a cart costs, in cents
+export function cartTotal(lineItems: Pick<CartLineItem, 'quantity' | 'unit_amount'>[]): number {
+    return lineItems.reduce((total, { quantity, unit_amount }) => total + quantity * unit_amount, 0);
+}
+
+// The election's entitlements once a cart is paid for and fulfilled
+export function entitlementsAfter(
+    entitlements: ElectionEntitlements,
+    lineItems: Pick<CartLineItem, 'entitlement_type' | 'quantity' | 'unit_entitlement'>[],
+): ElectionEntitlements {
+    const after = { ...entitlements };
+    lineItems.forEach(({ entitlement_type, quantity, unit_entitlement }) => {
+        after[entitlement_type] += quantity * unit_entitlement;
+    });
+    return after;
+}
+
 type SummaryLineItem = Pick<CartLineItem, 'entitlement_type' | 'quantity' | 'unit_entitlement'>;
 
 // How much of each entitlement the line items add, summed across lines of the same type
@@ -128,10 +145,10 @@ export function checkoutSummary(title: string, lineItems: SummaryLineItem[], ent
 }
 
 // The receipt's summary line, e.g. 'Voter limit increased from 100 to 700 for election "Board Election 2027".'
-// `entitlementsAfter` is read once the grant has committed, so "from" is exact even if another
+// `granted` is read once the grant has committed, so "from" is exact even if another
 // checkout was paid in between (unlike checkoutSummary's, which is computed before payment).
-export function grantedSummary(title: string, lineItems: SummaryLineItem[], entitlementsAfter: ElectionEntitlements): string {
+export function grantedSummary(title: string, lineItems: SummaryLineItem[], granted: ElectionEntitlements): string {
     const changes = addedEntitlements(lineItems).map(([type, amount]) =>
-        productCatalog[type].describeGranted(entitlementsAfter[type] - amount, entitlementsAfter[type]));
+        productCatalog[type].describeGranted(granted[type] - amount, granted[type]));
     return `${changes.join('; ')} for election "${shortTitle(title)}".`;
 }
