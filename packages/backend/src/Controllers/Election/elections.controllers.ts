@@ -12,6 +12,7 @@ import { ElectionRoll } from '@equal-vote/star-vote-shared/domain_model/Election
 import { sharedConfig } from '@equal-vote/star-vote-shared/config';
 import { hashString } from '../controllerUtils';
 import { Conflict } from '@curveball/http-errors';
+import { getElectionEntitlements } from './entitlementUtils';
 
 const ElectionsModel =  ServiceLocator.electionsDb();
 const accountService = ServiceLocator.accountService();
@@ -212,7 +213,9 @@ const returnElection = async (req: IElectionRequest, res: Response, _next: NextF
     res.json({
         election: election,
         precinctFilteredElection: getPrecinctFilteredElection(election, roll),
-        voterAuth: { authorized_voter: voterAuthorization.authorized_voter, has_voted: voterAuthorization.has_voted, required: voterAuthorization.required, roles: req.user_auth.roles, permissions: req.user_auth.permissions }
+        voterAuth: { authorized_voter: voterAuthorization.authorized_voter, has_voted: voterAuthorization.has_voted, required: voterAuthorization.required, roles: req.user_auth.roles, permissions: req.user_auth.permissions },
+        // Admin-only: entitlements describe what the election has paid for, which voters have no need to see
+        ...(canEdit && { entitlements: await getElectionEntitlements(election.election_id, req) }),
     })
 }
 
