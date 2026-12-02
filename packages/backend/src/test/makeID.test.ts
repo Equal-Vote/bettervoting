@@ -9,8 +9,9 @@ describe('makeID', () => {
 
     it('keeps the prefix, length and alphabet', () => {
         for (let i = 0; i < 200; i++) {
-            expect(makeID(ID_PREFIXES.VOTER, ID_LENGTHS.VOTER)).toMatch(new RegExp(`^v-[${ALPHABET}]{8}$`));
+            expect(makeID(ID_PREFIXES.VOTER, ID_LENGTHS.VOTER)).toMatch(new RegExp(`^v-[${ALPHABET}]{16}$`));
         }
+        expect(makeID(ID_PREFIXES.BALLOT, ID_LENGTHS.BALLOT)).toMatch(new RegExp(`^b-[${ALPHABET}]{8}$`));
         expect(makeID('', 5)).toMatch(new RegExp(`^[${ALPHABET}]{5}$`));
         expect(makeID('', 0)).toBe('');
     });

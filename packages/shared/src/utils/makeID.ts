@@ -1,7 +1,10 @@
 // Recommended lengths for different ID types
 export const ID_LENGTHS = {
   BALLOT: 8,     // b-12345678
-  VOTER: 8,      // v-12345678
+  // A voter ID is a secret that lets its holder vote, so it is long enough that guessing
+  // one is hopeless: 24^16 is about 10^22 possibilities. IDs made before this was raised
+  // from 8 stay valid; nothing checks an ID's length.
+  VOTER: 16,     // v-1234567812345678
   CANDIDATE: 3,  // c-123
   RACE: 3,       // r-123
   ELECTION: 6,   // e-123456
