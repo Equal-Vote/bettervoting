@@ -53,6 +53,13 @@ test('Full Runthrough', async ({ page }) => {
 	const rankEight = page.getByRole('button', { name: '8 ranks' });
 	await rankEight.click();
 	await expect(rankEight).toHaveAttribute('aria-pressed', 'true');
+	// Editor-created elections start with preliminary results off; turn them on so
+	// the results check at the end can see the winner.
+	const prelimResults = page.getByRole('switch', { name: /Show Preliminary Results/ });
+	await expect(prelimResults).not.toBeChecked();
+	await prelimResults.click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Submit' }).click();
+	await expect(prelimResults).toBeChecked();
 
 	// Adding Race 1
 	await page.getByRole('link', { name: 'Build Ballot' }).click();
