@@ -37,11 +37,32 @@ export function writeInCandidateName(candidateId: string): string {
 // Removing vowels to avoid spelling real words in IDS (especially don't want curse words)
 // also removing o/0 and 1/l to avoid confusion if someone was manually copying the 
 // https://stackoverflow.com/questions/956556/is-it-irrational-to-sanitize-random-character-strings-for-curse-words
+//
+// Some of these IDs are secrets: a voter ID is all it takes to cast that voter's ballot.
+// So the characters come from the platform's cryptographic random source (Web Crypto,
+// present in browsers and in Node), never Math.random(), whose output can be predicted
+// from earlier output.
+const ID_ALPHABET = 'bcdfghjkmpqrtvwxy2346789';
+// A random byte is one of 256 values and the alphabet has 24 characters, so `byte % 24`
+// alone would pick the first 16 characters slightly more often. Bytes at or above the
+// largest multiple of 24 that fits in a byte (240) are thrown away instead.
+const ID_BYTE_LIMIT = 256 - (256 % ID_ALPHABET.length);
+
+// This package compiles without the DOM or Node type libraries, so the one function
+// used from Web Crypto is described here.
+const webCrypto = (globalThis as unknown as {
+  crypto: { getRandomValues(array: Uint8Array): Uint8Array }
+}).crypto;
+
 function generateRandomPart(length: number): string {
-  const options = 'bcdfghjkmpqrtvwxy2346789';
-  return [...Array(length)]
-    .map(() => options.charAt(Math.floor(Math.random()*options.length)))
-    .join('');
+  let out = '';
+  while (out.length < length) {
+    const bytes = webCrypto.getRandomValues(new Uint8Array(length - out.length));
+    for (const byte of bytes) {
+      if (byte < ID_BYTE_LIMIT) out += ID_ALPHABET.charAt(byte % ID_ALPHABET.length);
+    }
+  }
+  return out;
 }
 
 // Synchronous version for simple ID generation
