@@ -14,6 +14,7 @@ export const sharedConfig = {
         '29x62f': 28000, // FOSS United 2026 Election
         'g39cd2': 600, // AMPFA Union Poll #2 
         'cj3dhv': 600, // AMPFA Union Poll #3
+        'bmfh8k': 300, // Python 2027 Steering Election
     },
     TEMPORARY_ACCESS_HOURS: 10,
     CLASSIC_DOMAIN: 'https://classic.star.vote',
