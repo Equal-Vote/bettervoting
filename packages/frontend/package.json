@@ -23,7 +23,7 @@
     "react-dom": "^19.2.0",
     "react-easy-crop": "4.6.3",
     "react-i18next": "^17.0.0",
-    "react-router": "^7.18.2",
+    "react-router": "^7.18.5",
     "react-router-dom": "^7.18.2",
     "react-slot-counter": "^3.3.3",
     "recharts": "^3.8.1",
