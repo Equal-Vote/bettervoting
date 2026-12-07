@@ -5,6 +5,9 @@ import { ElectionSettings } from "@equal-vote/star-vote-shared/domain_model/Elec
 import { Race } from "@equal-vote/star-vote-shared/domain_model/Race";
 import { BallotSubmitType, NewBallot } from "@equal-vote/star-vote-shared/domain_model/Ballot";
 import crypto from "crypto";
+import jwt from "jsonwebtoken";
+import ServiceLocator from "../ServiceLocator";
+import Logger from "../Services/Logging/Logger";
 import testInputs from "./testInputs";
 import { TestHelper } from "./TestHelper";
 
@@ -53,7 +56,7 @@ const UPLOAD_BODY = {
 };
 const upload = (id: string) => th.postRequest(`/API/Election/${id}/uploadBallots`, UPLOAD_BODY, testInputs.user1token);
 
-const { publicKey } = crypto.generateKeyPairSync("rsa", {
+const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
     modulusLength: 2048,
     publicKeyEncoding: { type: "spki", format: "pem" },
     privateKeyEncoding: { type: "pkcs8", format: "pem" },
@@ -175,6 +178,84 @@ describe("allowed_submit_types: fixed once the election leaves draft", () => {
             settings: { ...created.election.settings, allowed_submit_types: ["submitted_via_browser"] },
         }, testInputs.user1token);
         expect(edited.statusCode).toBe(400);
+        th.testComplete();
+    });
+});
+
+describe("allowed_submit_types: ballots sent by an integration", () => {
+    // ServiceLocator is jest.mock()'d (see setupTests.ts). The mock AccountService only
+    // checks token signatures when `verify` is on, and these tests are about signatures.
+    const accountService = ServiceLocator.accountService() as unknown as { verify: boolean };
+    beforeAll(() => { accountService.verify = true; });
+    afterAll(() => { accountService.verify = false; });
+
+    const sign = (sub: string, key = privateKey) => jwt.sign({ sub }, key, { algorithm: "RS256" });
+    const botToken = sign("the-bot");
+    const vote = (id: string, customToken: string | null, tempId: string | null = null) =>
+        th.postRequest(`/API/Election/${id}/vote`, { ballot: BROWSER_BALLOT }, null, customToken, tempId);
+    // how the stored ballots were labelled, in the order they were cast
+    const storedSubmitTypes = async (id: string) => {
+        const ballots = await ServiceLocator.ballotsDb().getBallotsByElectionID(id, Logger.createContext("test"));
+        return (ballots ?? []).map(b => b.history?.[b.history.length - 1]?.action_type);
+    };
+    // one vote per voter id; for a signed vote the voter id is the token's sub
+    const makeBotElection = (allowed_submit_types?: BallotSubmitType[]): Election => {
+        const election = makeElection(allowed_submit_types);
+        return {
+            ...election,
+            auth_key: publicKey,
+            settings: { ...election.settings, voter_authentication: { voter_id: true } },
+        };
+    };
+
+    test("a bot-only election takes signed votes, one per signed voter, and nothing from the website", async () => {
+        const created = await th.createElection(makeBotElection(["submitted_via_integration"]), null, botToken);
+        expect(created.statusCode).toBe(200);
+        const id = created.election.election_id;
+
+        expect((await vote(id, sign("slack:T1:U1"))).statusCode).toBe(200);
+        expect((await vote(id, sign("slack:T1:U2"))).statusCode).toBe(200);
+        expect(await storedSubmitTypes(id)).toEqual(["submitted_via_integration", "submitted_via_integration"]);
+
+        // the same signed voter again
+        expect((await vote(id, sign("slack:T1:U1"))).statusCode).toBe(400);
+
+        // a website visitor, who is identified by a temp_id cookie
+        const fromWebsite = await vote(id, null, "v-website-visitor");
+        expect(fromWebsite.statusCode).toBe(400);
+        expect(fromWebsite.body.error).toContain("submitted_via_browser");
+
+        expect((await storedSubmitTypes(id)).length).toBe(2);
+        th.testComplete();
+    });
+
+    test("a token signed with some other key is refused", async () => {
+        const created = await th.createElection(makeBotElection(["submitted_via_integration"]), null, botToken);
+        const other = crypto.generateKeyPairSync("rsa", {
+            modulusLength: 2048,
+            publicKeyEncoding: { type: "spki", format: "pem" },
+            privateKeyEncoding: { type: "pkcs8", format: "pem" },
+        });
+        const res = await vote(created.election.election_id, sign("slack:T1:U1", other.privateKey));
+        expect(res.statusCode).toBe(401);
+        th.testComplete();
+    });
+
+    test("an election taking both labels each vote by how it arrived", async () => {
+        const created = await th.createElection(
+            makeBotElection(["submitted_via_browser", "submitted_via_integration"]), null, botToken);
+        const id = created.election.election_id;
+        expect((await vote(id, sign("slack:T1:U1"))).statusCode).toBe(200);
+        expect((await vote(id, null, "v-website-visitor")).statusCode).toBe(200);
+        expect(await storedSubmitTypes(id)).toEqual(["submitted_via_integration", "submitted_via_browser"]);
+        th.testComplete();
+    });
+
+    test("without the integration channel listed, a signed vote is a browser vote as before", async () => {
+        const created = await th.createElection(makeBotElection(undefined), null, botToken);
+        const id = created.election.election_id;
+        expect((await vote(id, sign("slack:T1:U1"))).statusCode).toBe(200);
+        expect(await storedSubmitTypes(id)).toEqual(["submitted_via_browser"]);
         th.testComplete();
     });
 });

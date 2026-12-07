@@ -8,8 +8,8 @@ import { OrderedVote, Vote } from "./Vote";
 //  - submitted_via_browser: a voter casts it on the website.
 //  - submitted_via_admin: an election admin uploads it.
 //  - submitted_via_integration: an external service (a discord bot, say) sends it, signed
-//    with the private key matching the election's auth_key. Nothing submits through it
-//    yet; electionValidation only lets an election with an auth_key allow it.
+//    with the private key matching the election's auth_key (see castVoteController).
+//    electionValidation only lets an election with an auth_key allow it.
 export const BALLOT_SUBMIT_TYPES = ['submitted_via_browser', 'submitted_via_admin', 'submitted_via_integration'] as const;
 export type BallotSubmitType = typeof BALLOT_SUBMIT_TYPES[number];
 

@@ -247,7 +247,14 @@ async function castVoteController(req: IElectionRequest, res: Response, _next: N
         throw new BadRequest("Election is not open");
     }
 
-    const event = await makeBallotEvent(req, targetElection, req.body.ballot, 'submitted_via_browser')
+    // A vote that arrives with a token signed by the election's auth_key comes from the
+    // integration holding that key. It counts as an integration ballot on an election that
+    // lists that channel; elsewhere it stays a browser ballot, as it was before channels existed.
+    const submitType: BallotSubmitType =
+        req.signed_by_election_key && allowsSubmitType(targetElection.settings, 'submitted_via_integration')
+            ? 'submitted_via_integration'
+            : 'submitted_via_browser';
+    const event = await makeBallotEvent(req, targetElection, req.body.ballot, submitType)
 
     event.userEmail = event.roll?.email ?? AccountService.extractUserFromRequest(req)?.email ?? req.body.receiptEmail;
 
