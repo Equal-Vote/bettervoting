@@ -227,7 +227,23 @@ test.describe('Add Voters', () => {
         // Share button is on Publish & Share page
         await page.getByRole('link', { name: 'Publish & Share' }).click();
         await expect(page.getByRole('button', { name: 'Share Election' })).toBeVisible();
-        await page.getByRole('link', { name: 'Live Ballot' }).click();
+        // Without a voter ID in this browser the ballot page refuses up front,
+        // instead of showing a ballot that would only be rejected at submit.
+        await page.goto(`/${electionId}/vote`);
+        await expect(page.getByRole('heading', { name: 'This ballot needs your personal voting link' })).toBeVisible();
+        await expect(page.getByLabel('I have read the instructions')).toHaveCount(0);
+        await page.getByRole('link', { name: 'Go to the election page' }).click();
+        await page.getByLabel('Voter ID').fill(voterIds[0]);
+        await page.getByRole('button', { name: 'Submit' }).click();
+        await page.getByRole('link', { name: 'Vote', exact: true }).click();
+        // The ballot says whose it is and offers a way out. "Not you?" forgets
+        // the voter ID and goes back to the election page.
+        await expect(page.getByText('Voting with your voter ID.')).toBeVisible();
+        await page.getByRole('button', { name: 'Not you?' }).click();
+        await expect(page.getByLabel('Voter ID')).toHaveValue('');
+        await page.goto(`/${electionId}/vote`);
+        await expect(page.getByRole('heading', { name: 'This ballot needs your personal voting link' })).toBeVisible();
+        await page.getByRole('link', { name: 'Go to the election page' }).click();
         await page.getByLabel('Voter ID').fill(voterIds[0]);
         await page.getByRole('button', { name: 'Submit' }).click();
         await page.getByRole('link', { name: 'Vote', exact: true }).click();

@@ -20,6 +20,7 @@ import DraftWarning from "../DraftWarning";
 import SupportBlurb from "../SupportBlurb";
 import ElectionStateWarning from "../ElectionStateWarning"
 import WriteInSection from "./WriteInSection"
+import { MissingVoterId, VotingAs } from "./VoterIdentity"
 import { NOTA_ID, makeWriteInCandidateId, isWriteInCandidate } from "@equal-vote/star-vote-shared/utils/makeID";
 
 // I'm using the icon codes instead of an import because there was padding I couldn't get rid of
@@ -84,7 +85,7 @@ function shuffle<T>(array: T[]): T[] {
 
 const VotePage = () => {
   const flags = useFeatureFlags();
-  const { precinctFilteredElection: election } = useElection()
+  const { precinctFilteredElection: election, voterAuth } = useElection()
   const authSession = useAuthSession()
   const makePages = ():IPage[] => {
     // generate ballot pages
@@ -111,11 +112,12 @@ const VotePage = () => {
   const { id } = useParams();
   const [pages, setPages] = useState(makePages());
   const navigate = useNavigate();
-  const voterId = atob(useCookie('voter_id', '')[0]);
+  const [voterIdCookie, setVoterIdCookie] = useCookie('voter_id', '');
+  const voterId = atob(voterIdCookie);
   const { data: rollData, makeRequest: fetchRoll } = useGetRoll(election.election_id, voterId);
   const [receiptEmail, setReceiptEmail] = useState(undefined);
   const [inputEmail, setInputEmail] = useState(undefined);
-  useEffect(() => { voterId && fetchRoll() }, [voterId]);
+  useEffect(() => { if (voterId) fetchRoll() }, [voterId]);
   useEffect(() => { setReceiptEmail(rollData?.electionRollEntry?.email ?? authSession.getIdField('email')) }, [authSession, rollData]);
   const [currentPage, setCurrentPage] = useState(0)
   const setInstructionsRead = () => {
@@ -241,6 +243,23 @@ const VotePage = () => {
   const {t} = useSubstitutedTranslation(election.settings.term_type)
 
 
+  // Elections with a voter list identify the voter by an ID kept in this browser.
+  // If the server doesn't see one (the link was opened in another browser, the
+  // cookie was dropped, or someone was sent this address directly), a ballot
+  // filled in here can only be refused, so say that before they fill it in.
+  // "Try again" reloads the page: the voter ID is read from the cookie once,
+  // when the page loads, so a reload is what picks up a link opened since.
+  const voterIdRequired = election.settings?.voter_authentication?.voter_id && election.settings.voter_access === 'closed';
+  if(election.state === 'open' && voterIdRequired && voterAuth && !voterAuth.authorized_voter){
+    return <Container disableGutters={true} maxWidth="sm">
+      <MissingVoterId t={t} electionId={election.election_id} onRetry={() => window.location.reload()} />
+    </Container>
+  }
+  const notMe = () => {
+    setVoterIdCookie(null);
+    window.location.assign(`/${election.election_id}`);
+  }
+
   if(pages.length == 0){
     return <Container disableGutters={true} maxWidth="sm"><h3>No races created for election</h3></Container>
   }
@@ -263,6 +282,8 @@ const VotePage = () => {
         state="archived"
         title="archived_warning.title"
         description="archived_warning.description"/>
+      {voterIdRequired && voterAuth?.authorized_voter &&
+        <VotingAs t={t} email={rollData?.electionRollEntry?.email} onNotMe={notMe} />}
       <BallotContext.Provider value={{
         instructionsRead: pages[currentPage].instructionsRead,
         setInstructionsRead: setInstructionsRead,
