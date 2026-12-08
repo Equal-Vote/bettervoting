@@ -287,6 +287,8 @@ results:
   vote_count: '{{n}} voters'
   # Shown under a race's result when one or more of its candidates withdrew
   withdrawn_note_one: '{{names}} withdrew and is not included in these results. Votes for them were ignored.'
+  unfilled_seats_note_one: 'Only {{remaining}} remained for {{seats}} seats, so {{count}} seat is unfilled.'
+  unfilled_seats_note_other: 'Only {{remaining}} remained for {{seats}} seats, so {{count}} seats are unfilled.'
   withdrawn_note_other: '{{names}} withdrew and are not included in these results. Votes for them were ignored.'
   method_context: 'Voting Method: {{voting_method}}'
   learn_link_text: How {{voting_method}} works

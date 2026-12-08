@@ -172,3 +172,86 @@ describe("Candidate withdrawal", () => {
         th.testComplete();
     });
 });
+
+// Withdrawals can leave a race with fewer candidates than seats. Every voting
+// method must still tabulate: whoever is left is elected and the other seats
+// go unfilled.
+describe("Withdrawing below the number of seats", () => {
+    const METHODS = ['STAR', 'STAR_PR', 'Approval', 'Plurality', 'RankedRobin', 'IRV', 'STV'] as const;
+    const NAMES = ['Alice', 'Bob', 'Cara', 'Dan'];
+    // one ballot's marks per candidate, valid for each kind of method
+    const marksFor = (method: typeof METHODS[number], ballot: number): (number | null)[] => {
+        if (method === 'Approval') return [[1, 1, 0, 0], [1, 0, 1, 0], [0, 1, 0, 1]][ballot];
+        if (method === 'Plurality') return [[1, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0]][ballot];
+        if (method === 'STAR' || method === 'STAR_PR') return [[5, 3, 1, 0], [4, 5, 0, 2], [0, 2, 5, 3]][ballot];
+        return [[1, 2, 3, 4], [2, 1, 4, 3], [4, 3, 1, 2]][ballot];
+    };
+
+    let election: Election;
+    const setWithdrawn = async (race_id: string, candidate_id: string) => {
+        const current = await th.fetchElectionById(election.election_id, testInputs.user1token);
+        const res = await th.postRequest(
+            `/API/Election/${election.election_id}/setCandidateWithdrawn`,
+            { expected_update_date: current.election?.update_date, race_id, candidate_id, withdrawn: true },
+            testInputs.user1token,
+        );
+        expect(res.statusCode).toBe(200);
+    };
+    const electedByRace = async () => {
+        const res = await th.getRequest(`/API/ElectionResult/${election.election_id}`, testInputs.user1token);
+        expect(res.statusCode).toBe(200);
+        return res.body.results.map((r: {elected: {name: string}[]}) => r.elected.map(c => c.name).sort());
+    };
+
+    test("create a three-seat race per voting method and cast ballots", async () => {
+        const response = await th.createElection({
+            ...makeElection('open'),
+            races: METHODS.map(voting_method => ({
+                race_id: voting_method,
+                title: `${voting_method} race`,
+                num_winners: 3,
+                voting_method,
+                candidates: NAMES.map((candidate_name, i) => ({ candidate_id: String(i), candidate_name })),
+            })) as Race[],
+        } as Election, testInputs.user1token);
+        expect(response.statusCode).toBe(200);
+        election = response.election;
+        for (let ballot = 0; ballot < 3; ballot++) {
+            const res = await th.submitBallot(
+                election.election_id,
+                {
+                    election_id: election.election_id,
+                    votes: METHODS.map(method => ({
+                        race_id: method,
+                        scores: marksFor(method, ballot).map((score, i) => ({ candidate_id: String(i), score })),
+                    })),
+                } as NewBallot,
+                testInputs.user1token,
+            );
+            expect(res.statusCode).toBe(200);
+        }
+        await waitForQueue();
+        for (const elected of await electedByRace()) expect(elected).toHaveLength(3);
+        th.testComplete();
+    }, 30000);
+
+    test("as many candidates as seats: everyone left is elected", async () => {
+        for (const method of METHODS) await setWithdrawn(method, '3');
+        for (const elected of await electedByRace()) expect(elected).toEqual(['Alice', 'Bob', 'Cara']);
+        th.testComplete();
+    });
+
+    test("fewer candidates than seats: everyone left is elected and a seat is unfilled", async () => {
+        for (const method of METHODS) await setWithdrawn(method, '2');
+        for (const elected of await electedByRace()) expect(elected).toEqual(['Alice', 'Bob']);
+        th.testComplete();
+    });
+
+    test("one candidate left, then none", async () => {
+        for (const method of METHODS) await setWithdrawn(method, '1');
+        for (const elected of await electedByRace()) expect(elected).toEqual(['Alice']);
+        for (const method of METHODS) await setWithdrawn(method, '0');
+        for (const elected of await electedByRace()) expect(elected).toEqual([]);
+        th.testComplete();
+    });
+});

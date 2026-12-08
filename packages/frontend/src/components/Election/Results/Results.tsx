@@ -463,9 +463,15 @@ export default function Results({ race, results }: {race: Race, results: Electio
   // Withdrawn candidates stay on the ballot but aren't tabulated, so they are
   // absent from `results` entirely. Say so, or their absence looks like a bug.
   const withdrawnNames = race.candidates.filter(c => c.withdrawn).map(c => c.candidate_name);
+  // Withdrawals can leave fewer candidates than seats; the backend then elects
+  // everyone left. Show the race with the seats that were actually filled, so
+  // no widget asks for a round that was never tabulated.
+  const seatsFilled = Math.min(race.num_winners, results.summaryData.candidates.length);
+  const unfilledSeats = race.num_winners - seatsFilled;
+  const tabulatedRace = unfilledSeats > 0 ? {...race, num_winners: seatsFilled} : race;
   
   return (
-    <RaceContextProvider race={race} results={results} t={t}>
+    <RaceContextProvider race={tabulatedRace} results={results} t={t}>
       <hr/>
       <Typography variant="h3" component="h3" sx={{marginBottom: 2}}>
           {((election?.title != race.title) || (election?.races.length > 1)) && race.title}
@@ -522,6 +528,7 @@ export default function Results({ race, results }: {race: Race, results: Electio
         {withdrawnNames.length > 0 &&
           <Typography component="p" className="withdrawnNote" sx={{color: '#808080', fontSize: '1rem', mb: 2}}>
             {t('results.withdrawn_note', {count: withdrawnNames.length, names: commaListFormatter.format(withdrawnNames)})}
+            {unfilledSeats > 0 && <>{' '}{t('results.unfilled_seats_note', {count: unfilledSeats, seats: race.num_winners, remaining: seatsFilled})}</>}
           </Typography>
         }
         </Box>
