@@ -56,6 +56,7 @@ type MilestoneType = 'ballots_milestone' | 'ballots_edited_milestone';
 export type HistoryEvent =
     | { type: 'state_change'; timestamp: string; from: string | null; to: string; audit_note?: string }
     | { type: 'preliminary_results_change'; timestamp: string; to: boolean; audit_note?: string }
+    | { type: 'candidate_withdrawal_change'; timestamp: string; race_title: string; candidate_name: string; to: boolean; audit_note?: string }
     | { type: 'ballots_milestone'; timestamp: string; count: number }
     | { type: 'ballots_edited_milestone'; timestamp: string; count: number }
     | { type: 'upload_ballots'; timestamp: string; count: number; audit_note?: string }
@@ -63,7 +64,13 @@ export type HistoryEvent =
 
 // The row shapes buildHistory needs — a structural subset of what the
 // electionDB / ballotDB / electionRollDB selects return.
-export type ElectionHistoryRow = { state: string; settings: { public_results?: boolean } | null; update_date: Date | string; audit_note?: string | null };
+export type ElectionHistoryRow = {
+    state: string;
+    settings: { public_results?: boolean } | null;
+    races?: { race_id: string; title: string; candidates: { candidate_id: string; candidate_name: string; withdrawn?: boolean }[] }[] | null;
+    update_date: Date | string;
+    audit_note?: string | null;
+};
 export type BallotHistoryRow = { ballot_id: string; update_date: Date | string; history?: BallotAction[] | null };
 export type RollHistoryRow = { history?: ElectionRollAction[] | null };
 
@@ -137,6 +144,8 @@ export const buildHistory = (
     // These are admin actions, not voter actions, so the exact timestamp is fine.
     let prevState: string | null = null;
     let prevPublicResults: boolean | null = null;
+    // `${race_id}:${candidate_id}` of every candidate withdrawn as of the previous row
+    let prevWithdrawn = new Set<string>();
     for (const row of electionRows) {
         const rowMs = parseUpdateMs(row.update_date);
         if (row.state !== prevState) {
@@ -152,6 +161,31 @@ export const buildHistory = (
                 rawMs: rowMs,
             });
         }
+        // Candidate withdrawals and reinstatements, read off the same version
+        // rows. Derived from the stored flag rather than from which endpoint
+        // wrote the row, so no write path can change it without showing up here.
+        const withdrawn = new Set<string>();
+        for (const race of row.races ?? []) {
+            for (const candidate of race.candidates ?? []) {
+                const key = `${race.race_id}:${candidate.candidate_id}`;
+                const isWithdrawn = !!candidate.withdrawn;
+                if (isWithdrawn) withdrawn.add(key);
+                if (isWithdrawn !== prevWithdrawn.has(key)) {
+                    pairs.push({
+                        event: {
+                            type: 'candidate_withdrawal_change',
+                            timestamp: msToIso(rowMs),
+                            race_title: race.title,
+                            candidate_name: candidate.candidate_name,
+                            to: isWithdrawn,
+                            ...withNote(row.audit_note),
+                        },
+                        rawMs: rowMs,
+                    });
+                }
+            }
+        }
+        prevWithdrawn = withdrawn;
         prevState = row.state;
         prevPublicResults = publicResults;
     }

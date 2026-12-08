@@ -20,6 +20,7 @@ import {
     getSandboxResults,
     setOpenState,
     setPublicResults,
+    setCandidateWithdrawn,
     sendEmailsController,
     queryElections,
     claimElection,
@@ -73,7 +74,8 @@ electionsRouter.get('/Election/:id', asyncHandler(returnElection));
  *         description: |
  *           Sequence of events that have occurred at or after the moment the
  *           election was finalized. Event types are state_change,
- *           preliminary_results_change, ballots_milestone, upload_ballots,
+ *           preliminary_results_change, candidate_withdrawal_change,
+ *           ballots_milestone, upload_ballots,
  *           ballots_edited_milestone, and voter_id_revealed. Designed so that
  *           close/reopen patterns, admin ballot uploads, and break-glass voter
  *           ID reveals are publicly visible. Ballot-related events are
@@ -592,6 +594,62 @@ electionsRouter.post('/Election/:id/finalize',asyncHandler(finalizeElection))
  *       404:
  *         description: Election not found */
 electionsRouter.post('/Election/:id/setPublicResults',asyncHandler(setPublicResults))
+
+/**
+ * @swagger
+ * /Election/{id}/setCandidateWithdrawn:
+ *   post:
+ *     summary: Mark a candidate as withdrawn, or reinstate them
+ *     description: |
+ *       A withdrawn candidate stays on the ballot voters see but is left out of
+ *       tabulation: every mark for them is ignored, as if they had never been a
+ *       candidate. Only available once the election is finalized (in a draft,
+ *       delete the candidate instead). Requires canEditElectionState. The change
+ *       is recorded in the audit log.
+ *     tags: [Elections]
+ *     security:
+ *      - ApiKeyAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The election ID
+ *     requestBody:
+ *      content:
+ *        application/json:
+ *          schema:
+ *            type: object
+ *            required: [race_id, candidate_id, withdrawn, expected_update_date]
+ *            properties:
+ *                race_id:
+ *                  type: string
+ *                candidate_id:
+ *                  type: string
+ *                withdrawn:
+ *                  type: boolean
+ *                expected_update_date:
+ *                  type: string
+ *                audit_note:
+ *                  type: string
+ *                  description: Optional explanation shown in the public audit log (max 1000 characters)
+ *     responses:
+ *       200:
+ *         description: Candidate updated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 election:
+ *                   type: object
+ *                   $ref: '#/components/schemas/Election'
+ *       400:
+ *         description: Election is still a draft, the race or candidate doesn't exist, or the candidate is already in the requested state
+ *       404:
+ *         description: Election not found */
+electionsRouter.post('/Election/:id/setCandidateWithdrawn',asyncHandler(setCandidateWithdrawn))
 
  /** 
  * @swagger

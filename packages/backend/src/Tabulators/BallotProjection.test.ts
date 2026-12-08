@@ -243,6 +243,51 @@ describe("BallotProjection matches the verbose projection", () => {
         });
     });
 
+    // A withdrawn candidate stays in race.candidates (voters still see them) but
+    // must be tabulated exactly as if they had never been listed: same result as
+    // the reference projection of the race without them, where their marks fall
+    // through as scores for nobody.
+    methods.forEach(voting_method => {
+        test(`${voting_method}: a withdrawn candidate is tabulated as if never listed`, async () => {
+            const num_winners = voting_method === 'STV' || voting_method === 'STAR_PR' ? 2 : 1;
+            const race = makeRace({race_id: 'r0', voting_method, candidateNames: ['Allison', 'Bill', 'Carmen', 'Doug'], num_winners});
+            const ballots = generateBallots(race, 200, 47);
+            const withdrawnRace: Race = {
+                ...race,
+                candidates: race.candidates.map(c => c.candidate_name === 'Carmen' ? {...c, withdrawn: true} : c),
+            };
+            const withoutCarmen: Race = {...race, candidates: race.candidates.filter(c => c.candidate_name !== 'Carmen')};
+
+            const reference = referenceProjection(withoutCarmen, ballots);
+            const [projection] = await projectBallots([withdrawnRace], asStream(ballots));
+
+            expect(projection.withdrawnCandidates.map(c => c.candidate_name)).toEqual(['Carmen']);
+            expect(projection.candidates.map(c => c.name)).toEqual(['Allison', 'Bill', 'Doug']);
+            expect(projection.candidates).toEqual(reference.candidates);
+            const candidates = projection.candidates;
+            const cvr = projection.takeRawVotes();
+            expect(cvr).toEqual(reference.cvr);
+            cvr.forEach(vote => expect('c-Carmen' in vote.marks).toBe(false));
+
+            const tabulate = VotingMethods[voting_method];
+            const expected = tabulate(reference.candidates, reference.cvr, num_winners, SETTINGS);
+            const actual = tabulate(candidates, cvr, num_winners, SETTINGS);
+            expect(JSON.stringify(actual)).toEqual(JSON.stringify(expected));
+        });
+    });
+
+    test("a ballot that only marked the withdrawn candidate is left with no marks", async () => {
+        const race = makeRace({race_id: 'r0', voting_method: 'STAR', candidateNames: ['Allison', 'Bill', 'Carmen']});
+        race.candidates[2].withdrawn = true;
+        const ballots: BallotVotes[] = [
+            {votes: [{race_id: 'r0', scores: [{candidate_id: 'c-Carmen', score: 5}]}]},
+            {votes: [{race_id: 'r0', scores: [{candidate_id: 'c-Allison', score: 4}, {candidate_id: 'c-Carmen', score: 5}]}]},
+        ];
+        const [projection] = await projectBallots([race], asStream(ballots));
+        const cvr = projection.takeRawVotes();
+        expect(cvr.map(v => v.marks)).toEqual([{}, {'c-Allison': 4}]);
+    });
+
     test("multi-race ballots project independently", async () => {
         const races = [
             makeRace({race_id: 'r0', voting_method: 'STAR', candidateNames: ['Allison', 'Bill']}),

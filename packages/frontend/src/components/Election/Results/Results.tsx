@@ -460,6 +460,9 @@ export default function Results({ race, results }: {race: Race, results: Electio
     .flat()
   // this is not exact, but it's enough to judge the threshold
   const winnersLength = results.elected.map(c => c.name).join(' ').length;
+  // Withdrawn candidates stay on the ballot but aren't tabulated, so they are
+  // absent from `results` entirely. Say so, or their absence looks like a bug.
+  const withdrawnNames = race.candidates.filter(c => c.withdrawn).map(c => c.candidate_name);
   
   return (
     <RaceContextProvider race={race} results={results} t={t}>
@@ -516,6 +519,11 @@ export default function Results({ race, results }: {race: Race, results: Electio
                 )}
             </Typography>
         </>}
+        {withdrawnNames.length > 0 &&
+          <Typography component="p" className="withdrawnNote" sx={{color: '#808080', fontSize: '1rem', mb: 2}}>
+            {t('results.withdrawn_note', {count: withdrawnNames.length, names: commaListFormatter.format(withdrawnNames)})}
+          </Typography>
+        }
         </Box>
         {results.summaryData.nTallyVotes >= 1 && results.summaryData.candidates.length > 1 &&
           <>
