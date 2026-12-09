@@ -112,8 +112,11 @@ const VotePage = () => {
   const { id } = useParams();
   const [pages, setPages] = useState(makePages());
   const navigate = useNavigate();
-  const [voterIdCookie, setVoterIdCookie] = useCookie('voter_id', '');
-  const voterId = atob(voterIdCookie);
+  // null default: read the cookie without creating a blank one when it's absent
+  const [voterIdCookie, setVoterIdCookie] = useCookie('voter_id', null);
+  const voterId = (() => {
+    try { return voterIdCookie ? atob(voterIdCookie) : ''; } catch { return ''; }
+  })();
   const { data: rollData, makeRequest: fetchRoll } = useGetRoll(election.election_id, voterId);
   const [receiptEmail, setReceiptEmail] = useState(undefined);
   const [inputEmail, setInputEmail] = useState(undefined);
@@ -247,8 +250,6 @@ const VotePage = () => {
   // If the server doesn't see one (the link was opened in another browser, the
   // cookie was dropped, or someone was sent this address directly), a ballot
   // filled in here can only be refused, so say that before they fill it in.
-  // "Try again" reloads the page: the voter ID is read from the cookie once,
-  // when the page loads, so a reload is what picks up a link opened since.
   const voterIdRequired = election.settings?.voter_authentication?.voter_id && election.settings.voter_access === 'closed';
   if(election.state === 'open' && voterIdRequired && voterAuth && !voterAuth.authorized_voter){
     return <Container disableGutters={true} maxWidth="sm">

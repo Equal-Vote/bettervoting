@@ -117,7 +117,9 @@ export function checkForMissingAuthenticationData(req: IRequest, election: Elect
         // Say what the browser did send, so the cause (expired cookie, blocked
         // cookies, a different browser than the one the link was opened in) can
         // be told apart afterwards. No identifiers.
-        Logger.info(req, `Voter ID missing on ${req.method}: ${describeVoterIdRequest(req)}`)
+        // Only for a refused action: the same check runs on every page view of
+        // the election, where a missing ID is normal.
+        if (req.method !== 'GET') Logger.info(req, `Voter ID missing on ${req.method}: ${describeVoterIdRequest(req)}`)
         return 'Voter ID Required for closed elections'
     }
     // Arend's Note: I don't think 'User ID Required' is used anymore, might be a remnant of when we were thinking of custom authentication flows, but we don't have a clear story for that at the moment.

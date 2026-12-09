@@ -10,10 +10,21 @@ const MAX_MINUTES = 60 * 24 * 60;
 
 /**
  * The ballot page calls this when it refuses to show a ballot because the
- * browser has no voter ID. It only writes a log line: what the page itself could
+ * browser has no voter ID the server accepts (none, or one not on the roll). It only writes a log line: what the page itself could
  * see (which the server can't), next to what the request carried. Every field is
  * an enum, a boolean or a bounded number, so nothing identifying can be sent.
  */
+// The endpoint is open to anyone, so cap how much it can write. Past the cap a
+// report is dropped silently; real refusals come nowhere near it.
+const MAX_REPORTS_PER_MINUTE = 120;
+let windowStart = 0;
+let reportsInWindow = 0;
+const underLimit = () => {
+    const now = Date.now();
+    if (now - windowStart >= 60_000) { windowStart = now; reportsInWindow = 0; }
+    return ++reportsInWindow <= MAX_REPORTS_PER_MINUTE;
+}
+
 const reportMissingVoterId = async (req: IElectionRequest, res: Response, _next: NextFunction) => {
     const { cookie, cookies_enabled, minutes_since_link, link_was_this_election } = req.body ?? {};
     if (!COOKIE_STATES.includes(cookie)) {
@@ -30,7 +41,7 @@ const reportMissingVoterId = async (req: IElectionRequest, res: Response, _next:
         throw new BadRequest('link_was_this_election must be a boolean or null');
     }
     const minutes = minutes_since_link === null ? 'never' : Math.min(minutes_since_link, MAX_MINUTES);
-    Logger.info(req, `Ballot page refused, no voter ID: page_cookie=${cookie} cookies_enabled=${cookies_enabled} minutes_since_link=${minutes} link_was_this_election=${link_was_this_election} ${describeVoterIdRequest(req)}`);
+    if (underLimit()) Logger.info(req, `Ballot page refused: page_cookie=${cookie} cookies_enabled=${cookies_enabled} minutes_since_link=${minutes} link_was_this_election=${link_was_this_election} ${describeVoterIdRequest(req)}`);
     res.status(204).end();
 }
 

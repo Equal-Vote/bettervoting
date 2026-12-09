@@ -27,7 +27,9 @@ const SYSTEMS: [RegExp, string][] = [
     [/Linux/, 'linux'],
 ];
 // Browsers embedded in another app keep their own cookie jar, separate from the
-// browser the voter thinks they are using.
+// browser the voter thinks they are using. Not all can be seen: Gmail and Mail on
+// iOS open links in a Safari view whose user agent is Safari's, so in_app=none
+// does not rule an embedded browser out.
 const EMBEDDERS: [RegExp, string][] = [
     [/GSA\//, 'google-app'],
     [/FBAN|FBAV|FB_IAB/, 'facebook'],
