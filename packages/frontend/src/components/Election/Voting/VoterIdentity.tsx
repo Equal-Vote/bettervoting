@@ -1,6 +1,5 @@
 import { useEffect } from "react";
-import { Box, Link, Paper, Typography } from "@mui/material";
-import { PrimaryButton } from "../../styles";
+import { Link, Paper, Typography } from "@mui/material";
 
 // Written when a personal voting link is opened (see VoterAuth): when, and for
 // which election. Never the voter ID. It outlives the one-hour voter_id cookie,
@@ -61,10 +60,13 @@ export const MissingVoterId = ({ t, electionId }: {
       {t('ballot.missing_voter_id.title')}
     </Typography>
     <Typography>{t('ballot.missing_voter_id.description')}</Typography>
-    <Typography>{t('ballot.missing_voter_id.other_id')}</Typography>
-    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-      <PrimaryButton href={`/${electionId}`}>{t('ballot.missing_voter_id.election_page')}</PrimaryButton>
-    </Box>
+    {/* No button: the remedy is the emailed link, which this page can't open
+        for the voter. The election page only helps someone with an ID to type. */}
+    <Typography variant="body2">
+      {t('ballot.missing_voter_id.other_id')}
+      {' '}
+      <Link href={`/${electionId}`}>{t('ballot.missing_voter_id.election_page')}</Link>
+    </Typography>
   </Paper>
 }
 
