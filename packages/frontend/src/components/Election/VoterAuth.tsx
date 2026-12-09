@@ -8,13 +8,14 @@ import { useCookie } from "../../hooks/useCookie";
 import useAuthSession from "../AuthSessionContextProvider";
 import useElection from "../ElectionContextProvider";
 import { PrimaryButton } from "../styles";
+import { noteVoterLinkOpened } from "./Voting/VoterIdentity";
 
 const VOTER_ID_COOKIE_HOURS = 24;
 
 const VoterAuth = () => {
   const authSession = useAuthSession()
   const { election, voterAuth, refreshElection } = useElection()
-  const { voter_id } = useParams();
+  const { id, voter_id } = useParams();
   // TODO: maybe we should reconsider useCookie here? this has the potential of inserting the voter id on a different election
   // Cookies don't support special charaters so we b64 everything we store in there
   // https://help.vtex.com/en/tutorial/why-dont-cookies-support-special-characters--6hs7MQzTri6Yg2kQoSICoQ
@@ -24,11 +25,20 @@ const VoterAuth = () => {
   // sessions (#1809); the cost is that the ID lingers longer on a shared computer.
   const [base64VoterID, setBase64VoterID] = useCookie('voter_id', voter_id ? btoa(voter_id) : null, VOTER_ID_COOKIE_HOURS)
 
-  const setVoterID = (v: string) => setBase64VoterID(v ? btoa(v) : v);
+  const setVoterID = (v: string) => {
+    // Every write of a real ID restarts the cookie's clock, so note the time
+    // (never the ID) for the missing-voter-ID report.
+    const electionId = election?.election_id ?? id;
+    if (v && electionId) noteVoterLinkOpened(electionId);
+    setBase64VoterID(v ? btoa(v) : v);
+  }
   const voterID = () => base64VoterID ? atob(base64VoterID) : base64VoterID;
 
   useEffect(() => {
-    setVoterID(voter_id)
+    // Only a link that carries an ID may write the cookie. Without this guard,
+    // loading the election page with no ID in the URL blanked the cookie, and a
+    // ballot already open in another tab was refused at submit.
+    if (voter_id) setVoterID(voter_id)
     submitVoterID()
   }, [voter_id])
 
