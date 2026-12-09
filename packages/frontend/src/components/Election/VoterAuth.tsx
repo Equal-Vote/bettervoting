@@ -10,6 +10,8 @@ import useElection from "../ElectionContextProvider";
 import { PrimaryButton } from "../styles";
 import { noteVoterLinkOpened } from "./Voting/VoterIdentity";
 
+const VOTER_ID_COOKIE_HOURS = 24;
+
 const VoterAuth = () => {
   const authSession = useAuthSession()
   const { election, voterAuth, refreshElection } = useElection()
@@ -17,7 +19,11 @@ const VoterAuth = () => {
   // TODO: maybe we should reconsider useCookie here? this has the potential of inserting the voter id on a different election
   // Cookies don't support special charaters so we b64 everything we store in there
   // https://help.vtex.com/en/tutorial/why-dont-cookies-support-special-characters--6hs7MQzTri6Yg2kQoSICoQ
-  const [base64VoterID, setBase64VoterID] = useCookie('voter_id', voter_id ? btoa(voter_id) : null, 1)
+  // How long a browser stays identified as this voter after opening their link.
+  // One hour was short enough that voters who left the ballot open and came back
+  // were refused at submit. A day is a stopgap until voter access moves to
+  // sessions (#1809); the cost is that the ID lingers longer on a shared computer.
+  const [base64VoterID, setBase64VoterID] = useCookie('voter_id', voter_id ? btoa(voter_id) : null, VOTER_ID_COOKIE_HOURS)
 
   const setVoterID = (v: string) => {
     // Every write of a real ID restarts the cookie's clock, so note the time
