@@ -86,10 +86,9 @@ ballot:
   dialog_abstention: Abstained - All candidates were left blank or marked the same
   missing_voter_id:
     title: This {{ballot}} needs your personal voting link
-    description: We can't tell which voter you are in this browser, so a {{ballot}} filled in here couldn't be counted. Open the link from your invitation email in this same browser, then come back and try again.
+    description: We can't tell which voter you are in this browser, so a {{ballot}} filled in here couldn't be counted. Open the link from your invitation email in this same browser.
     other_id: If you were given a voter ID instead of a link, enter it on the {{election}} page.
-    retry: Try again
-    election_page: Go to the {{election}} page
+    election_page: Try again on the {{election}} page
   voting_as:
     email: Voting as {{email}}.
     voter_id: Voting with your voter ID.

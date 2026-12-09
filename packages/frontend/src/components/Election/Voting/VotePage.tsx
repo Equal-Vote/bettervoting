@@ -252,7 +252,7 @@ const VotePage = () => {
   const voterIdRequired = election.settings?.voter_authentication?.voter_id && election.settings.voter_access === 'closed';
   if(election.state === 'open' && voterIdRequired && voterAuth && !voterAuth.authorized_voter){
     return <Container disableGutters={true} maxWidth="sm">
-      <MissingVoterId t={t} electionId={election.election_id} onRetry={() => window.location.reload()} />
+      <MissingVoterId t={t} electionId={election.election_id} />
     </Container>
   }
   const notMe = () => {

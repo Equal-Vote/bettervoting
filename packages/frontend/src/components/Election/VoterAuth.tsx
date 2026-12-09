@@ -3,11 +3,12 @@ import { useParams } from "react-router";
 import Typography from '@mui/material/Typography';
 import TextField from "@mui/material/TextField";
 import Box from '@mui/material/Box';
-import { FormHelperText } from "@mui/material"
+import { FormHelperText, Link } from "@mui/material"
 import { useCookie } from "../../hooks/useCookie";
 import useAuthSession from "../AuthSessionContextProvider";
 import useElection from "../ElectionContextProvider";
 import { PrimaryButton } from "../styles";
+import { noteVoterLinkOpened } from "./Voting/VoterIdentity";
 
 const VoterAuth = () => {
   const authSession = useAuthSession()
@@ -22,6 +23,7 @@ const VoterAuth = () => {
   const voterID = () => base64VoterID ? atob(base64VoterID) : base64VoterID;
 
   useEffect(() => {
+    if (voter_id && election?.election_id) noteVoterLinkOpened(election.election_id)
     setVoterID(voter_id)
     submitVoterID()
   }, [voter_id])
@@ -60,7 +62,7 @@ const VoterAuth = () => {
           {!isAuthorized && missingEmail && emailRequired &&
             <Box sx={{ display: 'flex', justifyContent: 'center' }}>
               <Typography align='center' gutterBottom variant="h5" component="h5">
-                You must <a onClick={authSession.openLogin} style={{ cursor: 'pointer', color: 'inherit', textDecoration: 'underline' }}>log in </a> to access this election
+                You must <Link component="button" type="button" onClick={authSession.openLogin} sx={{ color: 'inherit', textDecorationColor: 'inherit', font: 'inherit', verticalAlign: 'baseline' }}>log in</Link> to access this election
               </Typography>
             </Box>
           }

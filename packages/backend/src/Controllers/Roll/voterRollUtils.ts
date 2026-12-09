@@ -8,6 +8,7 @@ import { ILoggingContext } from "../../Services/Logging/ILogger";
 import { hashString } from "../controllerUtils";
 import { logSafeHash } from "../../Services/Logging/logSafeHash";
 import { makeUniqueID, ID_LENGTHS, ID_PREFIXES } from "@equal-vote/star-vote-shared/utils/makeID";
+import { describeVoterIdRequest } from "../../Services/Logging/requestDiagnostics";
 
 const ElectionRollModel = ServiceLocator.electionRollDb();
 
@@ -26,6 +27,8 @@ export async function getOrCreateElectionRoll(req: IRequest, election: Election,
         // cookies don't support special charaters
         // https://help.vtex.com/en/tutorial/why-dont-cookies-support-special-characters--6hs7MQzTri6Yg2kQoSICoQ
         voter_id = voter_id_override ?? atob(req.cookies?.voter_id); 
+        // Ties this voter's requests together in the logs without the ID itself.
+        Logger.info(req, `voter: ${logSafeHash(voter_id)}`)
     } else if (election.settings.voter_authentication.voter_id && election.settings.voter_access == 'open') {
         voter_id = voter_id_override ?? req.user?.sub ?? null
     }
@@ -33,7 +36,7 @@ export async function getOrCreateElectionRoll(req: IRequest, election: Election,
     // Get all election roll entries that match any of the voter authentication fields
     // This is an odd way of going about this, rather than getting a roll that matches all three we get all that match any of the fields and
     // check the output for a number of edge cases.
-    var electionRollEntries = null
+    let electionRollEntries = null
     if ((require_ip_hash || email || voter_id)) {
         electionRollEntries = await ElectionRollModel.getElectionRoll(String(election.election_id), voter_id, email, require_ip_hash, ctx);
     }
@@ -111,6 +114,10 @@ export function checkForMissingAuthenticationData(req: IRequest, election: Elect
     // Checks that user has provided all data needed for authentication
     Logger.info(req, `checkForMissingAuthenticationData`)
     if ((election.settings.voter_authentication.voter_id && election.settings.voter_access == 'closed') && !(voter_id ?? req.cookies?.voter_id)) {
+        // Say what the browser did send, so the cause (expired cookie, blocked
+        // cookies, a different browser than the one the link was opened in) can
+        // be told apart afterwards. No identifiers.
+        Logger.info(req, `Voter ID missing on ${req.method}: ${describeVoterIdRequest(req)}`)
         return 'Voter ID Required for closed elections'
     }
     // Arend's Note: I don't think 'User ID Required' is used anymore, might be a remnant of when we were thinking of custom authentication flows, but we don't have a clear story for that at the moment.

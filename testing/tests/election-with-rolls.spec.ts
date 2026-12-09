@@ -232,7 +232,7 @@ test.describe('Add Voters', () => {
         await page.goto(`/${electionId}/vote`);
         await expect(page.getByRole('heading', { name: 'This ballot needs your personal voting link' })).toBeVisible();
         await expect(page.getByLabel('I have read the instructions')).toHaveCount(0);
-        await page.getByRole('link', { name: 'Go to the election page' }).click();
+        await page.getByRole('link', { name: 'Try again on the election page' }).click();
         await page.getByLabel('Voter ID').fill(voterIds[0]);
         await page.getByRole('button', { name: 'Submit' }).click();
         await page.getByRole('link', { name: 'Vote', exact: true }).click();
@@ -243,7 +243,7 @@ test.describe('Add Voters', () => {
         await expect(page.getByLabel('Voter ID')).toHaveValue('');
         await page.goto(`/${electionId}/vote`);
         await expect(page.getByRole('heading', { name: 'This ballot needs your personal voting link' })).toBeVisible();
-        await page.getByRole('link', { name: 'Go to the election page' }).click();
+        await page.getByRole('link', { name: 'Try again on the election page' }).click();
         await page.getByLabel('Voter ID').fill(voterIds[0]);
         await page.getByRole('button', { name: 'Submit' }).click();
         await page.getByRole('link', { name: 'Vote', exact: true }).click();
