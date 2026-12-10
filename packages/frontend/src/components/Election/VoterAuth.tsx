@@ -3,26 +3,42 @@ import { useParams } from "react-router";
 import Typography from '@mui/material/Typography';
 import TextField from "@mui/material/TextField";
 import Box from '@mui/material/Box';
-import { FormHelperText } from "@mui/material"
+import { FormHelperText, Link } from "@mui/material"
 import { useCookie } from "../../hooks/useCookie";
 import useAuthSession from "../AuthSessionContextProvider";
 import useElection from "../ElectionContextProvider";
 import { PrimaryButton } from "../styles";
+import { noteVoterLinkOpened } from "./Voting/VoterIdentity";
+
+const VOTER_ID_COOKIE_HOURS = 24;
 
 const VoterAuth = () => {
   const authSession = useAuthSession()
   const { election, voterAuth, refreshElection } = useElection()
-  const { voter_id } = useParams();
+  const { id, voter_id } = useParams();
   // TODO: maybe we should reconsider useCookie here? this has the potential of inserting the voter id on a different election
   // Cookies don't support special charaters so we b64 everything we store in there
   // https://help.vtex.com/en/tutorial/why-dont-cookies-support-special-characters--6hs7MQzTri6Yg2kQoSICoQ
-  const [base64VoterID, setBase64VoterID] = useCookie('voter_id', voter_id ? btoa(voter_id) : null, 1)
+  // How long a browser stays identified as this voter after opening their link.
+  // One hour was short enough that voters who left the ballot open and came back
+  // were refused at submit. A day is a stopgap until voter access moves to
+  // sessions (#1809); the cost is that the ID lingers longer on a shared computer.
+  const [base64VoterID, setBase64VoterID] = useCookie('voter_id', voter_id ? btoa(voter_id) : null, VOTER_ID_COOKIE_HOURS)
 
-  const setVoterID = (v: string) => setBase64VoterID(v ? btoa(v) : v);
+  const setVoterID = (v: string) => {
+    // Every write of a real ID restarts the cookie's clock, so note the time
+    // (never the ID) for the missing-voter-ID report.
+    const electionId = election?.election_id ?? id;
+    if (v && electionId) noteVoterLinkOpened(electionId);
+    setBase64VoterID(v ? btoa(v) : v);
+  }
   const voterID = () => base64VoterID ? atob(base64VoterID) : base64VoterID;
 
   useEffect(() => {
-    setVoterID(voter_id)
+    // Only a link that carries an ID may write the cookie. Without this guard,
+    // loading the election page with no ID in the URL blanked the cookie, and a
+    // ballot already open in another tab was refused at submit.
+    if (voter_id) setVoterID(voter_id)
     submitVoterID()
   }, [voter_id])
 
@@ -60,7 +76,7 @@ const VoterAuth = () => {
           {!isAuthorized && missingEmail && emailRequired &&
             <Box sx={{ display: 'flex', justifyContent: 'center' }}>
               <Typography align='center' gutterBottom variant="h5" component="h5">
-                You must <a onClick={authSession.openLogin} style={{ cursor: 'pointer', color: 'inherit', textDecoration: 'underline' }}>log in </a> to access this election
+                You must <Link component="button" type="button" onClick={authSession.openLogin} sx={{ color: 'inherit', textDecorationColor: 'inherit', font: 'inherit', verticalAlign: 'baseline' }}>log in</Link> to access this election
               </Typography>
             </Box>
           }

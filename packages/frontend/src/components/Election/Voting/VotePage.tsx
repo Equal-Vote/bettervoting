@@ -21,6 +21,7 @@ import SupportBlurb from "../SupportBlurb";
 import ElectionStateWarning from "../ElectionStateWarning"
 import WriteInSection from "./WriteInSection"
 import { allowsSubmitType } from "@equal-vote/star-vote-shared/domain_model/ElectionSettings";
+import { MissingVoterId, VotingAs } from "./VoterIdentity"
 import { NOTA_ID, makeWriteInCandidateId, isWriteInCandidate } from "@equal-vote/star-vote-shared/utils/makeID";
 
 // I'm using the icon codes instead of an import because there was padding I couldn't get rid of
@@ -85,7 +86,7 @@ function shuffle<T>(array: T[]): T[] {
 
 const VotePage = () => {
   const flags = useFeatureFlags();
-  const { precinctFilteredElection: election } = useElection()
+  const { precinctFilteredElection: election, voterAuth } = useElection()
   const authSession = useAuthSession()
   const makePages = ():IPage[] => {
     // generate ballot pages
@@ -112,7 +113,11 @@ const VotePage = () => {
   const { id } = useParams();
   const [pages, setPages] = useState(makePages());
   const navigate = useNavigate();
-  const voterId = atob(useCookie('voter_id', '')[0]);
+  // null default: read the cookie without creating a blank one when it's absent
+  const [voterIdCookie, setVoterIdCookie] = useCookie('voter_id', null);
+  const voterId = (() => {
+    try { return voterIdCookie ? atob(voterIdCookie) : ''; } catch { return ''; }
+  })();
   const { data: rollData, makeRequest: fetchRoll } = useGetRoll(election.election_id, voterId);
   const [receiptEmail, setReceiptEmail] = useState(undefined);
   const [inputEmail, setInputEmail] = useState(undefined);
@@ -247,6 +252,21 @@ const VotePage = () => {
     return <Container disableGutters={true} maxWidth="sm"><Typography sx={{ p: 2 }}>{t('election_home.no_online_voting')}</Typography></Container>
   }
 
+  // Elections with a voter list identify the voter by an ID kept in this browser.
+  // If the server doesn't see one (the link was opened in another browser, the
+  // cookie was dropped, or someone was sent this address directly), a ballot
+  // filled in here can only be refused, so say that before they fill it in.
+  const voterIdRequired = election.settings?.voter_authentication?.voter_id && election.settings.voter_access === 'closed';
+  if(election.state === 'open' && voterIdRequired && voterAuth && !voterAuth.authorized_voter){
+    return <Container disableGutters={true} maxWidth="sm">
+      <MissingVoterId t={t} electionId={election.election_id} />
+    </Container>
+  }
+  const notMe = () => {
+    setVoterIdCookie(null);
+    window.location.assign(`/${election.election_id}`);
+  }
+
   if(pages.length == 0){
     return <Container disableGutters={true} maxWidth="sm"><h3>No races created for election</h3></Container>
   }
@@ -269,6 +289,8 @@ const VotePage = () => {
         state="archived"
         title="archived_warning.title"
         description="archived_warning.description"/>
+      {voterIdRequired && voterAuth?.authorized_voter &&
+        <VotingAs t={t} email={rollData?.electionRollEntry?.email} onNotMe={notMe} />}
       <BallotContext.Provider value={{
         instructionsRead: pages[currentPage].instructionsRead,
         setInstructionsRead: setInstructionsRead,
