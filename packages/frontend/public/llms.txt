@@ -8,64 +8,17 @@
 
 ## Create a poll without an account
 
-Send one request, with no cookies or tokens:
+Send `POST https://bettervoting.com/API/Elections` with a JSON body and no cookies or tokens. The request and response schemas are in the [API reference](https://bettervoting.com/API/Docs/), and there is a worked example of the call on the [auth_key page](https://docs.bettervoting.com/contributions/developers/7_auth_key.html) (leave out `auth_key` unless you need to manage the poll later).
 
-```
-POST https://bettervoting.com/API/Elections
-Content-Type: application/json
-
-{
-  "Election": {
-    "title": "Breakfast",
-    "state": "finalized",
-    "owner_id": null,
-    "frontend_url": "",
-    "ballot_source": "live_election",
-    "is_public": false,
-    "races": [
-      {
-        "race_id": "r-1",
-        "title": "What should we have for breakfast?",
-        "voting_method": "STAR",
-        "num_winners": 1,
-        "candidates": [
-          { "candidate_id": "c-1", "candidate_name": "Eggs" },
-          { "candidate_id": "c-2", "candidate_name": "Cereal" },
-          { "candidate_id": "c-3", "candidate_name": "Fruit" }
-        ]
-      }
-    ],
-    "settings": {
-      "voter_access": "open",
-      "voter_authentication": { "voter_id": true },
-      "public_results": true,
-      "random_candidate_order": true,
-      "term_type": "poll"
-    }
-  }
-}
-```
-
-The response is `{ "election": { "election_id": "abc123", ... } }`. It may still show `"state": "finalized"`; the poll reads as `"open"` from the next request on. With that ID:
-
-- Voting link to share: `https://bettervoting.com/abc123`
-- Results page: `https://bettervoting.com/abc123/results`
-- The poll as JSON: `GET https://bettervoting.com/API/Election/abc123`
-- Results as JSON: `GET https://bettervoting.com/API/ElectionResult/abc123`
-
-What the fields mean:
+What the reference doesn't make obvious:
 
 - The body must be wrapped in `"Election"`. Without the wrapper the server answers 500 with a bare `"Error"`.
 - `"owner_id": null` makes the poll **ownerless**. See the next section before you choose this.
 - `"state": "finalized"` with no `start_time` opens the poll for voting straight away. Add `end_time` (an ISO 8601 date) to have it close by itself.
-- You choose `race_id` and each `candidate_id`. They are any strings that are unique within the poll. A race needs a title of at least 3 characters and at least 2 candidates with different names.
-- `voting_method` is one of `STAR`, `Approval`, `RankedRobin`, `IRV`, `Plurality`, `STV`, `STAR_PR`. Use `num_winners` above 1 for multi-winner races.
-- `term_type` is `"poll"` or `"election"`. It only changes the wording voters see (questions and choices, or races and candidates).
-- `is_public: false` keeps the poll off the site's public listings; people need the link.
-- `voter_access` and `voter_authentication` must be one of a fixed set of combinations. For a poll anyone with the link can vote in, use `"voter_access": "open"` with one of:
-  - `{ "voter_id": true }`: one vote per browser (a cookie). This is what the site's own quick polls use.
-  - `{ "email": true }`: one vote per signed-in BetterVoting account.
-  - `{}`: no limit on repeat votes.
+- You choose `race_id` and each `candidate_id`: any strings that are unique within the poll.
+- `voter_access` and `voter_authentication` must be one of a fixed set of combinations, listed on the [voter authentication modes](https://docs.bettervoting.com/contributions/developers/6_voter_authentication_modes.html) page. The site's own quick polls use `"voter_access": "open"` with `{ "voter_id": true }`, which allows one vote per browser.
+
+The response is `{ "election": { "election_id": "abc123", ... } }`. With that ID, the voting link to share is `https://bettervoting.com/abc123` and the results page is `https://bettervoting.com/abc123/results`.
 
 ## Ownerless polls can't be changed
 
