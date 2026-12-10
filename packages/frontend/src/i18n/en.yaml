@@ -84,6 +84,15 @@ ballot:
   dialog_cancel: Cancel
   dialog_submit: Submit
   dialog_abstention: Abstained - All candidates were left blank or marked the same
+  missing_voter_id:
+    title: This {{ballot}} needs your personal voting link
+    description: We can't tell which voter you are in this browser, so a {{ballot}} filled in here couldn't be counted. Open your personal voting link from your invitation email again, in this same browser.
+    other_id: Have a voter ID instead?
+    election_page: Enter it on the {{election}} page
+  voting_as:
+    email: Voting as {{email}}.
+    voter_id: Voting with your voter ID.
+    not_you: Not you?
   warnings:
     skipped_rank: Do not skip rankings. Rank candidates in order to clearly show preferences. Candidates left blank are ranked last.
     duplicate_rank: Do not rank multiple candidates equally. (Ranking candidates equally can void your ballot.)

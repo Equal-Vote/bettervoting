@@ -10,7 +10,8 @@ import {
     invalidateElectionRoll,
     uninvalidateElectionRoll,
     revealVoterIdByEmail,
-    clearElectionRoll
+    clearElectionRoll,
+    reportMissingVoterId
 } from '../Controllers/Roll';
 import {
     getElectionByID,
@@ -421,6 +422,50 @@ rollRouter.post('/Election/:id/rolls/unflag', asyncHandler(uninvalidateElectionR
  *         description: Voter not found
  */
 rollRouter.post('/Election/:id/rolls/revealVoterId', asyncHandler(revealVoterIdByEmail))
+
+/**
+ * @swagger
+ * /Election/{id}/voterIdReport:
+ *   post:
+ *     summary: Report that the ballot page had no voter ID to show a ballot for
+ *     description: |
+ *       Called by the ballot page when it refuses to show a ballot. Writes one
+ *       log line and stores nothing. Carries no identifiers: only whether the
+ *       page could see a voter ID cookie, whether cookies are enabled, and how
+ *       long ago a voting link was last opened in this browser.
+ *     tags: [Rolls]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The election ID
+ *     requestBody:
+ *      content:
+ *        application/json:
+ *          schema:
+ *            type: object
+ *            required: [cookie, cookies_enabled, minutes_since_link, link_was_this_election]
+ *            properties:
+ *                cookie:
+ *                  type: string
+ *                  enum: [absent, empty, present]
+ *                cookies_enabled:
+ *                  type: boolean
+ *                minutes_since_link:
+ *                  type: integer
+ *                  nullable: true
+ *                link_was_this_election:
+ *                  type: boolean
+ *                  nullable: true
+ *     responses:
+ *       204:
+ *         description: Logged
+ *       400:
+ *         description: A field was missing or not one of the allowed values
+ */
+rollRouter.post('/Election/:id/voterIdReport', asyncHandler(reportMissingVoterId))
 
 rollRouter.param('id', asyncHandler(getElectionByID))
 rollRouter.param('id', asyncHandler(electionSpecificAuth))
