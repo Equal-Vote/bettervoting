@@ -509,3 +509,13 @@ Everything above describes how votes are counted today. The changes below are un
 * **Proportional STAR and STV.** More ballots count toward the quota, so the quota is larger. This can change who is elected.
 * **Single-winner methods and Bloc STAR.** Winners do not change. Vote counts and percentages include the extra ballots.
 * **Blank and zero.** A blank would still count as a score of 0 for each candidate, but a ballot of all zeros and a ballot of all blanks would no longer be treated alike: the first is tallied and the second is not.
+
+### Break larger Ranked Robin ties by win margins
+
+**Today.** When three or more candidates are tied for the most wins, the tie is broken randomly. Head-to-head is used only when exactly two are tied. With three candidates, any cycle (A beats B, B beats C, C beats A) is a three-way tie and so is decided randomly.
+
+**Proposed.** Use the tie-breaker in the published Ranked Robin rules. Among the tied candidates, add up each one's margins against the others: votes preferring them minus votes preferring the opponent, summed over those matchups. The candidate with the greatest total wins. Random is used only if that is also tied.
+
+**What would change.** Ties among three or more candidates would usually be decided by the ballots instead of by the random order. Two-way ties would be decided as they are now, since the head-to-head winner is the one with the positive margin.
+
+This is tracked in [issue 1469](https://github.com/Equal-Vote/bettervoting/issues/1469).
