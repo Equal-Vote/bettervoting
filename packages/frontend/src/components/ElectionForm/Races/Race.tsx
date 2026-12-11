@@ -1,6 +1,6 @@
 import { useState } from "react"
 import Typography from '@mui/material/Typography';
-import { Box, capitalize, Paper, Tooltip } from "@mui/material"
+import { Box, Button, capitalize, Chip, Paper, Tooltip } from "@mui/material"
 import IconButton from '@mui/material/IconButton'
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
@@ -12,7 +12,9 @@ import { ContentCopy } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { Race as IRace } from "@equal-vote/star-vote-shared/domain_model/Race";
 import { ID_LENGTHS, ID_PREFIXES, makeID } from "@equal-vote/star-vote-shared/utils/makeID";
-import { useDeleteAllBallots } from "~/hooks/useAPI";
+import { useDeleteAllBallots, useSetCandidateWithdrawn } from "~/hooks/useAPI";
+import { Candidate } from "@equal-vote/star-vote-shared/domain_model/Candidate";
+import useAuditConfirm from "~/components/Election/Admin/useAuditConfirm";
 import useConfirm from "~/components/ConfirmationDialogProvider";
 
 export interface NewRace extends Omit<IRace, 'voting_method'> {
@@ -24,7 +26,9 @@ interface RaceProps {
 }
 
 export default function Race({ race, race_index }: RaceProps) {
-    const { election, updateElection, refreshElection, enqueueWrite, t } = useElection()
+    const { election, updateElection, refreshElection, enqueueWrite, permissions, t } = useElection()
+    const { makeRequest: setCandidateWithdrawn } = useSetCandidateWithdrawn(election.election_id);
+    const auditConfirm = useAuditConfirm();
     const { makeRequest: deleteAllBallots } = useDeleteAllBallots(election.election_id);
     const confirm = useConfirm();
     const navigate = useNavigate();
@@ -69,6 +73,27 @@ export default function Race({ race, race_index }: RaceProps) {
         await refreshElection();
         return true;
     }
+
+    // Once the election is finalized the race can't be edited, but a candidate
+    // can still withdraw: they stay on the ballot and are left out of tabulation.
+    const onSetWithdrawn = async (candidate: Candidate, withdrawn: boolean) => {
+        const audit = await auditConfirm(t(
+            withdrawn ? 'audit_confirm.withdraw_candidate' : 'audit_confirm.reinstate_candidate',
+            { name: candidate.candidate_name, race_title: race.title, returnObjects: true },
+        ));
+        if (!audit) return;
+        const res = await enqueueWrite(expected_update_date => setCandidateWithdrawn({
+            race_id: race.race_id,
+            candidate_id: candidate.candidate_id,
+            withdrawn,
+            expected_update_date,
+            ...audit,
+        }));
+        // this write bypasses updateElection, so fold the new version into the context
+        if (res) await refreshElection();
+    }
+    const canWithdraw = election.state !== 'draft' && (permissions?.includes('canEditElectionState') ?? false);
+    const showWithdrawals = canWithdraw || race.candidates.some(c => c.withdrawn);
 
     return (
         <Paper elevation={4} sx={{ width: '100%'}}>
@@ -119,6 +144,29 @@ export default function Race({ race, race_index }: RaceProps) {
                 </Box>
 
             </Box>
+            {election.state !== 'draft' && showWithdrawals &&
+                <Box sx={{ px: 2, pb: 1 }}>
+                    {race.candidates.map(candidate => (
+                        <Box key={candidate.candidate_id} sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 36 }}>
+                            <Typography sx={{ flexGrow: 1, textDecoration: candidate.withdrawn ? 'line-through' : undefined, color: candidate.withdrawn ? 'text.secondary' : undefined }}>
+                                {candidate.candidate_name}
+                            </Typography>
+                            {candidate.withdrawn && <Chip size='small' label={t('admin_home.candidate_withdrawn')} />}
+                            {canWithdraw &&
+                                <Button
+                                    size='small'
+                                    aria-label={`${t(candidate.withdrawn ? 'admin_home.reinstate_candidate' : 'admin_home.withdraw_candidate')}: ${candidate.candidate_name}`}
+                                    onClick={() => onSetWithdrawn(candidate, !candidate.withdrawn)}>
+                                    {t(candidate.withdrawn ? 'admin_home.reinstate_candidate' : 'admin_home.withdraw_candidate')}
+                                </Button>
+                            }
+                        </Box>
+                    ))}
+                    {canWithdraw &&
+                        <Typography variant='body2' sx={{ color: 'text.secondary' }}>{t('admin_home.withdraw_help')}</Typography>
+                    }
+                </Box>
+            }
             <RaceForm
                 raceIndex={race_index}
                 onConfirm={async (editedRace) => (await onSave(editedRace) && setOpen(false))}

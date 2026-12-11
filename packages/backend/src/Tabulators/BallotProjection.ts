@@ -46,6 +46,12 @@ export class RaceProjection {
      */
     readonly candidateIds: Uid[];
     readonly store: CompactVoteStore;
+    /**
+     * Candidates who withdrew after the ballot was set. They are still on the
+     * ballot voters fill in, but are not in `candidates`: every mark for them is
+     * dropped, so the race is tabulated as if they had never been listed.
+     */
+    readonly withdrawnCandidates: Candidate[];
 
     numUnprocessedWriteIns = 0;
     numExcludedWriteIns = 0;
@@ -53,6 +59,7 @@ export class RaceProjection {
     // race.candidates only — an approved write-in id reached via score.candidate_id
     // (rather than via write_in_name) is not a "regular candidate"
     private readonly regularIndexById: Map<Uid, number>;
+    private readonly withdrawnIds: Set<Uid>;
     private readonly writeInIndexByName: Map<string, number>;
     private readonly writeInByAlias: Map<string, WriteInCandidate>;
     private readonly hooks: ProjectionHooks;
@@ -63,7 +70,11 @@ export class RaceProjection {
         this.useWriteIns = !!(race.enable_write_in && race.write_in_candidates && race.write_in_candidates.length > 0);
         this.writeInCandidates = this.useWriteIns && race.write_in_candidates ? race.write_in_candidates : [];
 
-        this.candidates = race.candidates.map((c: Candidate) => ({
+        this.withdrawnCandidates = race.candidates.filter((c: Candidate) => c.withdrawn);
+        this.withdrawnIds = new Set(this.withdrawnCandidates.map(c => c.candidate_id));
+        const activeCandidates = race.candidates.filter((c: Candidate) => !c.withdrawn);
+
+        this.candidates = activeCandidates.map((c: Candidate) => ({
             id: c.candidate_id,
             name: c.candidate_name,
             tieBreakOrder: -1,
@@ -72,7 +83,7 @@ export class RaceProjection {
         }));
 
         this.regularIndexById = new Map();
-        race.candidates.forEach((c: Candidate, i) => {
+        activeCandidates.forEach((c: Candidate, i) => {
             // first occurrence wins, matching the `race.candidates.some(...)` lookup this replaced
             if (!this.regularIndexById.has(c.candidate_id)) this.regularIndexById.set(c.candidate_id, i);
         });
@@ -121,6 +132,9 @@ export class RaceProjection {
             // it stays distinguishable from "no entry for this candidate"; the
             // tabulators treat null and undefined marks identically
             const mark = score.score === undefined ? null : score.score;
+
+            // a mark for a withdrawn candidate is not a mark for anyone
+            if (this.withdrawnIds.has(score.candidate_id)) return;
 
             const index = this.regularIndexById.get(score.candidate_id);
             if (index !== undefined) {

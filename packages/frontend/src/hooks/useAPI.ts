@@ -25,6 +25,7 @@ export const useElectionExists = (electionID: string | undefined) => {
 export type HistoryEvent =
     | { type: 'state_change'; timestamp: string; from: string | null; to: string; audit_note?: string }
     | { type: 'preliminary_results_change'; timestamp: string; to: boolean; audit_note?: string }
+    | { type: 'candidate_withdrawal_change'; timestamp: string; race_title: string; candidate_name: string; to: boolean; audit_note?: string }
     | { type: 'ballots_milestone'; timestamp: string; count: number }
     | { type: 'upload_ballots'; timestamp: string; count: number; audit_note?: string }
     | { type: 'ballots_edited_milestone'; timestamp: string; count: number }
@@ -129,6 +130,10 @@ export const useClearRolls = (election_id: string) => {
 
 export const useSetPublicResults = (election_id: string) => {
     return useFetch<{ public_results: boolean, expected_update_date: string } & AuditNoteBody, { election: Election }>(`/API/Election/${election_id}/setPublicResults`, 'post')
+}
+
+export const useSetCandidateWithdrawn = (election_id: string) => {
+    return useFetch<{ race_id: string, candidate_id: string, withdrawn: boolean, expected_update_date: string } & AuditNoteBody, { election: Election }>(`/API/Election/${election_id}/setCandidateWithdrawn`, 'post')
 }
 
 export const useDeleteAllBallots = (election_id: string) => {

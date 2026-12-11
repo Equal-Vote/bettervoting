@@ -45,6 +45,8 @@ const getStateColor = (state: string) => {
       return 'blue';
     case 'Preliminary Results':
       return 'purple';
+    case 'Candidate Withdrawal':
+      return 'orange';
     case 'Ballots':
       return 'green';
     case 'Ballots Uploaded':
