@@ -485,3 +485,27 @@ def _rounds(ballots, candidates, seats, order, rank_limit, proportional):
 ```
 
 The code also has a setting that exhausts a ranked ballot after a run of skipped ranks. No screen sets it, so it is off for every election and is left out above.
+
+## Possible future changes
+
+Everything above describes how votes are counted today. The changes below are under discussion and are **not** in effect. If one is adopted, this page must change with it, and results of elections counted before and after may differ.
+
+### Stop a ranked ballot at an equal ranking
+
+**Today.** In Ranked Choice Voting and STV, a ballot cast on screen that gives two candidates the same rank is counted whole for one of them: the one standing lowest in the count at that moment. The ballot page warns that such a ballot may be void, but it is not.
+
+**Proposed.** Count the ballot normally for every candidate ranked above the equal ranking. Once all of those candidates are out of the count, the ballot is exhausted, and it is never given to either of the equally ranked candidates. This is the rule already applied to uploaded ballots that carry an overvote rank.
+
+**What would change.** Ballots that now move to a trailing candidate would instead leave the count, which can change who is eliminated and who wins. Ranked Robin is not affected: equal rankings are allowed there.
+
+### Count a ballot with equal scores as a vote
+
+**Today.** In the STAR family, a ballot giving every candidate the same score is an abstention, whether that score is 0, 3 or 5. In the other methods a ballot of all zeros or all blanks is an abstention.
+
+**Proposed.** Only a ballot left completely blank is an abstention. A ballot of 3-3-3-3, 5-5-5-5 or 0-0-0-0 is tallied, and so is a ballot with a single 0 and the rest blank.
+
+**What would change.**
+
+* **Proportional STAR and STV.** More ballots count toward the quota, so the quota is larger. This can change who is elected.
+* **Single-winner methods and Bloc STAR.** Winners do not change. Vote counts and percentages include the extra ballots.
+* **Blank and zero.** A blank would still count as a score of 0 for each candidate, but a ballot of all zeros and a ballot of all blanks would no longer be treated alike: the first is tallied and the second is not.
