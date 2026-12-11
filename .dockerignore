@@ -2,3 +2,9 @@
 !package*.json
 !packages/**
 !replace.sh
+**/node_modules
+**/build
+**/dist
+**/coverage
+**/.env
+**/.env.*
