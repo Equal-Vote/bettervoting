@@ -10,6 +10,7 @@ election_home:
   ended_time: '{{capital_election}} ended on {{datetime, datetime}}'
   vote: Vote
   or_view_results: or view results
+  no_online_voting: This {{election}} doesn't take {{votes}} on this website.
   ballot_submitted: '{{capital_ballot}} Submitted'
   view_results: View Results
   drafted: This election is still being drafted

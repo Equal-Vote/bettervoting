@@ -1,5 +1,6 @@
 import { Election } from "@equal-vote/star-vote-shared/domain_model/Election";
-import { Ballot, ballotValidation, NewBallot, OrderedNewBallot, RaceCandidateOrder } from '@equal-vote/star-vote-shared/domain_model/Ballot';
+import { Ballot, ballotValidation, NewBallot, OrderedNewBallot, RaceCandidateOrder, BallotSubmitType } from '@equal-vote/star-vote-shared/domain_model/Ballot';
+import { allowsSubmitType } from '@equal-vote/star-vote-shared/domain_model/ElectionSettings';
 import ServiceLocator from "../../ServiceLocator";
 import Logger from "../../Services/Logging/Logger";
 import { BadRequest, Conflict, InternalServerError, Unauthorized } from "@curveball/http-errors";
@@ -27,9 +28,6 @@ const EmailService = ServiceLocator.emailService();
 const AccountService = ServiceLocator.accountService();
 
 
-// NOTE: discord isn't implemented yet, but that's the plan for the future
-type BallotSubmitType = 'submitted_via_browser' | 'submitted_via_admin' | 'submitted_via_discord';
-
 const castVoteEventQueue = "castVoteEvent";
 
 // auditNote: the admin's optional explanation for an upload. Stamped on every
@@ -41,6 +39,12 @@ async function makeBallotEvent(req: IElectionRequest, targetElection: Election, 
     // TODO: we may be able to shortcut further for elections that don't require authentication
     //       ^ that could be huge when creating elections from a set of ballots
     if(targetElection.state !== 'draft' && req.election.ballot_source !== 'prior_election') {
+        // The election decides which channels its ballots may arrive by. Drafts and
+        // prior-election archives are exempt along with the rest of this block.
+        if (!allowsSubmitType(targetElection.settings, submitType)) {
+            throw new BadRequest(`Ballot submission type '${submitType}' is not allowed for this election`);
+        }
+
         const missingAuthData = checkForMissingAuthenticationData(req, targetElection, req, voter_id)
         if (missingAuthData !== null) {
             throw new Unauthorized(missingAuthData);
@@ -243,7 +247,14 @@ async function castVoteController(req: IElectionRequest, res: Response, _next: N
         throw new BadRequest("Election is not open");
     }
 
-    const event = await makeBallotEvent(req, targetElection, req.body.ballot, 'submitted_via_browser')
+    // A vote that arrives with a token signed by the election's auth_key comes from the
+    // integration holding that key. It counts as an integration ballot on an election that
+    // lists that channel; elsewhere it stays a browser ballot, as it was before channels existed.
+    const submitType: BallotSubmitType =
+        req.signed_by_election_key && allowsSubmitType(targetElection.settings, 'submitted_via_integration')
+            ? 'submitted_via_integration'
+            : 'submitted_via_browser';
+    const event = await makeBallotEvent(req, targetElection, req.body.ballot, submitType)
 
     event.userEmail = event.roll?.email ?? AccountService.extractUserFromRequest(req)?.email ?? req.body.receiptEmail;
 
