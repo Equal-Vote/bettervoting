@@ -284,6 +284,8 @@ results:
   win_title_postfix_one: 'wins!'
   win_title_postfix: 'win!'
   vote_count: '{{n}} voters'
+  abstention_count_one: '(includes {{count}} abstention)'
+  abstention_count: '(includes {{count}} abstentions)'
   method_context: 'Voting Method: {{voting_method}}'
   learn_link_text: How {{voting_method}} works
 

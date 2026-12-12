@@ -252,6 +252,7 @@ results:
   win_title_postfix_one: 'wygrywa!'
   win_title_postfix: 'wygrywają!'
   vote_count: 'Liczba głosujących: {{n}}'
+  abstention_count: '(w tym wstrzymujący się: {{count}})'
   method_context: 'Metoda głosowania: {{voting_method}}'
   learn_link_text: Jak działa {{voting_method}}
 
