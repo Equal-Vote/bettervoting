@@ -34,19 +34,22 @@ echo "Using Argo CD $(git -C "$upstream" rev-parse --short HEAD): app chart $app
 generated=$(mktemp -d)
 trap 'rm -rf "$generated"' EXIT
 mkdir -p .kind-local
-ca_root=$(mkcert -CAROOT)
+# shellcheck source=kind/local-tls.sh
+source kind/local-tls.sh
+ca_root=$(mkcert_caroot)
 if [ ! -s .kind-local/tls.crt ] || [ ! -s .kind-local/tls.key ] || \
   [ ! -s "$ca_root/rootCA.pem" ] || \
   ! openssl verify -CAfile "$ca_root/rootCA.pem" .kind-local/tls.crt >/dev/null 2>&1 || \
   ! openssl x509 -in .kind-local/tls.crt -noout -checkend 86400 >/dev/null 2>&1 || \
-  ! openssl x509 -in .kind-local/tls.crt -noout -checkhost localhost.bettervoting.dev >/dev/null 2>&1 || \
-  ! openssl x509 -in .kind-local/tls.crt -noout -checkhost auth.localhost.bettervoting.dev >/dev/null 2>&1 || \
-  ! openssl x509 -in .kind-local/tls.crt -noout -checkhost prod.localhost.bettervoting.dev >/dev/null 2>&1 || \
+  ! openssl x509 -in .kind-local/tls.crt -noout -checkhost bettervoting.local >/dev/null 2>&1 || \
+  ! openssl x509 -in .kind-local/tls.crt -noout -checkhost auth.bettervoting.local >/dev/null 2>&1 || \
+  ! openssl x509 -in .kind-local/tls.crt -noout -checkhost prod.bettervoting.local >/dev/null 2>&1 || \
+  ! openssl x509 -in .kind-local/tls.crt -noout -checkhost mail.bettervoting.local >/dev/null 2>&1 || \
   ! cmp -s <(openssl x509 -in .kind-local/tls.crt -pubkey -noout 2>/dev/null) \
         <(openssl pkey -in .kind-local/tls.key -pubout 2>/dev/null); then
   mkcert -cert-file .kind-local/tls.crt -key-file .kind-local/tls.key \
-    localhost.bettervoting.dev auth.localhost.bettervoting.dev \
-    prod.localhost.bettervoting.dev
+    bettervoting.local auth.bettervoting.local \
+    prod.bettervoting.local mail.bettervoting.local
 fi
 sed -e "s/__POSTGRES_VERSION__/$postgres_version/" \
     -e "s/__KEYCLOAK_VERSION__/$keycloak_version/" \
@@ -66,7 +69,7 @@ if ! kind get clusters | grep -qx bettervoting; then
 else
   # A marker checks mount identity even when Docker Desktop rewrites host paths.
   marker=$(mktemp "$PWD/.kind-local/mount-check.XXXXXXXX")
-  if ! docker exec bettervoting-control-plane test -f "/workspace/.kind-local/$(basename "$marker")"; then
+  if ! MSYS2_ARG_CONV_EXCL=/workspace docker exec bettervoting-control-plane test -f "/workspace/.kind-local/$(basename "$marker")"; then
     rm -f "$marker"
     echo 'The existing kind cluster does not mount this checkout. Back up any local data before deleting and recreating the cluster, or use the checkout it already mounts.' >&2
     exit 1
@@ -108,7 +111,7 @@ for realm in realms:
         for client in realm.get('clients', []):
             if client.get('clientId') == 'web':
                 redirects = client.setdefault('redirectUris', [])
-                for local in ('https://localhost.bettervoting.dev/*', 'https://prod.localhost.bettervoting.dev/*'):
+                for local in ('https://bettervoting.local/*', 'https://prod.bettervoting.local/*'):
                     if local not in redirects:
                         redirects.append(local)
 json.dump(realms, open(sys.argv[1], 'w'))
@@ -129,6 +132,37 @@ kind load docker-image bettervoting:kind --name bettervoting
 kubectl --context "$context" -n starvote rollout status deployment/postgresql --timeout=5m
 kubectl --context "$context" -n keycloak rollout status deployment/keycloak --timeout=5m
 
+# Realm imports do not modify an existing database. Preserve existing client
+# redirects while adding the local URLs needed by an already-created realm.
+MSYS2_ARG_CONV_EXCL='*' kubectl --context "$context" -n keycloak exec deployment/keycloak -- \
+  /opt/keycloak/bin/kcadm.sh get clients -r Dev -q clientId=web \
+  --fields id,clientId,redirectUris --no-config --server http://localhost:8080 \
+  --realm master --user "${KEYCLOAK_ADMIN_USER:-admin}" --password "${KEYCLOAK_ADMIN_PASSWORD:-admin}" \
+  > "$generated/clients.json"
+client_id=$(python3 - "$generated/clients.json" "$generated/client-update.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1]) as source:
+    clients = [client for client in json.load(source) if client.get("clientId") == "web"]
+if len(clients) != 1:
+    raise SystemExit("Expected exactly one Keycloak Dev/web client.")
+client = clients[0]
+redirects = client.get("redirectUris") or []
+for local in ("https://bettervoting.local/*", "https://prod.bettervoting.local/*"):
+    if local not in redirects:
+        redirects.append(local)
+with open(sys.argv[2], "w") as target:
+    json.dump(redirects, target)
+print(client["id"])
+PY
+)
+redirects=$(< "$generated/client-update.json")
+MSYS2_ARG_CONV_EXCL='*' kubectl --context "$context" -n keycloak exec deployment/keycloak -- \
+  /opt/keycloak/bin/kcadm.sh update "clients/$client_id" -r Dev -s "redirectUris=$redirects" \
+  --no-config --server http://localhost:8080 --realm master \
+  --user "${KEYCLOAK_ADMIN_USER:-admin}" --password "${KEYCLOAK_ADMIN_PASSWORD:-admin}"
+
 # Earlier local manifests used the same resource names before the app chart was
 # adopted. Migrate only those resources that have no Helm owner annotation.
 if kubectl --context "$context" -n starvote get deployment star-server >/dev/null 2>&1; then
@@ -147,17 +181,22 @@ kubectl --context "$context" -n starvote rollout restart deployment/star-server
 kubectl --context "$context" -n starvote rollout status deployment/star-server --timeout=5m
 docker build -f kind/Dockerfile.dev -t bettervoting:dev .
 kind load docker-image bettervoting:dev --name bettervoting
+kubectl --context "$context" apply -f kind/mailpit.yaml
+kubectl --context "$context" -n starvote rollout status deployment/mailpit --timeout=5m
 kubectl --context "$context" apply -f kind/dev-resources.yaml
 kubectl --context "$context" -n starvote rollout restart deployment/dev-app
 kubectl --context "$context" -n starvote rollout status deployment/dev-app --timeout=5m
-ca="$(mkcert -CAROOT)/rootCA.pem"
-curl --cacert "$ca" -fsS --max-time 10 --resolve prod.localhost.bettervoting.dev:443:127.0.0.1 \
-  https://prod.localhost.bettervoting.dev/ -o /dev/null
-curl --cacert "$ca" -fsS --max-time 10 --resolve localhost.bettervoting.dev:443:127.0.0.1 \
-  https://localhost.bettervoting.dev/ -o /dev/null
-curl --cacert "$ca" -fsS --max-time 10 --resolve auth.localhost.bettervoting.dev:443:127.0.0.1 \
-  https://auth.localhost.bettervoting.dev/realms/Dev -o /dev/null
+ca="$ca_root/rootCA.pem"
+local_curl --cacert "$ca" -fsS --max-time 10 --resolve prod.bettervoting.local:443:127.0.0.1 \
+  https://prod.bettervoting.local/ -o /dev/null
+local_curl --cacert "$ca" -fsS --max-time 10 --resolve bettervoting.local:443:127.0.0.1 \
+  https://bettervoting.local/ -o /dev/null
+local_curl --cacert "$ca" -fsS --max-time 10 --resolve auth.bettervoting.local:443:127.0.0.1 \
+  https://auth.bettervoting.local/realms/Dev -o /dev/null
+local_curl --cacert "$ca" -fsS --max-time 10 --resolve mail.bettervoting.local:443:127.0.0.1 \
+  https://mail.bettervoting.local/ -o /dev/null
 
-echo 'Live app: https://localhost.bettervoting.dev/'
-echo 'Production image: https://prod.localhost.bettervoting.dev/'
-echo 'Keycloak: https://auth.localhost.bettervoting.dev/'
+echo 'Live app: https://bettervoting.local/'
+echo 'Production image: https://prod.bettervoting.local/'
+echo 'Keycloak: https://auth.bettervoting.local/'
+echo 'Mailpit: https://mail.bettervoting.local/'

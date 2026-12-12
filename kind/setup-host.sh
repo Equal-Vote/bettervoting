@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-names=(localhost.bettervoting.dev auth.localhost.bettervoting.dev prod.localhost.bettervoting.dev)
+case "$(uname -s)" in
+  MINGW*|MSYS*)
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/kind/setup-windows-host.ps1")"
+    TRUST_STORES="${TRUST_STORES:-system,nss}" mkcert -install
+    exit 0
+    ;;
+esac
+
+names=(bettervoting.local auth.bettervoting.local prod.bettervoting.local mail.bettervoting.local)
 missing=()
 for name in "${names[@]}"; do
   result=$(awk -v name="$name" '

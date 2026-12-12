@@ -85,7 +85,7 @@ spec:
       containers:
         - name: keycloak
           image: quay.io/keycloak/keycloak:__KEYCLOAK_VERSION__
-          args: [start-dev, --import-realm]
+          args: [start, --import-realm]
           env:
             - {name: KEYCLOAK_ADMIN, value: admin}
             - {name: KEYCLOAK_ADMIN_PASSWORD, value: admin}
@@ -94,6 +94,9 @@ spec:
             - {name: KC_DB_USERNAME, value: postgres}
             - {name: KC_DB_PASSWORD, value: ChangeMeOrDontTest2020}
             - {name: KC_PROXY_HEADERS, value: xforwarded}
+            - {name: KC_HOSTNAME_URL, value: "https://auth.bettervoting.local"}
+            - {name: KC_HTTP_ENABLED, value: "true"}
+            - {name: KC_CACHE, value: local}
             - {name: KC_HEALTH_ENABLED, value: "true"}
           ports: [{containerPort: 8080}]
           readinessProbe:
@@ -126,7 +129,7 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: auth.localhost.bettervoting.dev
+    - host: auth.bettervoting.local
       http:
         paths:
           - path: /
@@ -136,5 +139,5 @@ spec:
                 name: keycloak
                 port: {number: 8080}
   tls:
-    - hosts: [auth.localhost.bettervoting.dev]
+    - hosts: [auth.bettervoting.local]
       secretName: local-tls

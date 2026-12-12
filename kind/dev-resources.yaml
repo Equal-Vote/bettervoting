@@ -27,8 +27,8 @@ spec:
           command: [npm, run, dev, -w, "@equal-vote/star-vote-frontend", --, --host, 0.0.0.0]
           env:
             - {name: REACT_APP_FRONTEND_PORT, value: "3000"}
-            - {name: REACT_APP_BACKEND_URL, value: "https://localhost.bettervoting.dev"}
-            - {name: REACT_APP_KEYCLOAK_URL, value: "https://auth.localhost.bettervoting.dev/realms/Dev/protocol/openid-connect"}
+            - {name: REACT_APP_BACKEND_URL, value: "https://bettervoting.local"}
+            - {name: REACT_APP_KEYCLOAK_URL, value: "https://auth.bettervoting.local/realms/Dev/protocol/openid-connect"}
             - {name: REACT_APP_FEATURED_ELECTIONS, value: "4xtfb4"}
             - {name: REACT_APP_MAX_BALLOT_RANKS, value: "10"}
             - {name: REACT_APP_DEFAULT_BALLOT_RANKS, value: "6"}
@@ -49,11 +49,11 @@ spec:
           env:
             - {name: DATABASE_URL, value: "postgresql://postgres:ChangeMeOrDontTest2020@postgresql:5432/postgres"}
             - {name: DEV_DATABASE, value: "FALSE"}
-            - {name: REACT_APP_KEYCLOAK_URL, value: "https://auth.localhost.bettervoting.dev/realms/Dev/protocol/openid-connect"}
+            - {name: REACT_APP_KEYCLOAK_URL, value: "https://auth.bettervoting.local/realms/Dev/protocol/openid-connect"}
             - {name: KEYCLOAK_URL, value: "http://keycloak.keycloak.svc.cluster.local:8080/realms/Dev/protocol/openid-connect"}
             - {name: KEYCLOAK_SECRET, value: DefaultKeycloakSecret}
-            - {name: ALLOWED_URLS, value: "https://localhost.bettervoting.dev/"}
-            - {name: MAIN_URL, value: "https://localhost.bettervoting.dev"}
+            - {name: ALLOWED_URLS, value: "https://bettervoting.local/"}
+            - {name: MAIN_URL, value: "https://bettervoting.local"}
             - {name: CLASSIC_ELECTION_COUNT, value: "0"}
             - {name: CLASSIC_VOTE_COUNT, value: "0"}
             - {name: EMAIL_TEST_MODE, value: "true"}
@@ -105,7 +105,7 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: localhost.bettervoting.dev
+    - host: bettervoting.local
       http:
         paths:
           - path: /API
@@ -125,7 +125,16 @@ spec:
             backend:
               service:
                 name: dev-app
-                port: {number: 5000}
+                port: {number: 3000}
+    - host: mail.bettervoting.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mailpit
+                port: {number: 8025}
   tls:
-    - hosts: [localhost.bettervoting.dev]
+    - hosts: [bettervoting.local, mail.bettervoting.local]
       secretName: local-tls
