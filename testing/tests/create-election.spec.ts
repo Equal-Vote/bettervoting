@@ -69,6 +69,10 @@ test.describe('Create Election', () => {
         // Should land on build_ballot admin page
         await expect(page).toHaveURL(/\/admin\/build_ballot/, { timeout: 5000 });
         await expect(page.getByText('Multiple Races')).toBeVisible();
+
+        // Elections customized in the editor start with preliminary results off
+        await page.getByRole('link', { name: 'Settings' }).click();
+        await expect(page.getByRole('switch', { name: /Allow Preliminary Results/ })).not.toBeChecked({ timeout: 10000 });
     });
 
     test('Poll, Single Race, Customize in editor', async ({ page }) => {
@@ -92,6 +96,10 @@ test.describe('Create Election', () => {
 
         // Should land on build_ballot admin page
         await expect(page).toHaveURL(/\/admin\/build_ballot/, { timeout: 5000 });
+
+        // Elections customized in the editor start with preliminary results off
+        await page.getByRole('link', { name: 'Settings' }).click();
+        await expect(page.getByRole('switch', { name: /Allow Preliminary Results/ })).not.toBeChecked({ timeout: 10000 });
     });
 
     test('Poll, Multi Race, default voter auth is device ID', async ({ page }) => {

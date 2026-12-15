@@ -140,7 +140,12 @@ const Wizard = () => {
     const onCustomize = async (electionToSubmit: NewElection) => {
         const finalElection = {
             ...electionToSubmit,
-            settings: setVoterAuthenticationMode(electionToSubmit.settings, 'open_unique_cookie'),
+            settings: {
+                ...setVoterAuthenticationMode(electionToSubmit.settings, 'open_unique_cookie'),
+                // Preliminary results stay on for "Publish Now" polls, but elections
+                // customized in the editor start with them off.
+                public_results: false,
+            },
         };
         await onAddElection(finalElection, '/admin/build_ballot');
     };
