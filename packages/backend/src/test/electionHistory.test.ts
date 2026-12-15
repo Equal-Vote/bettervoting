@@ -341,4 +341,62 @@ describe("election audit log", () => {
             { type: 'voter_id_revealed', timestamp: dayIso(5) },
         ]);
     });
+
+    describe("candidate withdrawals", () => {
+        const withRaces = (row: ElectionHistoryRow, withdrawnIds: string[] = []): ElectionHistoryRow => ({
+            ...row,
+            races: [{
+                race_id: 'r0',
+                title: 'Treasurer',
+                candidates: ['a', 'b', 'c'].map(id => ({
+                    candidate_id: id,
+                    candidate_name: `Candidate ${id.toUpperCase()}`,
+                    ...(withdrawnIds.includes(id) ? { withdrawn: true } : {}),
+                })),
+            }],
+        });
+
+        test("a withdrawal and a reinstatement each produce an event, with the admin's note", () => {
+            const { events } = buildHistory(
+                [
+                    withRaces(electionRow('finalized', day(0))),
+                    withRaces(electionRow('open', day(1))),
+                    { ...withRaces(electionRow('open', day(2, 3)), ['b']), audit_note: 'Moved out of the district' },
+                    withRaces(electionRow('closed', day(3)), ['b']),
+                    withRaces(electionRow('closed', day(4)), []),
+                ],
+                [],
+                [],
+            );
+
+            expect(only(events, 'candidate_withdrawal_change')).toEqual([
+                {
+                    type: 'candidate_withdrawal_change',
+                    timestamp: new Date(day(2, 3)).toISOString(),
+                    race_title: 'Treasurer',
+                    candidate_name: 'Candidate B',
+                    to: true,
+                    audit_note: 'Moved out of the district',
+                },
+                {
+                    type: 'candidate_withdrawal_change',
+                    timestamp: new Date(day(4)).toISOString(),
+                    race_title: 'Treasurer',
+                    candidate_name: 'Candidate B',
+                    to: false,
+                },
+            ]);
+            // the withdrawal row didn't change state, so it adds no state_change
+            expect(only(events, 'state_change').map(e => e.to)).toEqual(['finalized', 'open', 'closed']);
+        });
+
+        test("rows without races (older selects) produce no withdrawal events", () => {
+            const { events } = buildHistory(
+                [electionRow('finalized', day(0)), electionRow('open', day(1))],
+                [],
+                [],
+            );
+            expect(only(events, 'candidate_withdrawal_change')).toEqual([]);
+        });
+    });
 });

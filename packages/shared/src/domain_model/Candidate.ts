@@ -10,6 +10,10 @@ export interface Candidate {
     candidate_url?: string; // link to info about candidate
     partyUrl?:      string; // link to info about party
     photo_filename?:string; // link to info about party
+    // The candidate withdrew after the election was finalized. They stay on the
+    // ballot voters see, but are left out of tabulation. Set only through
+    // POST /Election/:id/setCandidateWithdrawn, which is audit logged.
+    withdrawn?:     boolean;
   }
 export function candidateValidation(obj:Candidate):string | null {
   if (!obj.candidate_id || typeof obj.candidate_id !== 'string') {
@@ -41,6 +45,9 @@ if (obj.partyUrl && !urlRegex.test(obj.partyUrl)){
 }
 if (obj.photo_filename && typeof obj.photo_filename !== 'string'){
     return "Invalid Photo Filename";
+}
+if (obj.withdrawn !== undefined && typeof obj.withdrawn !== 'boolean'){
+    return "Invalid Withdrawn Flag";
 }
   return null;
 }

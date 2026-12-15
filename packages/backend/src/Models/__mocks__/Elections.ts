@@ -48,7 +48,7 @@ export default class ElectionsDB implements IElectionStore {
             [...this.priorVersions, ...this.elections]
                 .filter(election => election.election_id == election_id)
                 .sort((a, b) => Number(a.update_date) - Number(b.update_date))
-                .map(({ state, settings, update_date, audit_note }) => JSON.parse(JSON.stringify({ state, settings, update_date, audit_note })))
+                .map(({ state, settings, races, update_date, audit_note }) => JSON.parse(JSON.stringify({ state, settings, races, update_date, audit_note })))
         );
     }
 

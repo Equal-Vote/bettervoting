@@ -39,7 +39,7 @@ const getElectionResults = async (req: IElectionRequest, res: Response, _next: N
         }
     )
 
-    let results: ElectionResults[] = []
+    const results: ElectionResults[] = []
     for (let race_index = 0; race_index < election.races.length; race_index++) {
         const race = election.races[race_index]
         const projection = projections[race_index]
@@ -50,7 +50,10 @@ const getElectionResults = async (req: IElectionRequest, res: Response, _next: N
         Logger.debug(req, `[WriteIn Debug] race=${race.race_id} useWriteIns=${projection.useWriteIns} writeInCandidates=${JSON.stringify(projection.writeInCandidates.map(wc => ({name: wc.candidate_name, approved: wc.approved, aliases: wc.aliases})))}`);
         Logger.debug(req, `[WriteIn Debug] candidates for tabulation: ${JSON.stringify(candidates.map(c => ({id: c.id, name: c.name})))}`);
 
-        const num_winners = race.num_winners
+        // Withdrawals can leave fewer candidates than seats. Everyone left is
+        // then elected and the other seats go unfilled; several tabulators
+        // can't be asked for more winners than there are candidates.
+        const num_winners = Math.min(race.num_winners, candidates.length)
         const voting_method = race.voting_method
 
         if (candidates.length < 1) {
@@ -95,7 +98,7 @@ const getElectionResults = async (req: IElectionRequest, res: Response, _next: N
         results[race_index] = {
             ...tabulationResult,
             perm,
-            // @ts-ignore - roundResults is a complicated type but we're just returning a slightly modified version of the original so the type should be consistent
+            // @ts-expect-error - roundResults is a complicated type but we're just returning a slightly modified version of the original so the type should be consistent
             roundResults: tabulationResult.roundResults.map(rr => ({
                 ...rr,
                 logs: rr.logs.map(log => {

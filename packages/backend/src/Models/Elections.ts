@@ -215,7 +215,7 @@ export default class ElectionsDB implements IElectionStore {
         return this._postgresClient
             .selectFrom(tableName)
             .where('election_id', '=', election_id)
-            .select(['state', 'settings', 'update_date', 'audit_note'])
+            .select(['state', 'settings', 'races', 'update_date', 'audit_note'])
             .orderBy('update_date', 'asc')
             .execute()
     }

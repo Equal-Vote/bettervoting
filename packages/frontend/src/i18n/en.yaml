@@ -34,6 +34,8 @@ election_history:
     state_change: 'State changed from "{{from}}" to "{{to}}"'
     preliminary_on: Preliminary results enabled
     preliminary_off: Preliminary results disabled
+    candidate_withdrawn: '{{name}} withdrew from "{{race_title}}" and is no longer counted'
+    candidate_reinstated: '{{name}} was reinstated in "{{race_title}}" and is counted again'
     ballots_milestone: 'Ballots cast reached {{count}}'
     upload_ballots: 'An admin uploaded {{count}} ballot(s)'
     edits_milestone: 'Ballot edits reached {{count}}'
@@ -54,6 +56,14 @@ audit_confirm:
     title: Publish Preliminary Results?
   preliminary_off:
     title: Hide Preliminary Results?
+  withdraw_candidate:
+    title: Withdraw {{name}}?
+    message: '{{name}} will stay on the ballot voters see, but will be left out of the results for "{{race_title}}": every vote for them is ignored, as if they had never been listed. You can reinstate them later.'
+    submit: Withdraw
+  reinstate_candidate:
+    title: Reinstate {{name}}?
+    message: 'Votes for {{name}} will be counted again in the results for "{{race_title}}".'
+    submit: Reinstate
   reveal_voter_id:
     title: Obtain Unique Voting URL
     message: This action reveals the unique voting link for the voter. This should only be done if the voter is unable to acquire their voting link through their email inbox.
@@ -284,6 +294,11 @@ results:
   win_title_postfix_one: 'wins!'
   win_title_postfix: 'win!'
   vote_count: '{{n}} voters'
+  # Shown under a race's result when one or more of its candidates withdrew
+  withdrawn_note_one: '{{names}} withdrew and is not included in these results. Votes for them were ignored.'
+  unfilled_seats_note_one: 'Only {{remaining}} remained for {{seats}} seats, so {{count}} seat is unfilled.'
+  unfilled_seats_note_other: 'Only {{remaining}} remained for {{seats}} seats, so {{count}} seats are unfilled.'
+  withdrawn_note_other: '{{names}} withdrew and are not included in these results. Votes for them were ignored.'
   method_context: 'Voting Method: {{voting_method}}'
   learn_link_text: How {{voting_method}} works
 
@@ -1116,6 +1131,11 @@ election_state:
 
 # Admin Home
 admin_home:
+  # Per-candidate controls on a race, once the election is finalized
+  withdraw_candidate: Withdraw
+  reinstate_candidate: Reinstate
+  candidate_withdrawn: Withdrawn
+  withdraw_help: A withdrawn {{candidate}} stays on the ballot but is left out of the results.
   header_invitations_sent: Invitations have been sent to your voters
   header_start_time: Your {{election}} will open on {{datetime, datetime}}
   header_end_time: Your {{election}} will end on {{datetime, datetime}}

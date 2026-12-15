@@ -11,6 +11,7 @@ export * from './getElectionsController';
 export * from './sandboxController';
 export * from './setOpenStateController';
 export * from './setPublicResultsController';
+export * from './setCandidateWithdrawnController';
 export * from './sendEmailController';
 export * from './claimElectionController';
 export * from './setWriteInResultsController'

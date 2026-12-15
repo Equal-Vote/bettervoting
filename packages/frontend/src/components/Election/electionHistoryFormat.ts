@@ -11,6 +11,7 @@ import { HistoryEvent } from '../../hooks/useAPI';
 const HISTORY_LABELS: Record<HistoryEvent['type'], string> = {
     state_change: 'State',
     preliminary_results_change: 'Preliminary Results',
+    candidate_withdrawal_change: 'Candidate Withdrawal',
     ballots_milestone: 'Ballots',
     upload_ballots: 'Ballots Uploaded',
     ballots_edited_milestone: 'Ballot Edits',
@@ -35,6 +36,11 @@ export const describeHistoryEvent = (event: HistoryEvent, t: (k: string, v?: obj
             return event.to
                 ? t('election_history.desc.preliminary_on')
                 : t('election_history.desc.preliminary_off');
+        case 'candidate_withdrawal_change':
+            return t(event.to ? 'election_history.desc.candidate_withdrawn' : 'election_history.desc.candidate_reinstated', {
+                name: event.candidate_name,
+                race_title: event.race_title,
+            });
         case 'ballots_milestone':
             return t('election_history.desc.ballots_milestone', { count: event.count });
         case 'upload_ballots':

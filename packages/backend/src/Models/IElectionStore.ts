@@ -3,7 +3,7 @@ import { Uid } from "@equal-vote/star-vote-shared/domain_model/Uid";
 import { ILoggingContext } from "../Services/Logging/ILogger";
 
 // The columns the public audit log reads from every version of an election.
-export type ElectionVersionRow = Pick<Election, 'state' | 'settings' | 'update_date' | 'audit_note'>;
+export type ElectionVersionRow = Pick<Election, 'state' | 'settings' | 'races' | 'update_date' | 'audit_note'>;
 
 export interface IElectionStore {
     createElection: (election: Election, ctx: ILoggingContext, reason: string) => Promise<Election>;
