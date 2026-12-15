@@ -247,6 +247,7 @@ results:
     Na razie oddano tylko jeden głos.
     Pełne wyniki pojawią się, gdy głosów będzie więcej.
   tie_title: 'Remis!'
+  tiebreak_subtitle: '{{names}} — zwycięstwo po rozstrzygnięciu remisu'
   random_tiebreak_subtitle: '{{names}} — zwycięstwo po rozstrzygnięciu remisu !tip(random_tie_order)'
   win_long_title_prefix: '⭐Zwycięzcy⭐'
   win_title_postfix_one: 'wygrywa!'
