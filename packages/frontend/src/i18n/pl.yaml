@@ -51,8 +51,6 @@ ballot:
   instructions_rcv_draggable: Przeciągnij kandydatów z lewej → na prawą. Pozycja 1 to Twój najlepszy wybór. Nieuszeregowani oznaczają brak preferencji.
 
   dialog_submit_title: Wyślij {{capital_ballot}}?
-  dialog_send_receipt: Czy wysłać e-mail z potwierdzeniem głosowania? 
-  dialog_email_placeholder: Potwierdzenie e-mailem
   dialog_cancel: Anuluj
   dialog_submit: Wyślij
   dialog_abstention: Wstrzymanie się - nie wyrażono żadnej preferencji

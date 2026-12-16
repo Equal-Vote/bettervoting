@@ -98,7 +98,7 @@ After a successful submission you land on a page headed *"Ballot Submitted"* —
 
 Beyond that, there are two positive confirmations:
 
-- **The receipt email.** In the submit dialog you can have a receipt sent (*"Send Ballot Receipt Email?"*). If your email is already known — from your voting link or your account — the dialog shows where the receipt will go; otherwise you can type an address into the optional field. The receipt's subject is *"Ballot Receipt For"* followed by the election title. **If no email address is provided, no receipt is sent** — there is no way to generate one later, so enter an address if you want proof.
+- **The receipt email.** If you were invited by email, or you're signed in to an account with a verified email address, a receipt is sent automatically, and the submit dialog shows where it will go. The receipt's subject is *"Ballot Receipt For"* followed by the election title. **If the dialog doesn't mention a receipt, none is sent** — there is no way to generate one later, so sign in before voting if you want proof.
 - **No ballot lookup.** You aren't given a ballot ID or a link to view your ballot after voting. This is deliberate: it protects voters from being pressured to prove how they voted.
 
 If the election publishes live tallies, you may also be able to watch the count as it happens — see [Preliminary Results](preliminary_results.md). Whether results are visible, and when, is the organiser's choice.

@@ -26,8 +26,6 @@ ballot:
   submitting: Enviando...
 
   dialog_submit_title: Enviar {{capital_ballot}}?
-  dialog_send_receipt: Enviar recibo da cédula por e-mail?
-  dialog_email_placeholder: E-mail para recibo
   dialog_cancel: Cancelar
   dialog_submit: Enviar
   warnings:

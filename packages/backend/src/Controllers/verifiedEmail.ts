@@ -25,8 +25,8 @@ export function hasUnverifiedEmail(user: IUser | null | undefined): boolean {
 // create an election with a key of their choosing and sign whatever claims they like.
 // `action` completes the sentence "... to <action>".
 export function expectVerifiedAccount(req: IRequest, action: string): string {
-    const user = req.electionKeyAuth ? undefined : req.user;
-    if (!user?.sub || user.typ === 'TEMP_ID') {
+    const user = req.user;
+    if (req.electionKeyAuth || !user?.sub || user.typ === 'TEMP_ID') {
         throw new Unauthorized(`Sign in with a verified email address to ${action}`);
     }
     const email = getVerifiedEmail(user);
