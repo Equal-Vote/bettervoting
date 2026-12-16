@@ -52,7 +52,9 @@ export const useCookie = (key: string, defaultValue: string, expiration: number|
     });
 
     const setValue = (newValue: string) => {
-        if (newValue === null) {
+        // undefined means "nothing to store", same as null. Storing it used to
+        // write a blank cookie over a good one.
+        if (newValue === null || newValue === undefined) {
             deleteCookie(key)
             setStoredValue(newValue)
             return

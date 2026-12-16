@@ -14,6 +14,8 @@ export const sharedConfig = {
         '29x62f': 28000, // FOSS United 2026 Election
         'g39cd2': 600, // AMPFA Union Poll #2 
         'cj3dhv': 600, // AMPFA Union Poll #3
+        'bmfh8k': 300, // Python 2027 Steering Election
+        '4k9y4b': 6600, // DSA-LA 2027
     },
     TEMPORARY_ACCESS_HOURS: 10,
     CLASSIC_DOMAIN: 'https://classic.star.vote',
@@ -25,7 +27,6 @@ export const sharedConfig = {
     FF_PRECINCTS: 'false',
     FF_THEMES: 'false',
     FF_ALL_STATS: 'false',
-    FF_AUDIT_LOG: 'false',
     DEV_USERS: [
         'bc111019-40b1-41ad-9cc4-c292d3a8dc84', // Arend -  primary
         'df7d74a1-a2f6-48a7-b386-64705d1ec629', // Arend

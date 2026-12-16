@@ -18,6 +18,7 @@ import { OrderedVoteFormatError, orderedVotesToVotes } from "@equal-vote/star-vo
 import { makeUniqueID, ID_LENGTHS, ID_PREFIXES } from "@equal-vote/star-vote-shared/utils/makeID";
 import { getErrorMessage } from '../../errorUtils';
 import { getVerifiedEmail } from "../verifiedEmail";
+import { parseAuditNote } from '../auditNote';
 
 const ElectionsModel = ServiceLocator.electionsDb();
 const BallotModel = ServiceLocator.ballotsDb();
@@ -32,7 +33,9 @@ type BallotSubmitType = 'submitted_via_browser' | 'submitted_via_admin' | 'submi
 
 const castVoteEventQueue = "castVoteEvent";
 
-async function makeBallotEvent(req: IElectionRequest, targetElection: Election, inputBallot: NewBallot, submitType: BallotSubmitType, voter_id?: string, adminUsername?: string){
+// auditNote: the admin's optional explanation for an upload. Stamped on every
+// ballot the request submits; the public audit log reports the batch once.
+async function makeBallotEvent(req: IElectionRequest, targetElection: Election, inputBallot: NewBallot, submitType: BallotSubmitType, voter_id?: string, adminUsername?: string, auditNote: string | null = null){
     inputBallot.election_id = targetElection.election_id;
     let roll = null;
     // skip voter roll & validation steps while in draft mode
@@ -67,9 +70,6 @@ async function makeBallotEvent(req: IElectionRequest, targetElection: Election, 
     // TODO: move to db trigger
     inputBallot.date_submitted = Date.now();
     inputBallot.status = 'submitted';
-    if (inputBallot.history == null){
-        inputBallot.history = [];
-    }
     // preserve the ballot id if it's already provided from prior election
     let updatableBallot;
     if (targetElection.settings.ballot_updates && targetElection.state !== 'draft') {
@@ -81,6 +81,11 @@ async function makeBallotEvent(req: IElectionRequest, targetElection: Election, 
             throw new InternalServerError(msg);
         }
     }
+    // History is server-authoritative too: the public audit log derives
+    // "admin uploaded ballots" events from `submitted_via_admin` entries in it, so
+    // whatever the client sent is discarded. A new ballot starts empty; an update
+    // continues from the stored ballot's history, not the client's copy.
+    inputBallot.history = updatableBallot ? [...(updatableBallot.history ?? [])] : [];
     if (updatableBallot) {
         inputBallot.ballot_id = updatableBallot.ballot_id;
     } else if(!inputBallot.ballot_id || targetElection.ballot_source != 'prior_election') {
@@ -94,6 +99,7 @@ async function makeBallotEvent(req: IElectionRequest, targetElection: Election, 
         action_type: submitType,
         actor: roll===null ? '' : roll.voter_id ,
         timestamp:inputBallot.date_submitted,
+        ...(submitType === 'submitted_via_admin' && auditNote ? { audit_note: auditNote } : {}),
     });
 
     if (roll != null){
@@ -119,6 +125,8 @@ async function makeBallotEvent(req: IElectionRequest, targetElection: Election, 
         roll: roll || undefined,
         userEmail: undefined as string | undefined,
         isBallotUpdate: !!updatableBallot,
+        // The version this update was built from; the store refuses to replace any other.
+        expected_ballot_update_date: updatableBallot ? String(updatableBallot.update_date) : undefined,
     }
 }
 
@@ -147,7 +155,8 @@ async function uploadBallotsController(req: IElectionRequest, res: Response, _ne
         Logger.info(req, errMsg);
         throw new BadRequest(errMsg);
     }
- 
+    const auditNote = parseAuditNote(req);
+
     const events = await Promise.all(
         req.body.ballots.map(({ballot, voter_id} : {ballot: OrderedNewBallot, voter_id: string}) =>
             makeBallotEvent(
@@ -158,7 +167,8 @@ async function uploadBallotsController(req: IElectionRequest, res: Response, _ne
                 ),
                 'submitted_via_admin',
                 voter_id,
-                req.user?.username // Pass admin username for audit trail
+                req.user?.username, // Pass admin username for audit trail
+                auditNote
             ).catch((err) => ({
                 error: err,
                 ballot: ballot

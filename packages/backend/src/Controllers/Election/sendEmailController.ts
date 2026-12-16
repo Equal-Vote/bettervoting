@@ -15,6 +15,7 @@ import { Imsg } from '../../Services/Email/IEmail';
 import { logSafeHash } from '../../Services/Logging/logSafeHash';
 import { getErrorMessage } from '../../errorUtils';
 import { expectVerifiedAccount } from '../verifiedEmail';
+import { updateRollWithRetry } from '../Roll/rollHistoryUtils';
 
 const ElectionRollModel = ServiceLocator.electionRollDb();
 const ElectionModel = ServiceLocator.electionsDb();
@@ -263,16 +264,22 @@ async function handleSendEmailEvent(job: { id: string; data: email_request_event
         timestamp: Date.now(),
     }
 
-    if (electionRoll.history == null) {
-        electionRoll.history = [];
-    }
-    electionRoll.history.push(historyUpdate)
-
+    // The email has already gone out, so its record must land even if the roll changed
+    // underneath us: updateRollWithRetry re-reads and re-applies this on conflict.
     try {
-        const updatedElectionRoll = await ElectionRollModel.update(electionRoll, ctx, `Email Sent`);
-        if (!updatedElectionRoll) {
-            throw new InternalServerError()
-        }
+        await updateRollWithRetry(
+            election.election_id,
+            electionRoll.voter_id,
+            (roll) => {
+                if (roll.history == null) {
+                    roll.history = [];
+                }
+                roll.history.push(historyUpdate)
+            },
+            ctx,
+            `Email Sent`,
+            electionRoll,
+        );
     } catch (err: unknown) {
         const msg = `Could not update election roll`;
         Logger.error(ctx, `${msg}: ${getErrorMessage(err)}`);
