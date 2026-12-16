@@ -86,7 +86,7 @@ const ViewElectionResults = () => {
                   flexDirection: { xs: "column", sm: "row" },
                 }}
               >
-                {resultsAreRevealed(election) && (
+                {showResults && (
                   <Box
                     sx={{
                       width: "100%",
