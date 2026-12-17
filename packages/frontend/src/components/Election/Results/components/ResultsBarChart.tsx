@@ -56,7 +56,7 @@ const [rawNumbers, setRawNumbers] = useState(false);
       ...d,
       // NOTE: It's best practice to have a space after the emojis like the star, but we're not doing it in this case it creates a change of a line break on the space
       //       &nbsp; would be ideal but htlm isn't supported as an input for 
-      name: truncName(((i < stars || d['star']) ? "⭐" : "") + d["name"], 40),
+      name: truncName(((i < stars || d['star']) ? "⭐ " : "") + d["name"], 40),
       // hack to get smaller values to allign different from larger ones
       left: (percentage && !rawNumbers)
         ? formatPercent(d[xKey] / percentDenominator)
