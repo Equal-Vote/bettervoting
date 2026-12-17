@@ -312,8 +312,8 @@ function STARPRResultsViewer() {
       <Widget title={title} wide>
         <Typography>
             {page == 1 ?
-              'Chart shows total scores for all voters' :
-              `Chart shows total scores for the ${remainingVoters} remaining unrepresented voters`
+              'Chart shows total scores from all voters' :
+              `Chart shows total scores from the ${remainingVoters} remaining unrepresented voters`
             }
         </Typography>
         {flags.isSet('PR_CONTROLS') && <>
