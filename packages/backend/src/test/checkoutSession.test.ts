@@ -41,6 +41,8 @@ describe("POST /Election/:id/CheckoutSession", () => {
         expect(session.params).toMatchObject({
             mode: 'payment',
             submit_type: 'pay',
+            excluded_payment_method_types: ['us_bank_account'],
+            customer_email: 'Alice@email.com',
             client_reference_id: id,
             metadata: { election_id: id, user_id: 'Alice1234' },
             line_items: [{
@@ -105,6 +107,7 @@ describe("POST /Election/:id/CheckoutSession", () => {
             ['a null line', { line_items: [null] }],
             ['a non-integer quantity', { line_items: [{ ...validLine, quantity: 1.5 }] }],
             ['a zero quantity', { line_items: [{ ...validLine, quantity: 0 }] }],
+            ['a quantity above the cap', { line_items: [{ ...validLine, quantity: 100_001 }] }],
             ['a unit_entitlement that is the line total, not per unit', { line_items: [{ ...validLine, unit_entitlement: 300 }] }],
             ['a stale unit price', { line_items: [{ ...validLine, unit_amount: 500 }] }],
         ])("%s", async (_name, body) => {

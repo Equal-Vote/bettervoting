@@ -3,6 +3,7 @@ import { BadRequest } from '@curveball/http-errors';
 import { permissions } from '@equal-vote/star-vote-shared/domain_model/permissions';
 import { TransactionLineItem } from '@equal-vote/star-vote-shared/domain_model/Transaction';
 import { PAYMENT_DISCLAIMER, CatalogPriceData, catalogLineItem, checkoutSummary, getCatalogProduct } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
+import { pricingConfig } from '@equal-vote/star-vote-shared/config';
 import ServiceLocator from '../../ServiceLocator';
 import Logger from '../../Services/Logging/Logger';
 import { IElectionRequest } from '../../IRequest';
@@ -30,8 +31,8 @@ function expectValidCart(line_items: unknown): CheckoutLineItem[] {
             throw new BadRequest(`line_items[${i}]: unknown entitlement_type`);
         }
         const quantity = line.quantity;
-        if (!Number.isInteger(quantity) || quantity <= 0) {
-            throw new BadRequest(`line_items[${i}]: quantity must be a positive integer`);
+        if (!Number.isInteger(quantity) || quantity <= 0 || quantity > pricingConfig.MAX_QUANTITY_PER_LINE) {
+            throw new BadRequest(`line_items[${i}]: quantity must be an integer from 1 to ${pricingConfig.MAX_QUANTITY_PER_LINE}`);
         }
         const expected = catalogLineItem(product, quantity);
         if (line.unit_entitlement !== expected.unit_entitlement || line.unit_amount !== expected.unit_amount) {
@@ -62,6 +63,11 @@ const createCheckoutSession = async (req: IElectionRequest, res: Response, _next
     const session = await StripeService.createCheckoutSession({
         mode: 'payment',
         submit_type: 'pay', // never 'donate': this is a service fee, not a donation
+        // ACH takes days to clear, and the entitlement isn't granted until it does, which would confuse admins
+        excluded_payment_method_types: ['us_bank_account'],
+        // Stripe prefills (and locks) the email with the account's, so it doesn't ask for one.
+        // Left out when the token has none, so Stripe asks instead.
+        ...(req.user?.email ? { customer_email: req.user.email } : {}),
         line_items: lineItems.map(({ price_data, quantity }) => ({ price_data, quantity })),
         client_reference_id: election_id,
         metadata: { election_id, user_id },
