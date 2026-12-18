@@ -26,7 +26,8 @@ const PublishAndShare = () => {
     useEffect(() => {
         if (checkVoterLimit) fetchRolls()
     }, [checkVoterLimit])
-    const overVoterLimit = checkVoterLimit && rollData != null && rollData.electionRoll.length > entitlements.voter_limit
+    const rollCount = rollData?.electionRoll.length
+    const overVoterLimit = checkVoterLimit && rollCount !== undefined && rollCount > entitlements.voter_limit
 
     const { makeRequest: setOpenState } = useSetOpenState(election.election_id)
 
@@ -87,7 +88,7 @@ const PublishAndShare = () => {
             // Stop-gap until the itemized cost section replaces it
             <Grid size={12} sx={{ p: 1, pt: 2, pb: 0 }}>
                 <Typography align='center' variant="body1" sx={{ color: 'error.main', pl: 2 }}>
-                    Your voter count exceeds the free tier limit, please reach out to elections@equal.vote for an override.
+                    {`Your election has ${rollCount} voters, exceeds your ${entitlements.voter_limit} voter limit. Please reach out to elections@equal.vote for an override.`}
                 </Typography>
             </Grid>
         }
