@@ -6,6 +6,7 @@ import VoterAuth from "./VoterAuth";
 import { useSubstitutedTranslation } from '../util';
 import useElection from '../ElectionContextProvider';
 import DraftWarning from "./DraftWarning";
+import ClaimElectionWarning from "./ClaimElectionWarning";
 import SupportBlurb from './SupportBlurb';
 import { PrimaryButton, SecondaryButton } from '../styles';
 import { FormattedDescription } from '../FormattedDescription';
@@ -21,6 +22,7 @@ const ElectionHome = () => {
   return (
     <>
       <DraftWarning/>
+      <ClaimElectionWarning/>
       {election && voterAuth &&
         <Paper 
           elevation={3}
