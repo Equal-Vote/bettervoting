@@ -122,6 +122,7 @@ test.describe('Pay at finalize', () => {
 
         // Cancelled checkout: back on Publish & Share, still a draft
         await expect(page).toHaveURL(new RegExp(`/${electionId}/admin/publish$`));
+        await expect(page.getByText('Checkout cancelled. You were not charged.')).toBeVisible();
         expect(postedCart).toEqual({
             line_items: [{ entitlement_type: 'voter_limit', quantity: 1, unit_entitlement: 100, unit_amount: 600 }],
         });

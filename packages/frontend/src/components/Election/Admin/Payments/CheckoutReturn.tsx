@@ -3,6 +3,7 @@ import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-d
 import { Alert, Box, CircularProgress, Link, Typography } from '@mui/material';
 import { itemize } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
 import useElection from '~/components/ElectionContextProvider';
+import useSnackbar from '~/components/SnackbarContext';
 import { useGetRolls } from '~/hooks/useAPI';
 import { useFinalizeAndInvite } from '../useFinalizeAndInvite';
 import {
@@ -25,6 +26,7 @@ export default function CheckoutReturn() {
     const [params] = useSearchParams();
     const navigate = useNavigate();
     const { election, refreshElection } = useElection();
+    const { setSnack } = useSnackbar();
     const { makeRequest: fetchRolls } = useGetRolls(election.election_id);
     const finalizeAndInvite = useFinalizeAndInvite();
     const [phase, setPhase] = useState<'confirming' | 'slow' | 'finalizing'>('confirming');
@@ -35,8 +37,9 @@ export default function CheckoutReturn() {
 
     useEffect(() => {
         if (params.get(CHECKOUT_CANCEL_PARAM) === 'cancelled') {
-            // Back where they came from, with nothing changed
+            // Back where they came from, with nothing changed, and told so
             clearExpectedEntitlements(electionId);
+            setSnack({ message: 'Checkout cancelled. You were not charged.', severity: 'info', open: true, autoHideDuration: 6000 });
             navigate(fromFinalize ? `${adminPath}/publish` : `${adminPath}/voters`, { replace: true });
             return;
         }
