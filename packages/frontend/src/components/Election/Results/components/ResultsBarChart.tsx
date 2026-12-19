@@ -25,7 +25,12 @@ interface ResultsBarChartProps {
   height?: number;
   maxBarSize?: number;
   maxCandidates?: number;
+  // Data key of a reference value (e.g. the previous round's score) to draw as a faded "shadow"
+  // bar behind each bar. Rows without a value for this key get no shadow.
+  shadowKey?: string;
 }
+
+const SHADOW_OPACITY = 0.2;
 
 export default function ResultsBarChart({
   data,
@@ -40,6 +45,7 @@ export default function ResultsBarChart({
   majorityOffset = false,
   maxBarSize = undefined,
   maxCandidates = 10,
+  shadowKey = undefined,
 }: ResultsBarChartProps) {
 const [rawNumbers, setRawNumbers] = useState(false);   
   const rawData = data;
@@ -143,6 +149,27 @@ const [rawNumbers, setRawNumbers] = useState(false);
     }>
       <ComposedChart data={data} barCategoryGap={5} layout="vertical">
         <XAxis hide axisLine={false} type="number" />
+        {shadowKey && <>
+          {/* Bars that share a category (Y) axis split each row between them, so the shadow gets its own
+              hidden Y axis to overlap the main bar at full height. It shares the main X axis, so both
+              bars use the same scale. Rendered first so it sits behind the main bar. */}
+          <YAxis hide dataKey="name" type="category" yAxisId="shadow" />
+          <Bar
+            dataKey={shadowKey}
+            yAxisId="shadow"
+            legendType="none"
+            isAnimationActive={false}
+            shape={(props) => <Rectangle {...props} />}
+          >
+            {data.map((entry, index) => (
+              <Cell
+                key={`shadow-cell-${index}`}
+                fill={colors[index % colors.length]}
+                fillOpacity={SHADOW_OPACITY}
+              />
+            ))}
+          </Bar>
+        </>}
         <YAxis
           dataKey="name"
           type="category"

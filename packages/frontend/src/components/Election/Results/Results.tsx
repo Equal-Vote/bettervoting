@@ -335,7 +335,10 @@ function STARPRResultsViewer() {
                   votes: Math.round(totalScore*10)/10,
                   label: undefined,
                   star: winIndex(results.summaryData.candidates[index]) < page,
-                  sortIndex: sortedCandidates.findIndex((c) => c.index == index)
+                  sortIndex: sortedCandidates.findIndex((c) => c.index == index),
+                  previousRoundVotes: page > 1
+                    ? Math.round(results.summaryData.weightedScoresByRound[page-2][index]*10)/10
+                    : undefined,
                 })
               )
           }
@@ -344,6 +347,7 @@ function STARPRResultsViewer() {
             (prev, totalScore) => Math.max(prev, totalScore), 0
           )}
           maxCandidates = {maxCandidates}
+          shadowKey='previousRoundVotes'
         />
         <Typography>Round Selector</Typography>
         <Pagination count={results.summaryData.weightedScoresByRound.length} page={page} onChange={handleChange} />
