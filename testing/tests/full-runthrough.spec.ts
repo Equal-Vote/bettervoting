@@ -53,13 +53,12 @@ test('Full Runthrough', async ({ page }) => {
 	const rankEight = page.getByRole('button', { name: '8 ranks' });
 	await rankEight.click();
 	await expect(rankEight).toHaveAttribute('aria-pressed', 'true');
-	// Editor-created elections start with preliminary results off; turn them on so
-	// the results check at the end can see the winner.
-	const prelimResults = page.getByRole('switch', { name: /Show Preliminary Results/ });
-	await expect(prelimResults).not.toBeChecked();
-	await prelimResults.click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Submit' }).click();
-	await expect(prelimResults).toBeChecked();
+	// This test reads the winner off the results page while the election is still open,
+	// which only an election that allows preliminary results can show. The setting is
+	// draft-only, so it has to be turned on here.
+	const allowPreliminary = page.getByRole('switch', { name: /Allow Preliminary Results/ });
+	await allowPreliminary.check();
+	await expect(allowPreliminary).toBeChecked();
 
 	// Adding Race 1
 	await page.getByRole('link', { name: 'Build Ballot' }).click();
@@ -121,6 +120,17 @@ test('Full Runthrough', async ({ page }) => {
 	await page.getByRole('link', { name: 'Publish & Share' }).click();
 	await page.getByRole('button', { name: 'Finalize Poll'}).click();
 	await page.getByRole('button', { name: 'Submit'}).click();
+
+	// Results start hidden, so reveal them (still on Publish & Share). The election is
+	// open, so the dialog is the preliminary-results warning; confirm it.
+	const published = page.waitForResponse(response =>
+		response.url().endsWith(`/API/Election/${electionId}/setPublicResults`) &&
+		response.request().method() === 'POST'
+	);
+	await page.getByRole('switch', { name: /Reveal Results/ }).click();
+	await expect(page.getByRole('dialog')).toContainText('preliminary results');
+	await page.getByRole('button', { name: 'Submit' }).click();
+	expect((await (await published).json()).election.settings.public_results).toBe(true);
 
 	// Vote
 	await page.getByRole('link', { name: 'Live Ballot' }).click();
