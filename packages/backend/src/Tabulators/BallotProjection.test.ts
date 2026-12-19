@@ -267,8 +267,8 @@ describe("BallotProjection matches the verbose projection", () => {
 
     test("a candidate the ballot never mentions stays absent, not zero", async () => {
         // This is the case that makes null and undefined marks non-interchangeable:
-        // STAR treats an all-equal ballot as an abstention, and a ballot that
-        // omits the approved write-in must not gain an implicit 0 for them.
+        // An all-blank ballot is an abstention, so a ballot that omits the
+        // approved write-in must not gain an implicit 0 for them.
         const race = makeRace({
             race_id: 'r0',
             voting_method: 'STAR',

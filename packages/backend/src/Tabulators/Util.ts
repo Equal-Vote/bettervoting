@@ -23,13 +23,12 @@ export const makeBoundsTest = (minValue:number, maxValue:number) => {
 	] as const;
 }
 
-export const makeAbstentionTest = (markAllEqualAsAbstention:boolean = false) => {
+// A ballot is an abstention only if it's completely blank. Any explicit mark,
+// including all-equal scores or a lone 0, makes it a valid ballot (see #1684).
+export const makeAbstentionTest = () => {
 	return [
 		'nAbstentions',
-		(vote: rawVote) => {
-            const marks = Object.values(vote.marks).map(m => m ?? 0);
-            return marks.every(m => m === (markAllEqualAsAbstention ? marks[0] : 0));
-        }
+		(vote: rawVote) => Object.values(vote.marks).every(m => m === null)
 	] as const;
 }
 

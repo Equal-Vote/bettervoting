@@ -134,9 +134,9 @@ describe("STAR Tests", () => {
             [0, 0, 5],
         ]
         const results = Star(...mapMethodInputs(candidates, votes), 1);
-        expect(results.summaryData.nTallyVotes).toBe(6);
+        expect(results.summaryData.nTallyVotes).toBe(10);
         expect(results.summaryData.nOutOfBoundsVotes).toBe(2);
-        expect(results.summaryData.nAbstentions).toBe(6);
+        expect(results.summaryData.nAbstentions).toBe(2);
     })
 })
 
