@@ -7,6 +7,7 @@ import { setCookie, useCookie } from '~/hooks/useCookie';
 import { NewElection } from '@equal-vote/star-vote-shared/domain_model/Election';
 import { setVoterAuthenticationMode } from '@equal-vote/star-vote-shared/domain_model/VoterAuthenticationMode';
 import { makeUniqueIDSync, makeID, ID_PREFIXES, ID_LENGTHS } from '@equal-vote/star-vote-shared/utils/makeID';
+import { sharedConfig } from '@equal-vote/star-vote-shared/config';
 
 import { hashString, TransitionBox, useSubstitutedTranslation } from '../../util.js';
 import useAuthSession from '../../AuthSessionContextProvider.js';
@@ -120,8 +121,15 @@ const Wizard = () => {
             submitTempID = makeID(ID_PREFIXES.VOTER, ID_LENGTHS.VOTER);
             setCookie('temp_id', submitTempID);
         }
-        if (election.owner_id != null){
-        election.owner_id = authSession.isLoggedIn() ? authSession.getIdField('sub') : submitTempID;
+        // A logged in user always owns what they create, "Publish Now" polls included, so
+        // it shows up in their list. A logged out user owns a draft through their temp id,
+        // but a poll they publish straight away has no owner (owner_id stays null): a temp
+        // id must not administer a published election. They can claim it later by logging
+        // in from the browser that holds the claim key.
+        if (authSession.isLoggedIn()) {
+            election.owner_id = authSession.getIdField('sub');
+        } else if (election.owner_id != null) {
+            election.owner_id = submitTempID;
         }
         const claimKey = crypto.randomUUID();
         election.claim_key_hash = hashString(claimKey);
@@ -132,7 +140,7 @@ const Wizard = () => {
         if (!newElection) throw Error("Error submitting election");
 
         // The useCookie pattern won't work since I don't know election_id until now
-        setCookie(`${newElection.election.election_id}_claim_key`, claimKey, null)
+        setCookie(`${newElection.election.election_id}_claim_key`, claimKey, sharedConfig.CLAIM_KEY_HOURS)
 
         navigate(`/${newElection.election.election_id}${subPage}`)
     }
@@ -162,6 +170,7 @@ const Wizard = () => {
             return; // dialog dismissed — stay on wizard with inputs intact
         }
         if (confirmed) {
+            // owner_id: null means "no temp owner"; onAddElection replaces it when logged in
             onAddElection({...updatedElection, owner_id: null, state: 'finalized', settings: setVoterAuthenticationMode(updatedElection.settings, 'open_unique_cookie')}, '/')
         } else {
             await onCustomize(updatedElection);
