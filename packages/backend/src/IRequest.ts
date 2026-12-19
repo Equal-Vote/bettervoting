@@ -24,6 +24,9 @@ export interface IRequest extends Request {
 
 export interface IElectionRequest extends IRequest {
     election: Election;
+    // True when req.user came from a token signed with the private key matching the
+    // election's auth_key (set by electionSpecificAuth), not from a website sign-in or cookie.
+    signed_by_election_key?: boolean;
     user_auth: {
         roles: roles[];
         permissions: p[]
