@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bar, Cell, ComposedChart, LabelList, Legend, Line, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { Bar, Cell, ComposedChart, LabelList, Legend, Line, Rectangle, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { CHART_COLORS, formatPercent, truncName } from "~/components/util";
 
 
@@ -159,6 +159,11 @@ const [rawNumbers, setRawNumbers] = useState(false);
           unit="votes"
           legendType="none"
           style={{overflow: 'visible'}}
+          // Recharts drops zero-width bars from its rectangle list unless a custom shape is given,
+          // and it animates bars by list index. Without this, when a bar drops to 0 (e.g. an
+          // earlier winner in later STAR-PR rounds) every bar below it slides up a row instead of
+          // just changing width. Rectangle renders nothing at zero width, so this looks the same.
+          shape={(props) => <Rectangle {...props} />}
         >
           {/* corresponds to mui md size */}
           {/* also this won't dynamically adjust with resizing the screen  */}
