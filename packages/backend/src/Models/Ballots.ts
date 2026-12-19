@@ -148,8 +148,7 @@ export default class BallotsDB implements IBallotStore {
             .where('head', '=', true)
             .where('status', '=', 'submitted')
             // Randomize order in the database (gen_random_uuid() is backed by a
-            // strong RNG) so the response can't reveal ballot submission order —
-            // the streaming equivalent of secureShuffle in controllerUtils.
+            // strong RNG) so the response can't reveal ballot submission order.
             .orderBy(sql`gen_random_uuid()`)
             .stream(500) as AsyncIterableIterator<Ballot>;
     }
