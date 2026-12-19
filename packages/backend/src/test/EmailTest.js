@@ -19,7 +19,7 @@ sgMail.setApiKey(process.env.SENDGRID_API_KEY)
 
 const message = [{
     to: 'mike@equal.vote',
-    from: 'elections@star.vote',
+    from: 'noreply@bettervoting.com',
     subject: `Test Email`,
     text: `Hello`,
     html: `<div> 
@@ -39,7 +39,7 @@ const message = [{
 },
 {
     to: 'mikefranzegmail.com',
-    from: 'elections@star.vote',
+    from: 'noreply@bettervoting.com',
     subject: `Test Email`,
     text: `Hello Mike`,
     html: `<div> 
