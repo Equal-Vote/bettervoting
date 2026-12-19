@@ -1,0 +1,140 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dev-app
+  namespace: starvote
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: dev-app}
+  template:
+    metadata:
+      labels: {app: dev-app}
+    spec:
+      initContainers:
+        - name: shared-init
+          image: bettervoting:dev
+          imagePullPolicy: IfNotPresent
+          command: [sh, -c, "cp -a /usr/src/app/packages/shared/dist/. /shared/ && chown -R 1000:1000 /shared"]
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - {name: shared-dist, mountPath: /shared}
+      containers:
+        - name: frontend
+          image: bettervoting:dev
+          imagePullPolicy: IfNotPresent
+          command: [npm, run, dev, -w, "@equal-vote/star-vote-frontend", --, --host, 0.0.0.0]
+          env:
+            - {name: REACT_APP_FRONTEND_PORT, value: "3000"}
+            - {name: REACT_APP_BACKEND_URL, value: "https://bettervoting.local"}
+            - {name: REACT_APP_KEYCLOAK_URL, value: "https://auth.bettervoting.local/realms/Dev/protocol/openid-connect"}
+            - {name: REACT_APP_FEATURED_ELECTIONS, value: "4xtfb4"}
+            - {name: REACT_APP_MAX_BALLOT_RANKS, value: "10"}
+            - {name: REACT_APP_DEFAULT_BALLOT_RANKS, value: "6"}
+            - {name: WATCHPACK_POLLING, value: "true"}
+            - {name: CHOKIDAR_USEPOLLING, value: "true"}
+          ports: [{name: frontend, containerPort: 3000}]
+          readinessProbe:
+            httpGet: {path: /, port: 3000}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: frontend-src, mountPath: /usr/src/app/packages/frontend/src, readOnly: true}
+            - {name: shared-src, mountPath: /usr/src/app/packages/shared/src, readOnly: true}
+            - {name: shared-dist, mountPath: /usr/src/app/packages/shared/dist}
+        - name: backend
+          image: bettervoting:dev
+          imagePullPolicy: IfNotPresent
+          command: [sh, -c, "ln -sfn /usr/src/app/packages /usr/src/packages && /bin/bash /usr/src/app/replace.sh && npm run dev -w '@equal-vote/star-vote-backend'"]
+          env:
+            - {name: DATABASE_URL, value: "postgresql://postgres:ChangeMeOrDontTest2020@postgresql:5432/postgres"}
+            - {name: DEV_DATABASE, value: "FALSE"}
+            - {name: REACT_APP_KEYCLOAK_URL, value: "https://auth.bettervoting.local/realms/Dev/protocol/openid-connect"}
+            - {name: KEYCLOAK_URL, value: "http://keycloak.keycloak.svc.cluster.local:8080/realms/Dev/protocol/openid-connect"}
+            - {name: KEYCLOAK_SECRET, value: DefaultKeycloakSecret}
+            - {name: ALLOWED_URLS, value: "https://bettervoting.local/"}
+            - {name: MAIN_URL, value: "https://bettervoting.local"}
+            - {name: CLASSIC_ELECTION_COUNT, value: "0"}
+            - {name: CLASSIC_VOTE_COUNT, value: "0"}
+            - {name: EMAIL_TEST_MODE, value: "true"}
+            - {name: FROM_EMAIL_ADDRESS, value: "elections@star.vote"}
+            - {name: CHOKIDAR_USEPOLLING, value: "true"}
+          ports: [{name: backend, containerPort: 5000}]
+          readinessProbe:
+            httpGet: {path: /API/Docs, port: 5000}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: backend-src, mountPath: /usr/src/app/packages/backend/src}
+            - {name: shared-src, mountPath: /usr/src/app/packages/shared/src, readOnly: true}
+            - {name: shared-dist, mountPath: /usr/src/app/packages/shared/dist}
+        - name: shared-watch
+          image: bettervoting:dev
+          imagePullPolicy: IfNotPresent
+          command: [sh, -c, "./node_modules/.bin/tsc --watch --project packages/shared/tsconfig.json --preserveWatchOutput"]
+          env:
+            - {name: TSC_WATCHFILE, value: DynamicPriorityPolling}
+          volumeMounts:
+            - {name: shared-src, mountPath: /usr/src/app/packages/shared/src, readOnly: true}
+            - {name: shared-dist, mountPath: /usr/src/app/packages/shared/dist}
+      volumes:
+        - name: frontend-src
+          hostPath: {path: /workspace/packages/frontend/src, type: Directory}
+        - name: backend-src
+          hostPath: {path: /workspace/packages/backend/src, type: Directory}
+        - name: shared-src
+          hostPath: {path: /workspace/packages/shared/src, type: Directory}
+        - name: shared-dist
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dev-app
+  namespace: starvote
+spec:
+  selector: {app: dev-app}
+  ports:
+    - {name: frontend, port: 3000, targetPort: 3000}
+    - {name: backend, port: 5000, targetPort: 5000}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dev-app
+  namespace: starvote
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: bettervoting.local
+      http:
+        paths:
+          - path: /API
+            pathType: Prefix
+            backend:
+              service:
+                name: dev-app
+                port: {number: 5000}
+          - path: /socket.io
+            pathType: Prefix
+            backend:
+              service:
+                name: dev-app
+                port: {number: 5000}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dev-app
+                port: {number: 3000}
+    - host: mail.bettervoting.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mailpit
+                port: {number: 8025}
+  tls:
+    - hosts: [bettervoting.local, mail.bettervoting.local]
+      secretName: local-tls

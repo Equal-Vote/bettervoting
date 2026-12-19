@@ -1,0 +1,35 @@
+replicaCount: 1
+image:
+  repository: bettervoting
+  tag: kind
+  pullPolicy: IfNotPresent
+ingress:
+  enabled: true
+  className: nginx
+  annotations: null
+  hosts:
+    - host: prod.bettervoting.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: local-tls
+      hosts: [prod.bettervoting.local]
+affinity: null
+env:
+  - {name: DATABASE_URL, value: "postgresql://postgres:ChangeMeOrDontTest2020@postgresql:5432/postgres"}
+  - {name: DEV_DATABASE, value: "FALSE"}
+  - {name: KEYCLOAK_URL, value: "http://keycloak.keycloak.svc.cluster.local:8080/realms/Dev/protocol/openid-connect"}
+  - {name: KEYCLOAK_SECRET, value: DefaultKeycloakSecret}
+  - {name: REACT_APP_KEYCLOAK_URL, value: "https://auth.bettervoting.local/realms/Dev/protocol/openid-connect"}
+  - {name: REACT_APP_FEATURED_ELECTIONS, value: "4xtfb4"}
+  - {name: REACT_APP_MAX_BALLOT_RANKS, value: "10"}
+  - {name: REACT_APP_DEFAULT_BALLOT_RANKS, value: "6"}
+  - {name: REACT_APP_BACKEND_URL, value: "https://prod.bettervoting.local"}
+  - {name: ALLOWED_URLS, value: "https://prod.bettervoting.local/"}
+  - {name: MAIN_URL, value: "https://prod.bettervoting.local"}
+  - {name: LOG_LEVEL, value: info}
+  - {name: CLASSIC_ELECTION_COUNT, value: "0"}
+  - {name: CLASSIC_VOTE_COUNT, value: "0"}
+  - {name: EMAIL_TEST_MODE, value: "true"}
+  - {name: FROM_EMAIL_ADDRESS, value: "elections@star.vote"}
