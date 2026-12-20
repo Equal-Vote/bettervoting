@@ -207,6 +207,8 @@ results:
   win_title_postfix_one: '¡Gana!'
   win_title_postfix: '¡Ganan!'
   vote_count: '{{n}} votantes'
+  abstention_count_one: '(incluye {{count}} abstención)'
+  abstention_count: '(incluye {{count}} abstenciones)'
   method_context: 'Método de votación: {{voting_method}}'
   learn_link_text: Cómo {{voting_method}} funciona
 
