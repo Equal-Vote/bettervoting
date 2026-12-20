@@ -7,6 +7,9 @@ import MockStripeService from '../Services/Stripe/MockStripeService';
 import { Imsg } from '../Services/Email/IEmail';
 import { Transaction, TransactionLineItem } from '@equal-vote/star-vote-shared/domain_model/Transaction';
 import { Entitlement } from '@equal-vote/star-vote-shared/domain_model/Entitlement';
+import { Election } from '@equal-vote/star-vote-shared/domain_model/Election';
+import { pricingConfig } from '@equal-vote/star-vote-shared/config';
+import { CheckoutPayment } from '../Services/Stripe/StripeService';
 
 const WEBHOOK_SECRET = 'whsec_test_secret';
 process.env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
@@ -20,24 +23,36 @@ const stripe = () => ServiceLocator.stripeService() as unknown as MockStripeServ
 const emails = () => ServiceLocator.emailService() as unknown as { sentEmails: Imsg[]; clear: () => void };
 const transactions = () => ServiceLocator.transactionsDb() as unknown as { _transactions: Transaction[] };
 const entitlements = () => ServiceLocator.entitlementsDb() as unknown as { _entitlements: Entitlement[] };
+const elections = () => ServiceLocator.electionsDb() as unknown as { elections: Election[] };
 
 const SESSION_ID = 'cs_test_webhook_1';
 const ELECTION_ID = 'webhook-election';
 
-const voterBlockPrice = { currency: 'usd', unit_amount: 600, product_data: { name: 'Increase Voter Limit', description: '' } };
+const voterBlockPrice = (description: string) => ({ currency: 'usd', unit_amount: 600, product_data: { name: 'Increase Voter Limit', description } });
+
+// What Stripe reports for the charge. amount_total differs from the line items' $24.00, to show the receipt uses Stripe's.
+const PAYMENT: CheckoutPayment = {
+    amount_total: 2350,
+    paid_date: '2026-12-19T18:30:00.000Z',
+    method_type: 'card',
+    card_brand: 'visa',
+    card_last4: '4242',
+    receipt_url: 'https://pay.stripe.com/receipts/payment/test_receipt',
+};
+const paidSession = { id: SESSION_ID, payment_status: 'paid' as const, customer_email: 'alice@example.com', payment: PAYMENT };
 
 const lineItems: TransactionLineItem[] = [
     {
         entitlement_type: 'voter_limit',
         quantity: 3,
         unit_entitlement: 100,
-        price_data: voterBlockPrice,
+        price_data: voterBlockPrice('Adds 300 voters (3 blocks of 100) to your election\'s voter limit.'),
     },
     {
         entitlement_type: 'voter_limit',
         quantity: 1,
         unit_entitlement: 100,
-        price_data: voterBlockPrice,
+        price_data: voterBlockPrice('Adds 100 voters (1 block of 100) to your election\'s voter limit.'),
     },
 ];
 
@@ -70,7 +85,8 @@ const postEvent = (body: string, signature = Stripe.webhooks.generateTestHeaderS
 
 beforeEach(async () => {
     await insertPending();
-    stripe().setSession({ id: SESSION_ID, payment_status: 'paid', customer_email: 'alice@example.com' });
+    elections().elections.push({ election_id: ELECTION_ID, title: 'Board Election' } as Election);
+    stripe().setSession(paidSession);
 });
 
 afterEach(() => {
@@ -79,6 +95,7 @@ afterEach(() => {
     emails().clear();
     transactions()._transactions = [];
     entitlements()._entitlements = [];
+    elections().elections = [];
 });
 
 describe('POST /API/StripeWebhook', () => {
@@ -118,22 +135,65 @@ describe('POST /API/StripeWebhook', () => {
 
         const [email] = emails().sentEmails;
         expect(email.to).toBe('alice@example.com');
-        expect(email.html).toContain('Increase Voter Limit');
-        expect(email.html).toContain('$18.00');
+        expect(email.subject).toBe('BetterVoting Payment Receipt for Board Election');
+        for (const body of [email.html, email.text]) {
+            expect(body).toContain('Increase Voter Limit');
+            expect(body).toContain('Adds 300 voters (3 blocks of 100)');
+            expect(body).toMatch(/3 (&times;|x) \$6\.00/);
+            expect(body).toContain('$18.00');
+            expect(body).toMatch(/not tax-deductible/);
+        }
+    });
+
+    test('the receipt says what the purchase did to the election, read after the grant', async () => {
+        // An earlier purchase, so "from" isn't just the free tier
+        entitlements()._entitlements.push({ election_id: ELECTION_ID, type: 'voter_limit', amount: 500, source: 'purchase', created_date: '' } as Entitlement);
+        const before = pricingConfig.ENTITLEMENT_DEFAULTS.voter_limit + 500;
+
+        await postEvent(makeEvent('checkout.session.completed'));
+
+        const [email] = emails().sentEmails;
+        const summary = `Voter limit increased from ${before} to ${before + 400} for election`;
+        expect(email.html).toContain(summary);
+        expect(email.text).toContain(summary);
+    });
+
+    test('the receipt shows the payment from Stripe: amount charged, date, method, payee, reference and receipt link', async () => {
+        await postEvent(makeEvent('checkout.session.completed'));
+
+        const [email] = emails().sentEmails;
+        const row = await getRow();
+        for (const body of [email.html, email.text]) {
+            expect(body).toContain('$23.50'); // Stripe's amount_total, not the line items' $24.00
+            expect(body).not.toContain('$24.00');
+            expect(body).toContain('Paid December 19, 2026');
+            expect(body).toContain('Visa •••• 4242');
+            expect(body).toContain(`Reference #${row?.id}`);
+            expect(body).toContain('Paid to Equal Vote Coalition');
+            expect(body).toContain(PAYMENT.receipt_url);
+        }
+    });
+
+    test('without payment details from Stripe, the receipt totals the line items and leaves out the payment line', async () => {
+        stripe().setSession({ ...paidSession, payment: null });
+
+        await postEvent(makeEvent('checkout.session.completed'));
+
+        const [email] = emails().sentEmails;
         expect(email.html).toContain('$24.00');
-        expect(email.html).toMatch(/not tax-deductible/);
-        expect(email.text).toMatch(/not tax-deductible/);
+        expect(email.html).not.toContain('Paid December');
+        expect(email.html).not.toContain('Stripe receipt');
     });
 
     test('completed + unpaid grants nothing; async_payment_succeeded then grants', async () => {
-        stripe().setSession({ id: SESSION_ID, payment_status: 'unpaid', customer_email: 'alice@example.com' });
+        stripe().setSession({ ...paidSession, payment_status: 'unpaid', payment: null });
 
         expect((await postEvent(makeEvent('checkout.session.completed'))).statusCode).toBe(200);
         expect((await getRow())?.status).toBe('pending');
         expect(entitlements()._entitlements).toHaveLength(0);
         expect(emails().sentEmails).toHaveLength(0);
 
-        stripe().setSession({ id: SESSION_ID, payment_status: 'paid', customer_email: 'alice@example.com' });
+        stripe().setSession(paidSession);
         expect((await postEvent(makeEvent('checkout.session.async_payment_succeeded'))).statusCode).toBe(200);
         expect((await getRow())?.status).toBe('complete');
         expect(entitlements()._entitlements).toHaveLength(2);

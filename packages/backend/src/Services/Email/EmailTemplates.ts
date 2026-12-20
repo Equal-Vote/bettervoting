@@ -5,7 +5,8 @@ import { Imsg } from "./IEmail"
 import { formatMarkdown, makeButton } from "@equal-vote/star-vote-shared/utils/formatMarkdown";
 import sanitizeHtml from 'sanitize-html';
 import { Transaction } from "@equal-vote/star-vote-shared/domain_model/Transaction";
-import { CatalogPriceData, PAYMENT_DISCLAIMER } from "@equal-vote/star-vote-shared/domain_model/ProductCatalog";
+import { CatalogPriceData, PAYEE_NAME, PAYMENT_DISCLAIMER } from "@equal-vote/star-vote-shared/domain_model/ProductCatalog";
+import { CheckoutPayment } from "../Stripe/StripeService";
 
 const emailSettings: Partial<Imsg> = {
     asm: process.env.SENDGRID_GROUP_ID ? {
@@ -83,15 +84,57 @@ export function Receipt(election: Election, email: string, _ballot: Ballot, url:
 
 const formatCents = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
 
+const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+
+const CARD_BRANDS: Record<string, string> = {
+    amex: 'American Express', diners: 'Diners Club', discover: 'Discover', jcb: 'JCB',
+    mastercard: 'Mastercard', unionpay: 'UnionPay', visa: 'Visa',
+};
+
+// e.g. "Visa •••• 4242", "Link", "Klarna", "Cash App Pay"
+function formatPaymentMethod(payment: CheckoutPayment): string {
+    if (payment.card_last4) {
+        const brand = payment.card_brand ? (CARD_BRANDS[payment.card_brand] ?? payment.card_brand) : 'Card';
+        return `${brand} •••• ${payment.card_last4}`;
+    }
+    return payment.method_type.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+}
+
+export interface PaymentReceiptDetails {
+    electionTitle?: string;
+    // What the purchase did to the election, e.g. 'Voter limit increased from 900 to 1100 for election "Test".'
+    summary?: string;
+    // From Stripe; without it the receipt totals the line items and leaves out the payment line
+    payment?: CheckoutPayment;
+}
+
 // Itemized from the transaction's line_items snapshot: what was charged at checkout, not current pricing
-export function PaymentReceipt(transaction: Transaction, email: string, url: string, electionTitle?: string): Imsg {
+export function PaymentReceipt(transaction: Transaction, email: string, url: string, details: PaymentReceiptDetails = {}): Imsg {
+    const { electionTitle, summary, payment } = details;
     const lines = transaction.line_items.map(line => {
         const price = line.price_data as CatalogPriceData;
-        return { name: price.product_data.name, quantity: line.quantity, total: price.unit_amount * line.quantity };
+        return {
+            name: price.product_data.name,
+            description: price.product_data.description,
+            quantity: line.quantity,
+            unit_amount: price.unit_amount,
+            total: price.unit_amount * line.quantity,
+        };
     });
-    const total = lines.reduce((sum, line) => sum + line.total, 0);
+    // What Stripe actually charged, when known
+    const total = payment?.amount_total ?? lines.reduce((sum, line) => sum + line.total, 0);
     const electionUrl = `${url}/${transaction.election_id}/admin`;
     const forElection = electionTitle ? ` for ${electionTitle}` : '';
+    const reference = transaction.id != null ? `#${transaction.id}` : undefined;
+    const paymentFacts = [
+        payment ? `Paid ${formatDate(payment.paid_date)}` : undefined,
+        payment ? formatPaymentMethod(payment) : undefined,
+        reference ? `Reference ${reference}` : undefined,
+    ].filter((fact): fact is string => fact !== undefined);
+
+    const cell = 'padding:6px 0;vertical-align:top';
+    const num = `${cell};padding-left:16px;text-align:right;white-space:nowrap`;
+    const muted = 'color:#6b7280;font-size:13px';
     return {
         // The receipt is transactional, so it's sent regardless of the unsubscribe group
         mail_settings: emailSettings.mail_settings,
@@ -100,20 +143,46 @@ export function PaymentReceipt(transaction: Transaction, email: string, url: str
         subject: `BetterVoting Payment Receipt${forElection}`,
         text: [
             `Thank you for your purchase${forElection}.`,
-            ...lines.map(line => `${line.name} x ${line.quantity}: ${formatCents(line.total)}`),
-            `Total: ${formatCents(total)}`,
+            ...(summary ? ['', summary] : []),
+            '',
+            ...lines.flatMap(line => [
+                `${line.name}: ${line.quantity} x ${formatCents(line.unit_amount)} = ${formatCents(line.total)}`,
+                ...(line.description ? [`  ${line.description}`] : []),
+            ]),
+            `Total paid: ${formatCents(total)}`,
+            '',
+            ...(paymentFacts.length ? [paymentFacts.join(' · ')] : []),
+            `Paid to ${PAYEE_NAME}`,
+            ...(payment?.receipt_url ? [`Stripe receipt: ${payment.receipt_url}`] : []),
+            '',
             `Manage your election at ${electionUrl}`,
             PAYMENT_DISCLAIMER,
         ].join('\n'),
         html: emailTemplate(`
           <div>
             <p>Thank you for your purchase${sanitizeText(forElection)}.</p>
-            <table>
-              ${lines.map(line => `<tr><td>${sanitizeText(line.name)} &times; ${line.quantity}</td><td style="text-align:right">${formatCents(line.total)}</td></tr>`).join('')}
-              <tr><td><strong>Total</strong></td><td style="text-align:right"><strong>${formatCents(total)}</strong></td></tr>
+            ${summary ? `<p style="margin-top:12px"><strong>${sanitizeText(summary)}</strong></p>` : ''}
+            <table style="width:100%;margin:16px 0;border-collapse:collapse">
+              ${lines.map(line => `
+              <tr style="border-bottom:1px solid #e5e7eb">
+                <td style="${cell}">
+                  ${sanitizeText(line.name)}
+                  ${line.description ? `<div style="${muted}">${sanitizeText(line.description)}</div>` : ''}
+                </td>
+                <td style="${num};${muted}">${line.quantity} &times; ${formatCents(line.unit_amount)}</td>
+                <td style="${num}">${formatCents(line.total)}</td>
+              </tr>`).join('')}
+              <tr>
+                <td style="${cell}" colspan="2"><strong>Total paid</strong></td>
+                <td style="${num}"><strong>${formatCents(total)}</strong></td>
+              </tr>
             </table>
-            <p>You can <a clicktracking="off" href="${electionUrl}">manage your election</a> at any time.</p>
-            <p><em>${PAYMENT_DISCLAIMER}</em></p>
+            <p style="${muted}">
+              ${paymentFacts.length ? `${paymentFacts.map(sanitizeText).join(' &middot; ')}<br/>` : ''}
+              Paid to ${sanitizeText(PAYEE_NAME)}${payment?.receipt_url ? ` &middot; <a clicktracking="off" href="${sanitizeText(payment.receipt_url)}">View Stripe receipt</a>` : ''}
+            </p>
+            <p style="margin-top:16px">You can <a clicktracking="off" href="${electionUrl}">manage your election</a> at any time.</p>
+            <p style="margin-top:12px"><em>${PAYMENT_DISCLAIMER}</em></p>
           </div>
         `),
     }

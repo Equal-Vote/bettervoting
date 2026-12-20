@@ -8,6 +8,9 @@ import { ILoggingContext } from '../Services/Logging/ILogger';
 import ServiceLocator from '../ServiceLocator';
 import { CompleteResult } from '../Models/Transactions';
 import { PaymentReceipt } from '../Services/Email/EmailTemplates';
+import { RetrievedCheckoutSession } from '../Services/Stripe/StripeService';
+import { grantedSummary } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
+import { getElectionEntitlements } from './Election/entitlementUtils';
 import { getErrorMessage } from '../errorUtils';
 
 const className = 'stripeWebhook.Controllers';
@@ -45,15 +48,23 @@ export async function fulfillTransaction(stripe_checkout_session_id: string, ctx
 }
 
 // The grant is already committed, so a failure here is logged rather than failing the webhook
-async function sendReceipt(transaction: Transaction, email: string | null, ctx: ILoggingContext) {
+async function sendReceipt(transaction: Transaction, session: RetrievedCheckoutSession, ctx: ILoggingContext) {
     try {
+        const email = session.customer_email;
         if (!email) {
             Logger.warn(ctx, `${className}.sendReceipt: no email for ${transaction.stripe_checkout_session_id}`);
             return;
         }
         const election = await ServiceLocator.electionsDb().getElectionByID(transaction.election_id, ctx);
+        // Read after the grant committed, so the summary's "to" includes this purchase
+        const entitlements = await getElectionEntitlements(transaction.election_id, ctx);
+        const summary = election ? grantedSummary(election.title, transaction.line_items, entitlements) : undefined;
         const url = ServiceLocator.globalData().mainUrl;
-        await ServiceLocator.emailService().sendEmails([PaymentReceipt(transaction, email, url, election?.title)]);
+        await ServiceLocator.emailService().sendEmails([PaymentReceipt(transaction, email, url, {
+            electionTitle: election?.title,
+            summary,
+            payment: session.payment ?? undefined,
+        })]);
     } catch (err: unknown) {
         Logger.error(ctx, `${className}.sendReceipt failed for ${transaction.stripe_checkout_session_id}: ${getErrorMessage(err)}`);
     }
@@ -69,7 +80,7 @@ async function handleCheckoutPaid(session_id: string, ctx: ILoggingContext) {
     }
     const transaction = await fulfillTransaction(session.id, ctx);
     if (transaction) {
-        await sendReceipt(transaction, session.customer_email, ctx);
+        await sendReceipt(transaction, session, ctx);
     }
 }
 

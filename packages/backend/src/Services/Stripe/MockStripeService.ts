@@ -10,7 +10,7 @@ export default class MockStripeService {
         const id = `cs_test_mock_${this._nextId++}`;
         const session = { id, url: `https://checkout.stripe.com/c/pay/${id}` };
         this.createdSessions.push({ ...session, params });
-        this._sessions.set(id, { id, payment_status: 'unpaid', customer_email: null });
+        this._sessions.set(id, { id, payment_status: 'unpaid', customer_email: null, payment: null });
         return session;
     }
 

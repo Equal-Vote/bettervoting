@@ -6,7 +6,9 @@ const { BLOCK_SIZE, PRICE_PER_BLOCK_CENTS } = pricingConfig;
 // Shown on Stripe's checkout page after the customer pays, and on the receipt
 export const PAYMENT_DISCLAIMER = 'This payment is a program service fee to Equal Vote. It is not tax-deductible.';
 
-// Long titles are cut so the checkout summary stays well inside Stripe's custom_text limit
+// Who the customer paid: the Stripe account's business name, as shown on the checkout page and card statement
+export const PAYEE_NAME = 'Equal Vote Coalition';
+
 const MAX_TITLE_LENGTH = 200;
 
 // The Stripe Checkout `line_items[].price_data` shape the catalog produces. Declared here
@@ -45,6 +47,8 @@ export interface CatalogProduct {
     unit_amount: number; // cents per unit
     // Checkout copy for this product's effect on the election, e.g. "Increase voter limit from 100 to 700"
     describeChange: (from: number, to: number) => string;
+    // Receipt copy for the same change once it's been granted, e.g. "Voter limit increased from 100 to 700"
+    describeGranted: (from: number, to: number) => string;
     // Built per line so the description can state the line's total effect
     priceData: (quantity: number) => CatalogPriceData;
     // How many units the election needs to cover its state; 0 when it needs none
@@ -57,6 +61,7 @@ const voterBlock: CatalogProduct = {
     unit_entitlement: BLOCK_SIZE,
     unit_amount: PRICE_PER_BLOCK_CENTS,
     describeChange: (from, to) => `Increase voter limit from ${from} to ${to}`,
+    describeGranted: (from, to) => `Voter limit increased from ${from} to ${to}`,
     priceData(quantity) {
         const blocks = quantity === 1 ? '1 block' : `${quantity} blocks`;
         return {
@@ -102,20 +107,34 @@ export function itemize(state: ItemizeState, entitlements: ElectionEntitlements)
         .map(({ product, quantity }) => catalogLineItem(product, quantity));
 }
 
-// The checkout's summary line, shown by Stripe's Pay button: which election the purchase is
-// for, and where each entitlement ends up, e.g. 'Increase voter limit from 100 to 700 for election "Board Election 2027".'
-// `entitlements` is the election's current state, so "from" can be stale if another checkout is paid in between.
-export function checkoutSummary(
-    title: string,
-    lineItems: Pick<CartLineItem, 'entitlement_type' | 'quantity' | 'unit_entitlement'>[],
-    entitlements: ElectionEntitlements,
-): string {
+type SummaryLineItem = Pick<CartLineItem, 'entitlement_type' | 'quantity' | 'unit_entitlement'>;
+
+// How much of each entitlement the line items add, summed across lines of the same type
+function addedEntitlements(lineItems: SummaryLineItem[]): [EntitlementType, number][] {
     const added: Partial<Record<EntitlementType, number>> = {};
     lineItems.forEach(({ entitlement_type, quantity, unit_entitlement }) => {
         added[entitlement_type] = (added[entitlement_type] ?? 0) + quantity * unit_entitlement;
     });
-    const changes = (Object.entries(added) as [EntitlementType, number][]).map(([type, amount]) =>
+    return Object.entries(added) as [EntitlementType, number][];
+}
+
+// Long titles are cut so the summaries stay well inside Stripe's custom_text limit
+const shortTitle = (title: string) => title.length > MAX_TITLE_LENGTH ? `${title.slice(0, MAX_TITLE_LENGTH - 1)}…` : title;
+
+// The checkout's summary line, shown by Stripe's Pay button: which election the purchase is
+// for, and where each entitlement ends up, e.g. 'Increase voter limit from 100 to 700 for election "Board Election 2027".'
+// `entitlements` is the election's current state, so "from" can be stale if another checkout is paid in between.
+export function checkoutSummary(title: string, lineItems: SummaryLineItem[], entitlements: ElectionEntitlements): string {
+    const changes = addedEntitlements(lineItems).map(([type, amount]) =>
         productCatalog[type].describeChange(entitlements[type], entitlements[type] + amount));
-    const shortTitle = title.length > MAX_TITLE_LENGTH ? `${title.slice(0, MAX_TITLE_LENGTH - 1)}…` : title;
-    return `${changes.join('; ')} for election "${shortTitle}".`;
+    return `${changes.join('; ')} for election "${shortTitle(title)}".`;
+}
+
+// The receipt's summary line, e.g. 'Voter limit increased from 100 to 700 for election "Board Election 2027".'
+// `entitlementsAfter` is read once the grant has committed, so "from" is exact even if another
+// checkout was paid in between (unlike checkoutSummary's, which is computed before payment).
+export function grantedSummary(title: string, lineItems: SummaryLineItem[], entitlementsAfter: ElectionEntitlements): string {
+    const changes = addedEntitlements(lineItems).map(([type, amount]) =>
+        productCatalog[type].describeGranted(entitlementsAfter[type] - amount, entitlementsAfter[type]));
+    return `${changes.join('; ')} for election "${shortTitle(title)}".`;
 }
