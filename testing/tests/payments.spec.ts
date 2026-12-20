@@ -74,7 +74,28 @@ test.describe('Pay at finalize', () => {
         await expect(dialog.getByRole('button', { name: /Proceed to payment/ })).toHaveCount(0);
         await dialog.getByRole('button', { name: 'Submit' }).click();
 
+        // The success dialog; no payment, so no "Payment received" line
+        const finalized = page.getByRole('dialog');
+        await expect(finalized.getByText('Your election is finalized!')).toBeVisible();
+        await expect(finalized.getByText(/Payment received/)).toHaveCount(0);
+        await finalized.getByRole('button', { name: 'Done' }).click();
+
         // Finalized: the Finalize section is gone and the open/close toggle shows
+        await expect(page.getByRole('button', { name: 'Finalize Election' })).toHaveCount(0);
+    });
+
+    test('back from paying to finalize: confirmed and finalized on Publish & Share, then the success dialog', async ({ page, context, request }) => {
+        // Already covered, so the confirmation passes on its first poll (standing in for the webhook's grant)
+        const electionId = await createClosedDraft(context, request, 5);
+        await page.goto(`/${electionId}/admin?checkout_session_id=cs_test_return`);
+
+        await page.waitForURL(`**/${electionId}/admin/publish*`);
+        const finalized = page.getByRole('dialog');
+        await expect(finalized.getByText('Your election is finalized!')).toBeVisible();
+        await expect(finalized.getByText('Payment received. Your voter limit is now 100.')).toBeVisible();
+        // The return param is dropped, so a reload doesn't re-run the return
+        await expect(page).toHaveURL(new RegExp(`/${electionId}/admin/publish$`));
+        await finalized.getByRole('button', { name: 'Done' }).click();
         await expect(page.getByRole('button', { name: 'Finalize Election' })).toHaveCount(0);
     });
 

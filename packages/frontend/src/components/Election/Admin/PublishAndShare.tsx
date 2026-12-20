@@ -1,8 +1,8 @@
 import Grid from "@mui/material/Grid";
-import { Box } from "@mui/material";
+import { Alert, Box, CircularProgress } from "@mui/material";
 import { Typography } from "@mui/material";
 import { PrimaryButton } from "../../styles";
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { itemize } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
 import ShareButton from "../ShareButton";
 import { useEffect, useState } from "react";
@@ -13,19 +13,45 @@ import useElection from '../../ElectionContextProvider';
 import useAuthSession from '../../AuthSessionContextProvider';
 import { AdminPageNavigation } from '../Sidebar';
 import useOptimisticToggle from '~/hooks/useOptimisticToggle';
-import { useFinalizeAndInvite } from './useFinalizeAndInvite';
+import { canInviteNow, useFinalize } from './useFinalize';
 import { useCheckout } from './Payments/useCheckout';
 import FinalizeCostSection from './Payments/FinalizeCostSection';
 import FinalizeDialog from './Payments/FinalizeDialog';
-import { FINALIZE_COST_ID } from './Payments/paymentsUtils';
+import FinalizedDialog from './Payments/FinalizedDialog';
+import { CHECKOUT_SESSION_PARAM, FINALIZE_COST_ID } from './Payments/paymentsUtils';
+import { useCheckoutConfirmation } from './Payments/useCheckoutConfirmation';
 
 const PublishAndShare = () => {
     const authSession = useAuthSession()
     const { t, election, entitlements, refreshElection: fetchElection, permissions, enqueueWrite } = useElection()
 
-    const finalizeAndInvite = useFinalizeAndInvite()
+    const finalize = useFinalize()
     const { startCheckout, isPending: checkoutPending } = useCheckout()
     const [finalizeDialogOpen, setFinalizeDialogOpen] = useState(false)
+    // Set once finalized: the success dialog, and whether it followed a payment
+    const [finalized, setFinalized] = useState<{ paid: boolean } | null>(null)
+    const navigate = useNavigate()
+
+    // Back from paying to Finalize (CheckoutReturn sends Stripe's return here): confirm the payment
+    // in place of the Finalize button, then finalize and show the success dialog
+    const [searchParams, setSearchParams] = useSearchParams()
+    const [returnedFromCheckout] = useState(() => searchParams.has(CHECKOUT_SESSION_PARAM) && election.state === 'draft')
+    const confirmation = useCheckoutConfirmation(returnedFromCheckout, true)
+    const [finalizingPaid, setFinalizingPaid] = useState(false)
+    useEffect(() => {
+        if (confirmation !== 'confirmed') return
+        (async () => {
+            setFinalizingPaid(true)
+            const ok = await finalize()
+            setFinalizingPaid(false)
+            setSearchParams({}, { replace: true })
+            if (ok) setFinalized({ paid: true })
+        })()
+    }, [confirmation])
+    useEffect(() => {
+        // A stale return link (e.g. reloaded after finalizing): drop the param
+        if (!returnedFromCheckout && searchParams.has(CHECKOUT_SESSION_PARAM)) setSearchParams({}, { replace: true })
+    }, [])
 
     // Finalize is where the voter limit is enforced (validateEntitlements), so price it (or warn) before the 402
     const checkVoterLimit = election.state === 'draft' && election.settings.voter_access === 'closed' && entitlements !== undefined
@@ -50,8 +76,6 @@ const PublishAndShare = () => {
 
     const { makeRequest: setOpenState } = useSetOpenState(election.election_id)
 
-    const navigate = useNavigate()
-
     const auditConfirm = useAuditConfirm()
 
     const hasPermission = (requiredPermission: string) => {
@@ -64,10 +88,6 @@ const PublishAndShare = () => {
         </Typography>
     </Box>
 
-    const finalizeAndNavigate = async () => {
-        if (await finalizeAndInvite() === 'invite') navigate(`/${election.election_id}/admin/voters`)
-    }
-
     // The Finalize dialog is the only confirm, owed or not (no audit-log prompt on top of it)
     const finalizeElection = () => setFinalizeDialogOpen(true)
 
@@ -79,8 +99,22 @@ const PublishAndShare = () => {
             return
         }
         setFinalizeDialogOpen(false)
-        await finalizeAndNavigate()
+        if (await finalize()) setFinalized({ paid: false })
     }
+
+    // Replaces the Finalize button while a return from Stripe is confirmed and finalized
+    const confirmingPayment = returnedFromCheckout && (confirmation === 'confirming' || confirmation === 'confirmed' || finalizingPaid)
+    const PaymentStatus = () => confirmation === 'slow'
+        ? <Grid size={12} sx={{ p: 1, pt: 2 }}>
+            <Alert severity='info'>
+                Stripe hasn&apos;t confirmed your payment yet. This can take a few minutes for some payment methods.
+                You can leave this page: once the payment lands, the cost above will show as covered and you can finalize.
+            </Alert>
+        </Grid>
+        : <Grid size={12} sx={{ p: 1, pt: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+            <CircularProgress size={24} />
+            <Typography variant='h6'>{finalizingPaid ? 'Payment confirmed. Finalizing…' : 'Confirming your payment…'}</Typography>
+        </Grid>
 
     const FinalizeSection = () => <Box sx={{maxWidth: 800}}>
         <Grid size={12} sx={{ p: 1, pt: 3, pb: 0 }}>
@@ -94,6 +128,7 @@ const PublishAndShare = () => {
             }
         </Grid>
         {showCost && <FinalizeCostSection lineItems={lineItems} rollCount={rollCount} entitlements={entitlements} />}
+        {(confirmingPayment || confirmation === 'slow') ? <PaymentStatus /> :
         <Grid size={12} sx={{ p: 1, pt: 0, display: 'flex', alignItems: 'center' }}>
             <PrimaryButton
                 disabled={election.title.length === 0 || election.races.length === 0 || !hasPermission('canEditElectionState') || !authSession.isLoggedIn() || pricingPending}
@@ -106,6 +141,7 @@ const PublishAndShare = () => {
                 </Typography>
             </PrimaryButton>
         </Grid>
+        }
         {!authSession.isLoggedIn() && 
         <Grid size={12} sx={{ p: 1, pt: 0, display: 'flex', alignItems: 'center' }}>
             <Typography align='center' variant="body1" sx={{ pl: 2, m:'auto' }}>
@@ -170,6 +206,16 @@ const PublishAndShare = () => {
             pending={checkoutPending}
             onCancel={() => setFinalizeDialogOpen(false)}
             onConfirm={onFinalizeConfirmed}
+        />
+        <FinalizedDialog
+            open={finalized !== null}
+            paid={finalized?.paid ?? false}
+            canInvite={canInviteNow(election.settings, election.start_time, election.end_time)}
+            onClose={() => setFinalized(null)}
+            onInvite={() => {
+                setFinalized(null)
+                navigate(`/${election.election_id}/admin/voters`)
+            }}
         />
         <AdminPageNavigation />
     </>
