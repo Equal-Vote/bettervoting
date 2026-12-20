@@ -1,5 +1,6 @@
 import { ElectionEntitlements, EntitlementType } from "./Entitlement";
 import { pricingConfig } from "../config/PricingConfig";
+import { formatCount } from "../utils/numberFormat";
 
 const { BLOCK_SIZE, PRICE_PER_BLOCK_CENTS } = pricingConfig;
 
@@ -57,16 +58,16 @@ const voterBlock: CatalogProduct = {
     name: `Increase Voter Limit`,
     unit_entitlement: BLOCK_SIZE,
     unit_amount: PRICE_PER_BLOCK_CENTS,
-    describeChange: (from, to) => `Increase voter limit from ${from} to ${to}`,
-    describeGranted: (from, to) => `Voter limit increased from ${from} to ${to}`,
+    describeChange: (from, to) => `Increase voter limit from ${formatCount(from)} to ${formatCount(to)}`,
+    describeGranted: (from, to) => `Voter limit increased from ${formatCount(from)} to ${formatCount(to)}`,
     priceData(quantity) {
-        const blocks = quantity === 1 ? '1 block' : `${quantity} blocks`;
+        const blocks = quantity === 1 ? '1 block' : `${formatCount(quantity)} blocks`;
         return {
             currency: 'usd',
             unit_amount: this.unit_amount,
             product_data: {
                 name: this.name,
-                description: `Adds ${quantity * this.unit_entitlement} voters (${blocks} of ${this.unit_entitlement}) to your election's voter limit.`,
+                description: `Adds ${formatCount(quantity * this.unit_entitlement)} voters (${blocks} of ${formatCount(this.unit_entitlement)}) to your election's voter limit.`,
                 ...(this.image ? { images: [this.image] } : {}),
             },
         };
