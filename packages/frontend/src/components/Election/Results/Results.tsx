@@ -311,7 +311,10 @@ function STARPRResultsViewer() {
     <WidgetContainer>
       <Widget title={title} wide>
         <Typography>
-            Chart shows total scores for the {remainingVoters} remaining unrepresented voters
+            {page == 1 ?
+              'Chart shows total scores from all voters' :
+              `Chart shows total scores from the ${remainingVoters} remaining unrepresented voters`
+            }
         </Typography>
         {flags.isSet('PR_CONTROLS') && <>
           <Typography sx={{mt: 2}}>Round Selector</Typography>
@@ -332,7 +335,10 @@ function STARPRResultsViewer() {
                   votes: Math.round(totalScore*10)/10,
                   label: undefined,
                   star: winIndex(results.summaryData.candidates[index]) < page,
-                  sortIndex: sortedCandidates.findIndex((c) => c.index == index)
+                  sortIndex: sortedCandidates.findIndex((c) => c.index == index),
+                  previousRoundVotes: page > 1
+                    ? Math.round(results.summaryData.weightedScoresByRound[page-2][index]*10)/10
+                    : undefined,
                 })
               )
           }
@@ -341,6 +347,7 @@ function STARPRResultsViewer() {
             (prev, totalScore) => Math.max(prev, totalScore), 0
           )}
           maxCandidates = {maxCandidates}
+          shadowKey='previousRoundVotes'
         />
         <Typography>Round Selector</Typography>
         <Pagination count={results.summaryData.weightedScoresByRound.length} page={page} onChange={handleChange} />
@@ -497,7 +504,15 @@ export default function Results({ race, results }: {race: Race, results: Electio
             }
             </Typography>
           }
-          <Typography variant="h6">{t('results.vote_count', {n: results.summaryData.nTallyVotes + results.summaryData.nAbstentions})}</Typography>
+          <Typography variant="h6">
+            {t('results.vote_count', {n: results.summaryData.nTallyVotes + results.summaryData.nAbstentions})}
+            {/* Proportional results are based on the tallied votes only (ex. quotas), so clarify why the numbers differ from the total */}
+            {['STAR_PR', 'STV'].includes(results.votingMethod) && results.summaryData.nAbstentions > 0 &&
+              <Typography component="span" sx={{display: 'block', color: '#808080', fontSize: '1rem'}}>
+                {t('results.abstention_count', {count: results.summaryData.nAbstentions})}
+              </Typography>
+            }
+          </Typography>
             {results.writeInDiagnostics?.numScoresDisregarded > 0 &&
               <Typography component="p" sx={{color: '#808080', fontSize: '0.9rem', mt: 1}}>
                 {results.writeInDiagnostics.numScoresDisregarded} write-in vote{results.writeInDiagnostics.numScoresDisregarded === 1 ? '' : 's'} not included in results
