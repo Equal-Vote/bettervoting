@@ -8,6 +8,8 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  # The merge queue tests main plus the queued PRs; it waits on this event.
+  merge_group:
 
 jobs:
   build:
@@ -34,19 +36,22 @@ jobs:
     - run: npm test
     - name: Determine lint diff base
       id: lint-diff-base
-      # PRs diff against the base branch; a direct push to main diffs against the
-      # commit that was on main before it (falls back to HEAD~1 for the edge case
-      # of a brand new branch, which shouldn't occur on main in practice).
+      # PRs diff against the base branch, merge-queue groups against the main they
+      # were built on, and a direct push to main against the commit before it
+      # (HEAD~1 for the edge case of a brand new branch).
       run: |
-        if [ "${{ github.event_name }}" = "pull_request" ]; then
-          echo "PR base=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
-        else
-          before="${{ github.event.before }}"
-          if [ "$before" = "0000000000000000000000000000000000000000" ]; then
-            before="HEAD~1"
-          fi
-          echo "BEFORE base=$before" >> "$GITHUB_OUTPUT"
-        fi
+        case "${{ github.event_name }}" in
+          pull_request) base="${{ github.event.pull_request.base.sha }}" ;;
+          merge_group)  base="${{ github.event.merge_group.base_sha }}" ;;
+          *)
+            base="${{ github.event.before }}"
+            if [ "$base" = "0000000000000000000000000000000000000000" ]; then
+              base="HEAD~1"
+            fi
+            ;;
+        esac
+        echo "Lint diff base: $base"
+        echo "base=$base" >> "$GITHUB_OUTPUT"
     - name: Lint changed files
       run: npm run lint:diff
       env:
