@@ -2,13 +2,8 @@ import { test, expect, APIRequestContext, BrowserContext } from '@playwright/tes
 import { randomUUID } from 'crypto';
 import { API_BASE_URL, getSub } from './helperfunctions';
 
-// Pay-at-finalize UI behind FF_PAYMENTS. Stripe itself is out of reach here, so the CheckoutSession
+// Pay-at-finalize UI. Stripe itself is out of reach here, so the CheckoutSession
 // call is intercepted where a test goes as far as "Proceed to payment".
-
-const enablePayments = (context: BrowserContext) =>
-    context.addInitScript(() => {
-        localStorage.setItem('flag_overrides', JSON.stringify({ PAYMENTS: true }));
-    });
 
 const createClosedDraft = async (context: BrowserContext, request: APIRequestContext, voterCount: number) => {
     const sub = await getSub(context);
@@ -66,18 +61,12 @@ const finalizeViaApi = async (request: APIRequestContext, electionId: string) =>
 };
 
 test.describe('Pay at finalize', () => {
-    test.beforeEach(async ({ context }) => {
-        await enablePayments(context);
-    });
-
     test('free: a note instead of the cost table, and the usual finalize confirm', async ({ page, context, request }) => {
         const electionId = await createClosedDraft(context, request, 5);
         await page.goto(`/${electionId}/admin/publish`);
 
         await expect(page.getByText('No cost to finalize: your 5 voters are covered by the free tier.')).toBeVisible();
         await expect(page.getByRole('table')).toHaveCount(0);
-        // The stop-gap override message is replaced while FF_PAYMENTS is on
-        await expect(page.getByText(/please reach out to elections@equal.vote for an override/)).toHaveCount(0);
 
         await page.getByRole('button', { name: 'Finalize Election' }).click();
         const dialog = page.getByRole('dialog');

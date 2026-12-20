@@ -8,12 +8,11 @@ import ShareButton from "../ShareButton";
 import { useEffect, useState } from "react";
 import { useGetRolls, useSetOpenState } from "../../../hooks/useAPI";
 import { SwitchSetting } from '../../util';
-import useAuditConfirm, { AuditConfirmResult } from './useAuditConfirm';
+import useAuditConfirm from './useAuditConfirm';
 import useElection from '../../ElectionContextProvider';
 import useAuthSession from '../../AuthSessionContextProvider';
 import { AdminPageNavigation } from '../Sidebar';
 import useOptimisticToggle from '~/hooks/useOptimisticToggle';
-import useFeatureFlags from '~/components/FeatureFlagContextProvider';
 import { useFinalizeAndInvite } from './useFinalizeAndInvite';
 import { useCheckout } from './Payments/useCheckout';
 import FinalizeCostSection from './Payments/FinalizeCostSection';
@@ -23,8 +22,6 @@ import { FINALIZE_COST_ID } from './Payments/paymentsUtils';
 const PublishAndShare = () => {
     const authSession = useAuthSession()
     const { t, election, entitlements, refreshElection: fetchElection, permissions, enqueueWrite } = useElection()
-    const flags = useFeatureFlags()
-    const paymentsEnabled = flags.isSet('PAYMENTS')
 
     const finalizeAndInvite = useFinalizeAndInvite()
     const { startCheckout, isPending: checkoutPending } = useCheckout()
@@ -37,12 +34,11 @@ const PublishAndShare = () => {
         if (checkVoterLimit) fetchRolls()
     }, [checkVoterLimit])
     const rollCount = rollData?.electionRoll.length
-    const overVoterLimit = checkVoterLimit && rollCount !== undefined && rollCount > entitlements.voter_limit
     // What finalizing costs: the cost section and the Finalize dialog both show this
-    const showCost = paymentsEnabled && checkVoterLimit && rollCount !== undefined
+    const showCost = checkVoterLimit && rollCount !== undefined
     const lineItems = showCost ? itemize({ roll_count: rollCount }, entitlements) : []
     // Until the roll is priced, Finalize can't know whether to confirm or proceed to payment
-    const pricingPending = paymentsEnabled && checkVoterLimit && rollCount === undefined
+    const pricingPending = checkVoterLimit && rollCount === undefined
 
     // Publish & Share#finalize-cost (linked from Manage Voters and Add Voters) scrolls to the cost once it's rendered
     const location = useLocation()
@@ -68,21 +64,12 @@ const PublishAndShare = () => {
         </Typography>
     </Box>
 
-    const finalizeAndNavigate = async (audit: AuditConfirmResult = {}) => {
-        if (await finalizeAndInvite(audit) === 'invite') navigate(`/${election.election_id}/admin/voters`)
+    const finalizeAndNavigate = async () => {
+        if (await finalizeAndInvite() === 'invite') navigate(`/${election.election_id}/admin/voters`)
     }
 
-    const finalizeElection = async () => {
-        // With payments, the Finalize dialog is the only confirm, owed or not (no audit-log prompt on top of it)
-        if (paymentsEnabled) {
-            setFinalizeDialogOpen(true)
-            return
-        }
-        // Without payments: main's audited confirm
-        const audit = await auditConfirm(t('admin_home.finalize_confirm'));
-        if (!audit) return;
-        await finalizeAndNavigate(audit)
-    }
+    // The Finalize dialog is the only confirm, owed or not (no audit-log prompt on top of it)
+    const finalizeElection = () => setFinalizeDialogOpen(true)
 
     // The Finalize dialog's confirm: pay first when something is owed, otherwise finalize as usual.
     // If the roll grew since it was priced, the finalize call's 402 backstop still applies.
@@ -107,14 +94,6 @@ const PublishAndShare = () => {
             }
         </Grid>
         {showCost && <FinalizeCostSection lineItems={lineItems} rollCount={rollCount} entitlements={entitlements} />}
-        {!paymentsEnabled && overVoterLimit &&
-            // Stop-gap for when FF_PAYMENTS is off: the itemized cost section replaces it
-            <Grid size={12} sx={{ p: 1, pt: 2, pb: 0 }}>
-                <Typography align='center' variant="body1" sx={{ color: 'error.main', pl: 2 }}>
-                    {`Your election has ${rollCount} voters, exceeds your ${entitlements.voter_limit} voter limit. Please reach out to elections@equal.vote for an override.`}
-                </Typography>
-            </Grid>
-        }
         <Grid size={12} sx={{ p: 1, pt: 0, display: 'flex', alignItems: 'center' }}>
             <PrimaryButton
                 disabled={election.title.length === 0 || election.races.length === 0 || !hasPermission('canEditElectionState') || !authSession.isLoggedIn() || pricingPending}

@@ -8,7 +8,6 @@ import Box from '@mui/material/Box';
 import { Checkbox, FormGroup, FormControlLabel } from '@mui/material';
 import Papa from "papaparse";
 import LinearProgress from "@mui/material/LinearProgress";
-import { pricingConfig } from '@equal-vote/star-vote-shared/config';
 import { ElectionEntitlements } from '@equal-vote/star-vote-shared/domain_model/Entitlement';
 import { itemize } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
 import { formatCount } from '@equal-vote/star-vote-shared/utils/numberFormat';
@@ -34,7 +33,6 @@ interface AddElectionRollProps {
 const AddElectionRoll = ({ onClose, onUploadingChange, paymentReceived = false }: AddElectionRollProps) => {
     const { setSnack } = useSnackbar()
     const flags = useFeatureFlags();
-    const paymentsEnabled = flags.isSet('PAYMENTS')
     const { election, entitlements, updateElection, refreshElection } = useElection()
     const [voterIDList, setVoterIDList] = useState('')
     const getRolls = useGetRolls(election.election_id)
@@ -80,11 +78,11 @@ const AddElectionRoll = ({ onClose, onUploadingChange, paymentReceived = false }
     }
 
     // The voter limit is hit either by the pre-upload check below or by the server's 402 Payment Required response
-    // (e.g. if the roll grew since we fetched it). With payments on, both open the upload payment dialog, priced for
-    // roll + upload; checkout runs before any (more) voters are added. With payments off, explain the limit instead.
+    // (e.g. if the roll grew since we fetched it). Both open the upload payment dialog, priced for
+    // roll + upload; checkout runs before any (more) voters are added.
     const onPaymentRequired = (message: string, uploadCount: number, alreadyAdded: number, rollCount: number, currentEntitlements: ElectionEntitlements | undefined) => {
         const lineItems = currentEntitlements ? itemize({ roll_count: rollCount }, currentEntitlements) : []
-        if (!paymentsEnabled || lineItems.length === 0) {
+        if (lineItems.length === 0) {
             showError(message)
             return
         }
@@ -177,10 +175,6 @@ const AddElectionRoll = ({ onClose, onUploadingChange, paymentReceived = false }
 
             if (result.aborted && result.errorStatus === 402) {
                 const message = result.errorMessage ?? 'This election has reached its voter limit.'
-                if (!paymentsEnabled) {
-                    showError(message)
-                    return
-                }
                 // Re-price against fresh state: the roll (or the limit) changed since the pre-upload check.
                 // Batches before the 402 were added, so only the rest of this upload still needs room.
                 const remaining = uploadCount - result.uploaded
@@ -293,16 +287,6 @@ const AddElectionRoll = ({ onClose, onUploadingChange, paymentReceived = false }
                         Enter your voter roll data in the field below.<br/>{`(1 ${emailListOnly ? "email" : "voter"} per row, no spaces)`}
                     </Typography>
 
-                    { !paymentsEnabled && election.settings.voter_access == 'closed' && entitlements &&
-                        <Typography align='center' component="p">
-                        { entitlements.voter_limit !== pricingConfig.FREE_TIER_LIMIT ?
-                            `* Your election is approved for ${entitlements.voter_limit} voters`
-                        :
-                            `* Free tier elections are limited to ${entitlements.voter_limit} voters, email us at elections@equal.vote for an override`
-                        }
-                        </Typography>
-                    }
-
                     <Grid sx={{ p: 1 }}>
                         <FormGroup row>
                             {
@@ -411,7 +395,7 @@ const AddElectionRoll = ({ onClose, onUploadingChange, paymentReceived = false }
                         </Typography>
                     </Grid>}
                 </Grid>
-                {paymentsEnabled && election.settings.voter_access == 'closed' && <AddVotersPricingNote />}
+                {election.settings.voter_access == 'closed' && <AddVotersPricingNote />}
             </Container >
             <UploadPaymentDialog
                 payment={uploadPayment}
