@@ -11,10 +11,6 @@ export interface CreatedCheckoutSession {
 // How the session was paid, from its PaymentIntent's charge. Shown on the receipt.
 export interface CheckoutPayment {
     amount_total: number; // cents actually charged
-    paid_date: string; // ISO
-    method_type: string; // Stripe's payment_method_details.type, e.g. 'card', 'link', 'klarna'
-    card_brand?: string; // e.g. 'visa'; only for card payments
-    card_last4?: string;
     receipt_url: string | null; // Stripe's hosted receipt
 }
 
@@ -32,12 +28,8 @@ function paymentDetails(session: Stripe.Checkout.Session): CheckoutPayment | nul
     const intent = session.payment_intent;
     const charge = typeof intent === 'object' && intent !== null ? intent.latest_charge : null;
     if (typeof charge !== 'object' || charge === null) return null;
-    const details = charge.payment_method_details;
     return {
         amount_total: session.amount_total ?? charge.amount,
-        paid_date: new Date(charge.created * 1000).toISOString(),
-        method_type: details?.type ?? 'unknown',
-        ...(details?.card ? { card_brand: details.card.brand ?? undefined, card_last4: details.card.last4 ?? undefined } : {}),
         receipt_url: charge.receipt_url ?? null,
     };
 }

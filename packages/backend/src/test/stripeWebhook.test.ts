@@ -33,10 +33,6 @@ const voterBlockPrice = (description: string) => ({ currency: 'usd', unit_amount
 // What Stripe reports for the charge. amount_total differs from the line items' $24.00, to show the receipt uses Stripe's.
 const PAYMENT: CheckoutPayment = {
     amount_total: 2350,
-    paid_date: '2026-12-19T18:30:00.000Z',
-    method_type: 'card',
-    card_brand: 'visa',
-    card_last4: '4242',
     receipt_url: 'https://pay.stripe.com/receipts/payment/test_receipt',
 };
 const paidSession = { id: SESSION_ID, payment_status: 'paid' as const, customer_email: 'alice@example.com', payment: PAYMENT };
@@ -158,30 +154,27 @@ describe('POST /API/StripeWebhook', () => {
         expect(email.text).toContain(summary);
     });
 
-    test('the receipt shows the payment from Stripe: amount charged, date, method, payee, reference and receipt link', async () => {
+    test('the receipt totals what Stripe charged and ends with the Stripe receipt link', async () => {
         await postEvent(makeEvent('checkout.session.completed'));
 
         const [email] = emails().sentEmails;
-        const row = await getRow();
         for (const body of [email.html, email.text]) {
             expect(body).toContain('$23.50'); // Stripe's amount_total, not the line items' $24.00
             expect(body).not.toContain('$24.00');
-            expect(body).toContain('Paid December 19, 2026');
-            expect(body).toContain('Visa •••• 4242');
-            expect(body).toContain(`Reference #${row?.id}`);
-            expect(body).toContain('Paid to Equal Vote Coalition');
+            expect(body).toContain('View Stripe receipt');
             expect(body).toContain(PAYMENT.receipt_url);
+            // The link comes after the disclaimer
+            expect(body.indexOf('View Stripe receipt')).toBeGreaterThan(body.indexOf('not tax-deductible'));
         }
     });
 
-    test('without payment details from Stripe, the receipt totals the line items and leaves out the payment line', async () => {
+    test('without payment details from Stripe, the receipt totals the line items and leaves out the Stripe receipt link', async () => {
         stripe().setSession({ ...paidSession, payment: null });
 
         await postEvent(makeEvent('checkout.session.completed'));
 
         const [email] = emails().sentEmails;
         expect(email.html).toContain('$24.00');
-        expect(email.html).not.toContain('Paid December');
         expect(email.html).not.toContain('Stripe receipt');
     });
 

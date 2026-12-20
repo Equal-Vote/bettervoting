@@ -6,9 +6,6 @@ const { BLOCK_SIZE, PRICE_PER_BLOCK_CENTS } = pricingConfig;
 // Shown on Stripe's checkout page after the customer pays, and on the receipt
 export const PAYMENT_DISCLAIMER = 'This payment is a program service fee to Equal Vote. It is not tax-deductible.';
 
-// Who the customer paid: the Stripe account's business name, as shown on the checkout page and card statement
-export const PAYEE_NAME = 'Equal Vote Coalition';
-
 const MAX_TITLE_LENGTH = 200;
 
 // The Stripe Checkout `line_items[].price_data` shape the catalog produces. Declared here
