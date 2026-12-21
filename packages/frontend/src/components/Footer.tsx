@@ -5,6 +5,12 @@ import Grid from '@mui/material/Grid';
 import { Facebook, Instagram, X, GitHub } from '@mui/icons-material';
 import { Box, Tooltip } from '@mui/material';
 import { useSubstitutedTranslation, MailTo } from './util';
+
+const blueskyProfiles = [
+	{ name: 'STAR Voting', handle: 'starvoting.bsky.social' },
+	{ name: 'Equal Vote Coalition', handle: 'equalvote.bsky.social' },
+];
+
 export default function Footer() {
 	const { t } = useSubstitutedTranslation();
 	return (
@@ -163,6 +169,35 @@ export default function Footer() {
 							>
 								<GitHub />
 							</Link>
+						</Box>
+						<Box
+							role="group"
+							aria-label="Bluesky"
+							sx={{
+								display: 'flex',
+								flexDirection: 'column',
+								alignItems: { xs: 'center', md: 'flex-start' },
+								px: 1,
+								mt: 2,
+							}}
+						>
+							<Typography variant="body2" sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+								<img src="/images/bluesky.svg" alt="" width="22" height="20" />
+								Bluesky
+							</Typography>
+							{blueskyProfiles.map(({ name, handle }) => (
+								<Link
+									key={handle}
+									href={`https://bsky.app/profile/${handle}`}
+									aria-label={`${name} on Bluesky`}
+									target="_blank"
+									rel="noopener noreferrer"
+									variant="body2"
+									sx={{ color: 'var(--brand-pop)', py: 0.5 }}
+								>
+									{name}
+								</Link>
+							))}
 						</Box>
 					</Grid>
 				</Grid>
