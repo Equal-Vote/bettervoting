@@ -4,6 +4,7 @@ import type { Race } from '@equal-vote/star-vote-shared/domain_model/Race';
 import { AnonymizedBallotsContext } from './AnonymizedBallotsContextProvider';
 import { ElectionContextProvider } from './ElectionContextProvider';
 import Results from './Election/Results/Results';
+import { ExpandRaceDetailsByDefault } from './Election/Results/components/DetailExpander';
 
 export interface SandboxCount {
     candidates: string[];
@@ -57,7 +58,9 @@ export default function SandboxResults({ count }: { count: SandboxCount }) {
             races: [race], settings: { voter_authentication: {}, term_type: 'election' },
         }}>
             <AnonymizedBallotsContext.Provider value={context}>
-                <Results race={race} results={count.results} />
+                <ExpandRaceDetailsByDefault.Provider value={true}>
+                    <Results race={race} results={count.results} />
+                </ExpandRaceDetailsByDefault.Provider>
             </AnonymizedBallotsContext.Provider>
         </ElectionContextProvider>
     );

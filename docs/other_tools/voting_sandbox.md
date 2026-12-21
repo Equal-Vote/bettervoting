@@ -17,7 +17,7 @@ Use made-up names and practice ballots. The Sandbox sends your entries to Better
 1. Open [Four snack ballots](https://bettervoting.com/sandbox?example=snacks). Keep **STAR** and **1** winner. Each voter scores Popcorn, Pretzels and Chips from 0 to 5 stars.
 2. Look at **Charts**. Popcorn earns 14 stars and Pretzels earns 10. These two finalists advance to the automatic runoff, where each ballot counts for the finalist it scored higher. Popcorn wins 4–0.
 3. Add `0,5,0` on a new line in **Votes**. Pretzels now leads the scoring round with 15 stars. Who wins the runoff?
-4. Open **Race Details**. The four original ballots still prefer Popcorn. Only the new one prefers Pretzels, so Popcorn wins 4–1.
+4. Scroll down to **Race Details**. The tables are open by default. The four original ballots still prefer Popcorn. Only the new one prefers Pretzels, so Popcorn wins 4–1.
 
 ## Enter your own practice ballots
 
@@ -37,7 +37,7 @@ If you see **Previous results**, the display still represents the last successfu
 
 ## Read or download the count
 
-The Sandbox opens in **Charts**. For single-winner STAR, choose **Text report** to follow the scoring round, any tiebreaks and the runoff. Both views use the same BetterVoting count.
+The Sandbox opens in **Charts**. Select **Race Details** to hide or show its tables. Expand **Stats for Nerds** for additional details where available. For single-winner STAR, choose **Text report** to follow the scoring round, any tiebreaks and the runoff. Both views use the same BetterVoting count.
 
 **Download .txt** includes the candidate names and practice ballots. Check the file before sharing it. The download becomes available again when the current inputs have been counted.
 
