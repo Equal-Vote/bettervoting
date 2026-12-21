@@ -4,7 +4,7 @@ import {
     Link, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { Election } from "@equal-vote/star-vote-shared/domain_model/Election";
+import { Election, getApprovedRaces, voterGroupsActive } from "@equal-vote/star-vote-shared/domain_model/Election";
 import { acceptsUploadedBallots } from "@equal-vote/star-vote-shared/domain_model/ElectionSettings";
 import { methodValueToTextKey } from "@equal-vote/star-vote-shared/domain_model/Race";
 import {
@@ -117,9 +117,16 @@ function exampleCells(rc: RaceColumns, maxRankings?: number): string[] {
 
 const csvCell = (s: string) => /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 
-const exampleCsv = (election: Election, columns: RaceColumns[]) =>
-    [ballotCsvTemplateHeaders(election), ['P-0001', '', ...columns.flatMap(rc => exampleCells(rc, election.settings.max_rankings))]]
+function exampleCsv(election: Election, columns: RaceColumns[]): string {
+    const group = voterGroupsActive(election) ? election.settings.voter_groups?.[0] ?? '' : '';
+    const allowed = getApprovedRaces(election, group);
+    const cells = columns.flatMap(rc => {
+        const example = exampleCells(rc, election.settings.max_rankings);
+        return allowed.includes(rc.race) ? example : example.fill('');
+    });
+    return [ballotCsvTemplateHeaders(election), ['P-0001', group, ...cells]]
         .map(r => r.map(csvCell).join(',')).join('\n');
+}
 
 // One row per column of the template, in the template's order, built from this election's races
 interface ColumnGuide { column: string, what: string, write: string, blank: string }
@@ -127,7 +134,7 @@ interface ColumnGuide { column: string, what: string, write: string, blank: stri
 function columnGuide(election: Election, columns: RaceColumns[], methodName: (rc: RaceColumns) => string): ColumnGuide[] {
     const rows: ColumnGuide[] = [
         { column: 'ballot_id', what: 'Your id for the paper ballot, for example the number printed on it', write: 'up to 64 characters, new to this election', blank: 'not allowed' },
-        { column: 'voter_group', what: "The ballot's voter group", write: 'the voter group name', blank: 'no voter group (fine unless races are limited to voter groups)' },
+        { column: 'voter_group', what: "The ballot's voter group", write: 'the voter group name', blank: 'the voter has no group' },
     ];
     for (const rc of columns) {
         const rule = markRule(rc.race, election.settings.max_rankings);
@@ -176,6 +183,10 @@ const HowToFillIn = ({ election, onDownloadTemplate }: { election: Election, onD
                 </TableBody>
             </Table>
         </Box>
+        {voterGroupsActive(election) && <Typography variant='body2' sx={{ mt: 1 }}>
+            Leave every column blank for races the group cannot vote in. A zero counts as a mark.
+            Check that the number of ballots matches the number of voters in each group, including voters with no group.
+        </Typography>}
         {anyWriteIns && <Typography variant='body2' sx={{ mt: 1 }}>
             For more write-ins on a ballot, add <code>write_in_{TEMPLATE_WRITE_IN_PAIRS + 1}</code> and <code>write_in_{TEMPLATE_WRITE_IN_PAIRS + 1}_mark</code> columns
             and so on, up to 10 per race. Written-in names show up for review with the online write-ins.
