@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import Results from './Election/Results/Results';
+import { useEffect, useRef, useState } from 'react'
+import SandboxResults, { SandboxCount } from './SandboxResults';
 import { FormHelperText, Grid, Paper } from "@mui/material";
 import TextField from "@mui/material/TextField";
 import FormControl from "@mui/material/FormControl";
@@ -8,12 +8,13 @@ import MenuItem from "@mui/material/MenuItem";
 import { InputLabel } from "@mui/material";
 import { useGetSandboxResults } from '../hooks/useAPI';
 import { VotingMethod } from '@equal-vote/star-vote-shared/domain_model/Race';
-import { ElectionContextProvider } from './ElectionContextProvider';
 import { PrimaryButton } from './styles';
 
 const Sandbox = () => {
 
-    const { data, error, makeRequest } = useGetSandboxResults()
+    const { makeRequest } = useGetSandboxResults()
+    const [count, setCount] = useState<SandboxCount | null>(null)
+    const latestRequest = useRef(0)
 
     const [candidates, setCandidates] = useState('A,B,C,D,E')
     const [cvr, setCvr] = useState('10:2,1,3,4,5\n10:5,4,3,1,2\n3,2,5,4,1')
@@ -22,43 +23,53 @@ const Sandbox = () => {
     const [errorText, setErrorText] = useState('')
 
     const getResults = async () => {
-        const cvrRows = cvr.split("\n")
-        const cvrSplit = [];
-        const parsedCandidates = candidates.split(",").filter(d => (d !== ' ' && d !== ''))
-        const nCandidates = parsedCandidates.length
-
-        if (nCandidates < nWinners) {
-            setErrorText('Cannot have more winners than candidates')
-            return
+        // A later edit (including an invalid one) supersedes earlier responses.
+        const request = ++latestRequest.current
+        setCount(null)
+        const names = candidates.split(',').map(name => name.trim())
+        if (names.some(name => !name) || new Set(names).size !== names.length) {
+            return setErrorText('Enter a different name for each candidate.')
         }
-        let valid = true
-        cvrRows.forEach((row) => {
-            const data = row.split(':')
-            if (data.length == 2) {
-                const nBallots = parseInt(data[0]);
-                const vote = data[1].split(/[\s,]+/).filter(d => d !== ' ').map((score) => parseInt(score)).filter(d => !isNaN(d))
-                if (vote.length !== nCandidates) {
-                    setErrorText('Each ballot must have the same length as the number of candidates')
-                    valid = false
-                }
-                cvrSplit.push(...Array(nBallots).fill(vote))
-            } else {
-                const vote = data[0].split(/[\s,]+/).filter(d => d !== ' ').map((score) => parseInt(score)).filter(d => !isNaN(d))
-                if (vote.length !== nCandidates) {
-                    setErrorText('Each ballot must have the same length as the number of candidates')
-                    valid = false
-                }
-                cvrSplit.push(vote)
+        if (!Number.isInteger(nWinners) || nWinners < 1 || nWinners > names.length) {
+            return setErrorText('Choose at least one winner and no more winners than candidates.')
+        }
+
+        const rows: number[][] = []
+        const maxScore = votingMethod === 'STAR' || votingMethod === 'STAR_PR' ? 5
+            : votingMethod === 'Approval' || votingMethod === 'Plurality' ? 1 : null
+        const lines = cvr.trim().split('\n')
+        for (const [index, line] of lines.entries()) {
+            const parts = line.trim().split(':')
+            const copies = parts.length === 1 ? 1 : Number(parts[0])
+            const fields = parts.at(-1).trim().split(/\s*,\s*|\s+/)
+            if (parts.length > 2 || !Number.isSafeInteger(copies) || copies < 1 || (parts.length === 2 && !/^\d+$/.test(parts[0].trim()))) {
+                return setErrorText(`“${parts[0]}” is not a number of ballots. Enter a positive whole number on line ${index + 1}.`)
             }
-        })
-        if (!valid) return
+            if (fields.length !== names.length) {
+                return setErrorText(`Line ${index + 1} needs one value per candidate.`)
+            }
+            const row = fields.map(Number)
+            if (fields.includes('') || !row.every(Number.isSafeInteger)) {
+                return setErrorText(`Scores must be whole numbers. Check line ${index + 1}.`)
+            }
+            if (row.some(value => value < 0 || (maxScore !== null && value > maxScore))) {
+                const hint = maxScore === null ? 'Rankings cannot be negative.' : `Use scores between 0 and ${maxScore}.`
+                return setErrorText(`${hint} Check line ${index + 1}.`)
+            }
+            // Even a single-digit mark takes at least two bytes per cell in
+            // JSON. Reject impossible repeat counts before expanding them.
+            if ((rows.length + copies) * (2 * names.length + 2) > 500 * 1024) {
+                return setErrorText('The expanded ballots exceed the Sandbox request size. Use fewer copies.')
+            }
+            for (let i = 0; i < copies; i++) rows.push(row)
+        }
         setErrorText('')
-        await makeRequest({
-            cvr: cvrSplit,
-            candidates: candidates.split(","),
-            num_winners: nWinners,
-            votingMethod: votingMethod,
+        const response = await makeRequest({
+            cvr: rows, candidates: names, num_winners: nWinners, votingMethod,
         })
+        if (request !== latestRequest.current) return
+        if (!response) return setErrorText('Could not load results. Select Get Results to try again.')
+        setCount({ ...response, rows })
     }
 
     useEffect(() => {
@@ -68,16 +79,16 @@ const Sandbox = () => {
     return (
         //Using grid to force results into the center and fill screen on smaller screens.
         //Using theme settings and css can probably replace the grids
-        <ElectionContextProvider id={undefined}>
         <Grid container spacing={0} sx={{ p: 3 }}>
             <Grid size={{ xs: 12, md: 6 }}>
                 <Grid container spacing={0} sx={{ p: 3 }}>
                     <Grid size={12}>
                         <FormControl fullWidth>
-                            <InputLabel variant="standard" htmlFor="uncontrolled-native">
+                            <InputLabel variant="standard" id="method-label">
                                 Voting Method
                             </InputLabel>
                             <Select
+                                labelId="method-label"
                                 name="Voting Method"
                                 label="Voting Method"
                                 value={votingMethod}
@@ -109,19 +120,19 @@ const Sandbox = () => {
                     </Grid>
                     <Grid size={12}>
 
-                        <InputLabel variant="standard" htmlFor="uncontrolled-native">
+                        <InputLabel variant="standard" htmlFor="num-winners">
                             Number of Winners
                         </InputLabel>
                         <TextField
                             id="num-winners"
                             name="Number Of Winners"
                             type="number"
-                            value={nWinners}
-                            onChange={(e) => setNWinners(parseInt(e.target.value))}
+                            value={Number.isNaN(nWinners) ? '' : nWinners}
+                            onChange={(e) => setNWinners(e.target.value === '' ? NaN : Number(e.target.value))}
                         />
                     </Grid>
                     <Grid size={12}>
-                        <InputLabel variant="standard" htmlFor="uncontrolled-native">
+                        <InputLabel variant="standard" htmlFor="candidates">
                             Candidates
                         </InputLabel>
                         <TextField
@@ -130,12 +141,12 @@ const Sandbox = () => {
                             multiline
                             type="text"
                             value={candidates}
-                            helperText="Comma seperated list of candidates"
+                            helperText="Separate candidate names with commas."
                             onChange={(e) => setCandidates(e.target.value)}
                         />
                     </Grid>
                     <Grid size={12}>
-                        <InputLabel variant="standard" htmlFor="uncontrolled-native">
+                        <InputLabel variant="standard" htmlFor="cvr">
                             Votes
                         </InputLabel>
                         <TextField
@@ -145,10 +156,10 @@ const Sandbox = () => {
                             rows="5"
                             type="text"
                             value={cvr}
-                            helperText="Comma seperated scores, one ballot per line, optional 'x:' in front of ballot to indicate x number of that ballot"
+                            helperText="Enter one ballot per line, in candidate order. Use 10: to repeat a ballot ten times."
                             onChange={(e) => setCvr(e.target.value)}
                         />
-                        <FormHelperText error>
+                        <FormHelperText error role="alert">
                             {errorText}
                         </FormHelperText>
                     </Grid>
@@ -157,24 +168,13 @@ const Sandbox = () => {
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
                 <Paper elevation={3} sx={{width: '100%', maxWidth: '1200px', m: {xs: 0, m: 2}, p: {xs: 1, m: 2}, backgroundColor:'brand.white', marginBottom: 2, '@media print': { boxShadow: 'none'}}}>
-                        
-                    {data && !error && (
-                        <Results
-                            results={data.results}
-                            race={{
-                                race_id: '',
-                                title: '',
-                                candidates: data.candidates.map((candidate, index) => { return { candidate_id: index.toString(), candidate_name: candidate } }),
-                                voting_method: data.results.votingMethod,
-                                num_winners: data.nWinners,
-                            }}
-                        />)}
+                    {count && <SandboxResults count={count} />}
+                    {!count && !errorText && <p role="status">Calculating results…</p>}
                 </Paper>
             </Grid>
             <Grid size={{ xs: 12, sm: 2 }}>
             </Grid>
         </Grid>
-        </ElectionContextProvider>
     )
 }
 export default Sandbox
