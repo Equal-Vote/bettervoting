@@ -32,3 +32,107 @@ test('ballot statistics follow the actual finalists after a tie for second', asy
   // One ballot gives both finalists five stars and another gives both three.
   await expect(page.locator('.recharts-wrapper').last().getByText('50%', { exact: true })).toHaveCount(2);
 });
+
+test('charts and the downloaded text share the same calculation', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/API/Sandbox')) requests.push(request.url());
+  });
+  await page.goto('/sandbox');
+  await expect(page.getByText('Race Details', { exact: true })).toBeVisible();
+  const before = requests.length;
+  await page.getByRole('button', { name: 'Text report' }).click();
+  const report = page.getByLabel('BetterVoting STAR text report');
+  await expect(report).toContainText('21 practice ballots');
+  await expect(report).toContainText('A  73 stars');
+  await expect(report).toContainText('11 of 21 (52.38%)');
+  await expect(report).toContainText('A wins.');
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download .txt' }).click(),
+  ]);
+  const stream = await download.createReadStream();
+  let contents = '';
+  stream.setEncoding('utf8');
+  for await (const chunk of stream) contents += chunk;
+  expect(contents).toBe(await report.textContent());
+  await page.getByRole('button', { name: 'Charts' }).click();
+  await expect(page.getByText('Race Details', { exact: true })).toBeVisible();
+  expect(requests).toHaveLength(before);
+});
+
+test('the three-way tie comparison changes with the ballots, separately from the result', async ({ page }) => {
+  await page.goto('/sandbox?example=ladder&view=text');
+  const report = page.getByLabel('BetterVoting STAR text report');
+  await expect(report).toContainText('B advanced with the most five-star ratings');
+  await expect(report).toContainText('A wins.');
+  await expect(page.getByText(/C would beat A 2–1/)).toBeVisible();
+  await expect(report).not.toContainText('C would beat A');
+  await page.locator('#cvr').fill('3,5,0,2\n4,1,3,2\n2,0,3,2');
+  await expect(report).toContainText('A  9 stars');
+  await expect(report).toContainText('A wins.');
+  await expect(page.getByText(/The winner stays the same/)).toBeVisible();
+  await page.locator('#num-winners').fill('2');
+  await expect(page.getByText('Race Details', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Text report' })).toHaveCount(0);
+});
+
+test('an earlier response cannot overwrite newer input, even if the latest edit is invalid', async ({ page }) => {
+  await page.goto('/sandbox?view=text');
+  const report = page.getByLabel('BetterVoting STAR text report');
+  await expect(report).toContainText('21 practice ballots');
+  let release: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/API/Sandbox', async route => {
+    if (route.request().postDataJSON().cvr.length === 2) {
+      await wait;
+    }
+    await route.continue();
+  });
+  const first = page.waitForRequest('**/API/Sandbox');
+  await page.locator('#cvr').fill('2:5,4,3,2,1');
+  await first;
+  await page.locator('#cvr').fill('3:0,1,2,3,5');
+  await expect(report).toContainText('E wins.');
+  const older = page.waitForResponse('**/API/Sandbox');
+  release();
+  await older;
+  await page.getByRole('button', { name: 'Charts' }).click();
+  await page.getByRole('button', { name: 'Text report' }).click();
+  await expect(report).toContainText('3 practice ballots');
+  await page.locator('#cvr').fill('3:0,1,2');
+  await expect(page.getByText(/one value per candidate/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download .txt' })).toHaveCount(0);
+});
+
+test('equal scores across the ballot and equal support in a runoff are distinct', async ({ page }) => {
+  await page.goto('/sandbox?example=snacks&view=text');
+  const report = page.getByLabel('BetterVoting STAR text report');
+  await expect(report).toContainText('Popcorn wins.');
+  await page.locator('#cvr').fill('3,3,3');
+  await expect(report).toContainText('No ballots to tally.');
+  await expect(report).not.toContainText('wins.');
+  await page.getByRole('button', { name: 'Charts' }).click();
+  await expect(page.getByText(/Each ballot gives every choice the same score/)).toBeVisible();
+  await page.locator('#cvr').fill('3,3,3\n5,5,0');
+  await page.getByRole('button', { name: 'Text report' }).click();
+  await expect(report).toContainText('excluded one ballot');
+  await expect(report).toContainText('1 counted − 1 equal support = 0 with a preference');
+  await expect(report).toContainText('The Sandbox used candidate order to select Popcorn.');
+  await expect(report).not.toContainText(/NaN|Infinity|Majority needed/);
+});
+
+test('a failed calculation removes the old download and a retry recovers', async ({ page }) => {
+  await page.goto('/sandbox?example=snacks&view=text');
+  const report = page.getByLabel('BetterVoting STAR text report');
+  await expect(report).toContainText('Popcorn wins.');
+  await page.route('**/API/Sandbox', route => route.fulfill({ status: 503, json: { error: 'Unavailable' } }), { times: 1 });
+  await page.locator('#cvr').fill('0,2,5');
+  await expect(page.getByText(/Could not load results/)).toBeVisible();
+  await expect(report).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Download .txt' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Get Results' }).click();
+  await expect(report).toContainText('Chips wins.');
+  await expect(page.getByText(/Could not load results/)).toHaveCount(0);
+});

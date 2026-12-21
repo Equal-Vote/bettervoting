@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import SandboxResults, { SandboxCount } from './SandboxResults';
-import { FormHelperText, Grid, Paper } from "@mui/material";
+import type { SandboxCount } from './SandboxResults';
+import SandboxReportView from './SandboxReportView';
+import { FormHelperText, Grid, Paper, Link, Stack, Typography } from "@mui/material";
 import TextField from "@mui/material/TextField";
 import FormControl from "@mui/material/FormControl";
 import Select from "@mui/material/Select";
@@ -10,14 +11,26 @@ import { useGetSandboxResults } from '../hooks/useAPI';
 import { VotingMethod } from '@equal-vote/star-vote-shared/domain_model/Race';
 import { PrimaryButton } from './styles';
 
+const examples = {
+    standard: { candidates: 'A,B,C,D,E', votes: '10:2,1,3,4,5\n10:5,4,3,1,2\n3,2,5,4,1' },
+    snacks: { candidates: 'Popcorn,Pretzels,Chips', votes: '5,4,1\n4,3,0\n3,2,2\n2,1,0' },
+    ladder: { candidates: 'A,B,C,D', votes: '3,5,0,2\n2,1,3,2\n2,0,3,2' },
+    same: { candidates: 'A,B,C,D', votes: '3,5,0,2\n4,1,3,2\n2,0,3,2' },
+}
+
 const Sandbox = () => {
+    const params = new URLSearchParams(window.location.search)
+    const example = params.get('example')
+    const initial = example === 'snacks' || example === 'ladder' || example === 'same'
+        ? examples[example] : examples.standard
+    const [textView, setTextView] = useState(params.get('view') === 'text')
 
     const { makeRequest } = useGetSandboxResults()
     const [count, setCount] = useState<SandboxCount | null>(null)
     const latestRequest = useRef(0)
 
-    const [candidates, setCandidates] = useState('A,B,C,D,E')
-    const [cvr, setCvr] = useState('10:2,1,3,4,5\n10:5,4,3,1,2\n3,2,5,4,1')
+    const [candidates, setCandidates] = useState(initial.candidates)
+    const [cvr, setCvr] = useState(initial.votes)
     const [nWinners, setNWinners] = useState(1)
     const [votingMethod, setVotingMethod] = useState<VotingMethod>('STAR')
     const [errorText, setErrorText] = useState('')
@@ -77,11 +90,13 @@ const Sandbox = () => {
     }, [nWinners, cvr, votingMethod, candidates])
 
     return (
-        //Using grid to force results into the center and fill screen on smaller screens.
-        //Using theme settings and css can probably replace the grids
-        <Grid container spacing={0} sx={{ p: 3 }}>
-            <Grid size={{ xs: 12, md: 6 }}>
-                <Grid container spacing={0} sx={{ p: 3 }}>
+        <Grid container component="main" spacing={3} sx={{ p: { xs: 1.5, md: 4 }, maxWidth: 1750, mx: 'auto' }}>
+            <Grid size={{ xs: 12, md: 4 }}>
+                <Grid container spacing={2} sx={{ px: { xs: 0, md: 1 } }}>
+                    <Grid size={12}>
+                        <Typography component="h1" variant="h4">Voting Sandbox</Typography>
+                        <Typography sx={{ mt: 1 }}>Try practice ballots and see how the results change.</Typography>
+                    </Grid>
                     <Grid size={12}>
                         <FormControl fullWidth>
                             <InputLabel variant="standard" id="method-label">
@@ -136,6 +151,7 @@ const Sandbox = () => {
                             Candidates
                         </InputLabel>
                         <TextField
+                            fullWidth
                             id="candidates"
                             name="candidates"
                             multiline
@@ -150,29 +166,43 @@ const Sandbox = () => {
                             Votes
                         </InputLabel>
                         <TextField
+                            fullWidth
                             id="cvr"
                             name="cvr"
                             multiline
                             rows="5"
                             type="text"
                             value={cvr}
-                            helperText="Enter one ballot per line, in candidate order. Use 10: to repeat a ballot ten times."
+                            helperText="Enter one ballot per line, in candidate order. Start a line with “10:” to repeat that ballot ten times."
                             onChange={(e) => setCvr(e.target.value)}
                         />
                         <FormHelperText error role="alert">
                             {errorText}
                         </FormHelperText>
                     </Grid>
-                    <PrimaryButton onClick={() => getResults()} > Get Results </PrimaryButton>
+                    <Grid size={12}>
+                        <PrimaryButton onClick={getResults}>Get Results</PrimaryButton>
                     </Grid>
+                    <Grid size={12}>
+                        <Typography component="h2" variant="h6">Try a STAR example</Typography>
+                        <Typography variant="body2">Each opens in a new tab.</Typography>
+                        <Stack spacing={1} sx={{ mt: 1, alignItems: 'flex-start', '& a': { color: '#175847' } }}>
+                            <Link target="_blank" rel="noopener" href="?example=snacks&view=text">Four snack ballots ↗</Link>
+                            <Link target="_blank" rel="noopener" href="?example=ladder&view=text">A three-way tie for second ↗</Link>
+                            <Link target="_blank" rel="noopener" href="?example=same&view=text">Change one score in the tie ↗</Link>
+                            <Link href="https://masiarek.github.io/star-secure-spec/phase1/play.html?scenario=breakfast"
+                                target="_blank" rel="noopener noreferrer">Explore tiebreaks in the STAR Voting Lab ↗</Link>
+                        </Stack>
+                        <Typography variant="body2" sx={{ mt: 1 }}>The Lab opens a separate example. Your ballots stay here.</Typography>
+                    </Grid>
+                </Grid>
             </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-                <Paper elevation={3} sx={{width: '100%', maxWidth: '1200px', m: {xs: 0, m: 2}, p: {xs: 1, m: 2}, backgroundColor:'brand.white', marginBottom: 2, '@media print': { boxShadow: 'none'}}}>
-                    {count && <SandboxResults count={count} />}
+            <Grid size={{ xs: 12, md: 8 }}>
+                <Paper elevation={3} sx={{ p: { xs: 1.5, md: 3 }, '@media print': { boxShadow: 'none' } }}>
+                    {count && <SandboxReportView count={count} textView={textView} onChange={setTextView} />}
                     {!count && !errorText && <p role="status">Calculating results…</p>}
+                    {errorText && <Typography>Results will appear here once you correct the input or retry.</Typography>}
                 </Paper>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 2 }}>
             </Grid>
         </Grid>
     )
