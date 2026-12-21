@@ -20,9 +20,23 @@ Here's how you enable these features
 
 ![](../images/feature_flags.png)
 
-By default the flags to whatever the current default is for the website. If you'd like to return to the default you can toggle the Reset flag
+## Where to find each option
 
-NOTE: At the time of writing all the flags are set to false by default, but this will change as we release more features
+Open a draft in the browser where you installed the extension. The five flags below are off by default. Turn one on in the extension to see the corresponding control. Refresh the page if needed.
+
+**Changing a flag only affects this browser on this site.** Changing a setting on the election page can save it immediately. Use a test draft to try that step.
+
+| Flag | Where to look | What appears |
+| --- | --- | --- |
+| `DRAGGABLE_BALLOT` | Settings | Use Draggable Ballots for RCV |
+| `RANK_LIMIT` | Settings | Set Number Of Rankings Allowed |
+| `IP_AUTH` | Manage Voters → Who can vote? | WiFi/cellular network |
+| `KEYCLOAK_AUTH` | Manage Voters → Who can vote? | user (login required) |
+| `STV` | Build Ballot → Add Race → Select the voting method → Proportional Multi-Winner → Next | Expand More Options to see Single Transferable Vote |
+
+The two voter options apply to elections open to everyone without a predefined voter list. The login option controls whether voters must sign in to vote. Organizers still need permission to edit the election.
+
+Turning a flag off leaves saved choices in place. For example, a custom rank limit stays visible, and you can still edit a draft race that already uses Single Transferable Vote. To restore all site defaults in this browser, turn on `RESET_FLAGS` and refresh.
 
 ## Security Note (Optional)
 

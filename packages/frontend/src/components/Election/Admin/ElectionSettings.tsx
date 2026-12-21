@@ -84,6 +84,9 @@ export default function ElectionSettings() {
     // is_public, so on a voter-list election the flag would have no visible effect.
     const browsable = election.settings.voter_access === 'open';
     const flags = useFeatureFlags();
+    // Finalization also writes the default limit on elections that never chose one.
+    const rankLimit = election.settings.max_rankings ?? default_rankings;
+    const showRankLimit = flags.isSet('RANK_LIMIT') || rankLimit !== default_rankings;
 
     // Inclusive [min_rankings, max_rankings] — drives the rank-limit selector below.
     const rankOptions = Array.from({ length: max_rankings - min_rankings + 1 }, (_, i) => min_rankings + i);
@@ -126,7 +129,9 @@ export default function ElectionSettings() {
                     <ElectionSwitchSetting settingKey="random_candidate_order" />
                     <ElectionSwitchSetting settingKey="ballot_updates" />
                     <ElectionSwitchSetting settingKey="require_instruction_confirmation" />
-                    <ElectionSwitchSetting settingKey="draggable_ballot" />
+                    {(flags.isSet('DRAGGABLE_BALLOT') || election.settings.draggable_ballot) && (
+                        <ElectionSwitchSetting settingKey="draggable_ballot" />
+                    )}
                     {/* Note: this can't use ElectionSwitchSetting because we need to use the results from makePublicResultsRequest as the source of truth */}
                     <SwitchSetting
                         label={election.state === 'closed' || election.state === 'archived' ? t('election_settings.public_results') : t('election_settings.preliminary_results')}
@@ -142,17 +147,13 @@ export default function ElectionSettings() {
                         disabled={election.state !== 'draft' || !browsable}
                         disabledMessage={browsable ? undefined : t('disabled_msgs.is_public_when_voter_list')}
                     />
-                    {/* max_rankings is set for every election (defaulting to default_rankings),
-                        so this is always shown rather than gated behind a toggle. Kept after the toggles so the
-                        settings read as radios, then toggles, then the rank-limit selector. Voter
-                        groups go last because the grid under them can get large. */}
-                    <Box sx={{ py: 1 }}>
+                    {showRankLimit && <Box sx={{ py: 1 }}>
                         <Typography component='div' sx={{ fontWeight: 500, mb: 1 }}>
                             {t('tips.max_rankings.title')}
                             <Tip name='max_rankings' values={{ min_rankings, max_rankings }} />
                         </Typography>
                         <ToggleButtonGroup
-                            value={election.settings.max_rankings ?? default_rankings}
+                            value={rankLimit}
                             exclusive
                             disabled={election.state !== 'draft'}
                             aria-label='Rank Limit'
@@ -198,7 +199,7 @@ export default function ElectionSettings() {
                                 </ToggleButton>
                             ))}
                         </ToggleButtonGroup>
-                    </Box>
+                    </Box>}
                     {flags.isSet('PRECINCTS') && (
                         <Box sx={{ py: 0.5 }}>
                             {/* Voter groups are assigned per row of the voter list, so they
