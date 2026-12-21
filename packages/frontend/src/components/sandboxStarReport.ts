@@ -71,7 +71,72 @@ export function compareFinalists(results: starResults): string | null {
         : ` In that example, ${alternate.name} would beat ${leader.name} ${forAlternate}–${forLeader}.`);
 }
 
-export function starReport(results: starResults, names: string[], rows: number[][]): string {
+// Use the same counted rows as STAR. Never assign a single favorite to a
+// ballot that gave its highest score to more than one candidate.
+function fullBreakdown(results: starResults, names: string[], rows: number[][]): string[] {
+    const { candidates, nTallyVotes } = results.summaryData;
+    const round = results.roundResults[0];
+    const winner = round.winners[0];
+    const other = round.runner_up[0];
+    const a = names.indexOf(winner.name);
+    const b = names.indexOf(other.name);
+    const ratings = names.map(() => Array<number>(6).fill(0));
+    const equal = Array<number>(6).fill(0);
+    const favorites = names.map(() => 0);
+    let sharedTop = 0;
+    for (const row of rows) {
+        if (row.every(score => score === row[0])) continue;
+        row.forEach((score, i) => ratings[i][score]++);
+        if (row[a] === row[b]) equal[row[a]]++;
+        const top = Math.max(...row);
+        const first = row.indexOf(top);
+        if (first === row.lastIndexOf(top)) favorites[first]++;
+        else sharedTop++;
+    }
+
+    const outcome = (leaders: string[]) => {
+        if (leaders.length > 1) return `${list.format(leaders)} tie for first.`;
+        return leaders[0] === winner.name ? 'Same winner as STAR.' : `Different winner — ${leaders[0]}.`;
+    };
+    const highScore = Math.max(...candidates.map(c => c.score));
+    const leaders = candidates.filter(c => c.score === highScore).map(c => c.name);
+    const lines = ['', '[Compare methods · Practice only]',
+        'These comparisons use the same counted scores. They do not change the STAR result.',
+        '', 'Score Voting adds the stars and stops before the runoff.',
+        `  ${stars(highScore)} at the top. ${outcome(leaders)}`, '',
+        'Plurality would give one vote to each ballot’s sole highest-rated choice.'];
+    if (sharedTop) {
+        lines.push(`  No projection. ${sharedTop} ${sharedTop === 1 ? 'ballot has' : 'ballots have'} a tie for highest score.`);
+    } else {
+        const top = Math.max(...favorites);
+        lines.push('  ' + names.map((name, i) => `${name} ${favorites[i]}`).join(' · '),
+            '  ' + outcome(names.filter((_, i) => favorites[i] === top)));
+    }
+    const condorcet = candidates.find(c => candidates.every(d =>
+        c.id === d.id || c.votesPreferredOver[d.id] > d.votesPreferredOver[c.id]));
+    lines.push('', 'A Condorcet winner beats every other choice head to head.',
+        condorcet ? '  ' + outcome([condorcet.name]) : '  No choice beats every opponent.',
+        '', '[Head-to-head counts]', 'Each line gives the votes for the two choices in order, then the number that scored them equally.');
+    candidates.forEach((left, i) => {
+        for (const right of candidates.slice(i + 1)) {
+            const l = left.votesPreferredOver[right.id];
+            const r = right.votesPreferredOver[left.id];
+            lines.push(`  ${left.name} vs ${right.name}   ${l}–${r}   ${nTallyVotes - l - r} equal`);
+        }
+    });
+
+    const bins = (counts: number[]) => counts.map((n, i) => `${i}★ ${n}`).join('  ');
+    lines.push('', '[Score distributions]', 'Number of counted ballots at each star rating',
+        ...names.map((name, i) => `  ${name}   ${bins(ratings[i])}`), '', '[Equal support in the runoff]');
+    if (equal.some(Boolean)) {
+        lines.push(`Ballots that gave ${winner.name} and ${other.name} the same score`, '  ' + bins(equal));
+    } else {
+        lines.push(`No counted ballots gave ${winner.name} and ${other.name} the same score.`);
+    }
+    return lines;
+}
+
+export function starReport(results: starResults, names: string[], rows: number[][], full = false): string {
     const { candidates, nTallyVotes, nAbstentions } = results.summaryData;
     const round = results.roundResults[0];
     const lines = ['[Single-winner STAR Voting]', 'BetterVoting Sandbox · Practice', '',
@@ -116,5 +181,6 @@ export function starReport(results: starResults, names: string[], rows: number[]
     const runoffSteps = steps(true);
     if (runoffSteps.length) lines.push('', '[Runoff tiebreak]', ...runoffSteps);
     lines.push('', '[Result]', `${winner.name} wins.`);
+    if (full) lines.push(...fullBreakdown(results, names, rows));
     return lines.join('\n');
 }

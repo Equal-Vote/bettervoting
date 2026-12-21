@@ -37,9 +37,15 @@ If you see **Previous results**, the display still represents the last successfu
 
 ## Read or download the count
 
-The Sandbox opens in **Charts**. Select **Race Details** to hide or show its tables. Expand **Stats for Nerds** for additional details where available. For single-winner STAR, choose **Text report** to follow the scoring round, any tiebreaks and the runoff. Both views use the same BetterVoting count.
+The Sandbox opens in **Charts**. Select **Race Details** to hide or show its tables. Expand **Stats for Nerds** for additional details where available. For single-winner STAR, choose **Text report** to follow the scoring round, any tiebreaks and the runoff. Choose **Full report** to see the same count with a breakdown of star ratings, equal support between the finalists and every head-to-head matchup.
 
-**Download .txt** includes the candidate names and practice ballots. Check the file before sharing it. The download becomes available again when the current inputs have been counted.
+## Compare methods
+
+Try **Full report** after adding the fifth snack ballot. Under Score Voting, the most stars decide the winner. Pretzels would win with 15 stars. Under STAR, Popcorn wins the runoff 4–1. A change of method can change the winner even when every score stays the same.
+
+The Plurality example assumes each counted ballot gives one vote to its highest-rated choice. If any ballot has a tie at the top, the report skips this comparison. The report also checks for a Condorcet winner, a choice that beats every other choice head to head. There might be none. These comparisons leave the STAR result unchanged.
+
+**Download .txt** saves your selected text report. It includes the candidate names and practice ballots. Check the file before sharing it. The download becomes available again when the current inputs have been counted.
 
 ## Try a tie for second
 

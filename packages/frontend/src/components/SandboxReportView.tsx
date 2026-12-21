@@ -11,28 +11,32 @@ function download(text: string) {
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+export type ReportView = 'charts' | 'text' | 'full';
+
 interface Props {
     count: SandboxCount;
     current: boolean;
-    textView: boolean;
-    onChange: (showText: boolean) => void;
+    view: ReportView;
+    onChange: (view: ReportView) => void;
 }
 
-export default function SandboxReportView({ count, current, textView, onChange }: Props) {
+export default function SandboxReportView({ count, current, view, onChange }: Props) {
     const { results, candidates, rows } = count;
     if (results.votingMethod !== 'STAR' || count.nWinners !== 1) return <SandboxResults count={count} />;
-    const report = textView ? starReport(results, candidates, rows) : '';
+    const textView = view !== 'charts';
+    const report = textView ? starReport(results, candidates, rows, view === 'full') : '';
     const comparison = textView ? compareFinalists(results) : null;
 
     return (
         <>
             <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 2 }}>
-                <ToggleButtonGroup size="small" exclusive aria-label="Report view" value={textView ? 'text' : 'charts'}
-                    onChange={(_, value) => { if (value) onChange(value === 'text'); }}
-                    sx={{ '& button': { px: 2, textTransform: 'none', fontWeight: 600 },
+                <ToggleButtonGroup size="small" exclusive aria-label="Report view" value={view}
+                    onChange={(_, value) => { if (value) onChange(value); }}
+                    sx={{ '& button': { px: { xs: 1, sm: 2 }, textTransform: 'none', fontWeight: 600 },
                         '& button.Mui-selected, & button.Mui-selected:hover': { bgcolor: '#175847', color: 'white' } }}>
                     <ToggleButton value="charts">Charts</ToggleButton>
                     <ToggleButton value="text">Text report</ToggleButton>
+                    <ToggleButton value="full">Full report</ToggleButton>
                 </ToggleButtonGroup>
                 {comparison && <Link href="#compare-tiebreaks" sx={{ color: '#175847' }}>Compare tiebreaks ↓</Link>}
                 {textView && <Box>
@@ -43,6 +47,9 @@ export default function SandboxReportView({ count, current, textView, onChange }
                     </Typography>
                 </Box>}
             </Stack>
+            {view === 'full' && <Typography variant="body2" sx={{ mb: 1.5 }}>
+                Includes score distributions, every head-to-head matchup and comparisons with other voting methods.
+            </Typography>}
             {textView ? (
                 <>
                     <Box component="pre" aria-label="BetterVoting STAR text report" sx={{

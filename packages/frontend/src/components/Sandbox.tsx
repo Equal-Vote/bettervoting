@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SandboxCount } from './SandboxResults';
-import SandboxReportView from './SandboxReportView';
+import SandboxReportView, { type ReportView } from './SandboxReportView';
 import { FormHelperText, Grid, Paper, Link, Stack, Typography } from "@mui/material";
 import TextField from "@mui/material/TextField";
 import FormControl from "@mui/material/FormControl";
@@ -30,7 +30,7 @@ const Sandbox = () => {
     const example = params.get('example')
     const initial = example === 'snacks' || example === 'ladder' || example === 'same'
         ? examples[example] : examples.standard
-    const [textView, setTextView] = useState(false)
+    const [view, setView] = useState<ReportView>('charts')
 
     const { makeRequest } = useGetSandboxResults()
     const [count, setCount] = useState<SandboxCount | null>(null)
@@ -220,7 +220,7 @@ const Sandbox = () => {
                                 color: status === 'ready' ? '#175847' : '#734309',
                                 bgcolor: status === 'ready' ? '#f0f7f1' : '#fff3d8',
                             }}>{statusText[status]}</Typography>
-                            <SandboxReportView count={count} current={status === 'ready'} textView={textView} onChange={setTextView} />
+                            <SandboxReportView count={count} current={status === 'ready'} view={view} onChange={setView} />
                         </>
                     ) : (
                         <Typography role="status">{errorText || 'Calculating results…'}</Typography>
