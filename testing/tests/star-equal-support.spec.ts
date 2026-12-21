@@ -42,13 +42,20 @@ async function openDistribution(page: Page, scores: (number | null)[][], seats =
 }
 
 test('a tie between two other choices is not equal support for the finalists', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
   const chart = await openDistribution(page, [[1, 1, 2]]);
+  await expect(page.getByText('1 voter', { exact: true })).toBeVisible();
+  const runoff = page.locator('.graph').filter({ hasText: 'Automatic Runoff Round' });
+  const bar = await runoff.getByText('Equal Support', { exact: true }).boundingBox();
+  const legend = await runoff.getByText(/majority threshold/i).boundingBox();
+  expect(legend!.y).toBeGreaterThan(bar!.y + bar!.height);
   await expect(chart).toContainText('No counted ballots gave Cal and Adam the same score.');
   await expect(chart.locator('.recharts-wrapper')).toHaveCount(0);
 });
 
 test('only counted ballots with equal finalist scores supply the percentages', async ({ page }) => {
   const chart = await openDistribution(page, [[5, 5, 0], [null, 0, 1], [4, 3, 0], [3, 3, 3]]);
+  await expect(page.getByText('4 voters', { exact: true })).toBeVisible();
   await expect(chart).toContainText('2 counted ballots gave Adam and Bob the same score.');
   await expect(chart.getByText('50%', { exact: true })).toHaveCount(2);
 });

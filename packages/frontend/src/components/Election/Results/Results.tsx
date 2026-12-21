@@ -446,6 +446,7 @@ export default function Results({ race, results }: {race: Race, results: Electio
     }
     return ['random', 'five_star', 'head_to_head'].includes(results.tieBreakType);
   })();
+  const voterCount = results.summaryData.nTallyVotes + results.summaryData.nAbstentions;
   // added a null check for sandbox support
   const removeTieBreakFromTitle = (election?.settings.break_ties_randomly ?? false) && results.tieBreakType == 'random';
 
@@ -505,7 +506,7 @@ export default function Results({ race, results }: {race: Race, results: Electio
             </Typography>
           }
           <Typography variant="h6">
-            {t('results.vote_count', {n: results.summaryData.nTallyVotes + results.summaryData.nAbstentions})}
+            {t('results.vote_count', {n: voterCount, count: voterCount})}
             {/* Proportional results are based on the tallied votes only (ex. quotas), so clarify why the numbers differ from the total */}
             {['STAR_PR', 'STV'].includes(results.votingMethod) && results.summaryData.nAbstentions > 0 &&
               <Typography component="span" sx={{display: 'block', color: '#808080', fontSize: '1rem'}}>

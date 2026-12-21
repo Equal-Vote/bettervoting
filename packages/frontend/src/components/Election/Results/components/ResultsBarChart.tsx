@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bar, Cell, ComposedChart, LabelList, Legend, Line, Rectangle, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { Bar, Cell, ComposedChart, LabelList, Line, Rectangle, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { CHART_COLORS, formatPercent, truncName } from "~/components/util";
 
 
@@ -144,7 +144,7 @@ const [rawNumbers, setRawNumbers] = useState(false);
   const adjustedAxisWidth = useTickMargin ? axisWidth + tickOffset : axisWidth;
   return (
     <div style={{width:'100%', maxWidth: '600px', marginLeft: 'auto', marginRight: 'auto'}} onMouseEnter={() => setRawNumbers(true)} onMouseLeave={() => setRawNumbers(false)}>
-    <ResponsiveContainer width="90%" height={50 * data.length + (majorityLegend == undefined ? 0 : 32)} style={maxBarSize ?
+    <ResponsiveContainer width="90%" height={50 * data.length} style={maxBarSize ?
       {marginTop: '-50px'}: {}
     }>
       <ComposedChart data={data} barCategoryGap={5} layout="vertical">
@@ -214,24 +214,27 @@ const [rawNumbers, setRawNumbers] = useState(false);
           strokeDasharray="6 6"
           legendType="plainline"
         />
-        {majorityLegend && <Legend content={() => (
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            marginTop: 4,
-            padding: '4px 10px',
-            border: '1px solid var(--brand-gray-1)',
-            borderRadius: 4,
-          }}>
-            <svg width="36" height="6" viewBox="0 0 36 6" style={{flexShrink: 0}}>
-              <line x1="0" y1="3" x2="36" y2="3" stroke="black" strokeWidth="3" strokeDasharray="6 6"/>
-            </svg>
-            <span style={{fontSize: '0.8rem'}}>{majorityLegend}</span>
-          </div>
-        )}/>}
       </ComposedChart>
     </ResponsiveContainer>
+    {/* Keep the legend in normal flow so wrapped text cannot cover the last row. */}
+    {majorityLegend && (
+      <div style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 4,
+        padding: '4px 10px',
+        border: '1px solid var(--brand-gray-1)',
+        borderRadius: 4,
+        maxWidth: '100%',
+        boxSizing: 'border-box',
+      }}>
+        <svg width="36" height="6" viewBox="0 0 36 6" style={{flexShrink: 0}}>
+          <line x1="0" y1="3" x2="36" y2="3" stroke="black" strokeWidth="3" strokeDasharray="6 6"/>
+        </svg>
+        <span style={{fontSize: '0.8rem'}}>{majorityLegend}</span>
+      </div>
+    )}
     </div>
   );
 };
