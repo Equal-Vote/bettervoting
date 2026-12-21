@@ -15,3 +15,94 @@ a:not([class]):hover{
     text-decoration: underline;
     text-decoration-color: rgb(134,198,106);
 }
+
+.main-content .voter-limit-guide {
+    a:not([class]) {
+        color: #165f53;
+        text-decoration: underline;
+        text-underline-offset: .15em;
+    }
+
+    .voter-limit-preview {
+        background: #eff7f1;
+        border-left: 4px solid #529568;
+        margin: 1.25rem 0;
+        padding: .75rem 1rem;
+        color: #214a37;
+
+        p { margin: 0; }
+    }
+
+    img {
+        display: block;
+        margin: 1.25rem auto;
+        border: 1px solid #cedcd9;
+        border-radius: .4rem;
+    }
+}
+
+// Keep the decision and both outcomes readable as a list without CSS.
+.main-content ul.voter-limit-flow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem 1rem;
+    padding: 0;
+    margin: 1.25rem 0;
+    list-style: none;
+
+    > li {
+        position: relative;
+        margin: 0;
+        padding: .85rem 1rem;
+        color: #193546;
+        background: #f1f7fb;
+        border: 1px solid #a9c7d9;
+        border-radius: .5rem;
+        line-height: 1.5;
+
+        > strong:first-child { display: block; }
+        &::before { display: none; }
+    }
+
+    > li:first-child, > li:last-child {
+        grid-column: 1 / -1;
+        text-align: center;
+        background: #f5f7f9;
+        border-color: #c1cdd4;
+    }
+
+    > li:first-child {
+        color: white;
+        background: #173d40;
+        border-color: #173d40;
+    }
+
+    > li:nth-child(2) {
+        color: #1c472e;
+        background: #edf7ed;
+        border-color: #a4c8a6;
+    }
+
+    > li:nth-child(2), > li:nth-child(3) {
+        &::before, &::after {
+            display: block;
+            content: "↓";
+            position: absolute;
+            left: 50%;
+            margin: 0;
+            transform: translateX(-50%);
+            color: #345d60;
+            font: bold 1.15rem/1.5rem Arial, sans-serif;
+        }
+        &::before { top: calc(-1.5rem - 1px); }
+        &::after { top: 100%; }
+    }
+
+    @media screen and (max-width: 34rem) {
+        grid-template-columns: 1fr;
+        gap: .5rem;
+        > li:nth-child(2), > li:nth-child(3) {
+            &::before, &::after { display: none; }
+        }
+    }
+}

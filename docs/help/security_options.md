@@ -18,6 +18,8 @@ Restricting to a voter list is ideal for high stakes elections where you want to
 
 ### Email List (Recommended)
 
+If BetterVoting asks you to [increase your voter limit](voter_limit_payments.md), check the quote before finalizing. When [adding voters after finalization](voter_limit_payments.md#adding-voters-after-finalization), resubmit the new entries if you go through checkout.
+
 Using an email list is recommended as the most secure method. The flow will proceed as follows:
 
 1. Add a list of emails to your voter roll.
