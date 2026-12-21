@@ -238,7 +238,8 @@ describe("Import ballots — election with a voter list (two lists: ballots and 
         const groupsOn = await createElection(withSettings(testInputs.IDRollElection, {
             ...PAPER_ENABLED, voter_groups_enabled: true, voter_groups: ['North', 'South'],
         }));
-        expect((await th.submitElectionRoll(groupsOn, testInputs.IDRoll, testInputs.user1token)).statusCode).toBe(200);
+        const roll = [{ ...testInputs.IDRoll[0], precinct: 'North' }];
+        expect((await th.submitElectionRoll(groupsOn, roll, testInputs.user1token)).statusCode).toBe(200);
         const voter_ids = [testInputs.IDRoll[0].voter_id];
 
         const unknown = await th.importBallots(groupsOn, {
@@ -261,6 +262,85 @@ describe("Import ballots — election with a voter list (two lists: ballots and 
         }, testInputs.user1token);
         expect(off.statusCode).toBe(400);
         expect(off.body.error).toContain('Voter groups are not enabled');
+        th.testComplete();
+    });
+
+    test("a shared template omits ineligible races and preserves blank eligible races, regardless of voter order", async () => {
+        const id = await createElection(withSettings(testInputs.VoterGroupsElection, PAPER_ENABLED));
+        expect((await th.submitElectionRoll(id, testInputs.VoterGroupsRoll, testInputs.user1token)).statusCode).toBe(200);
+        const race_order = ['0', '1', '2'].map(race_id => ({ ...RACE_ORDER[0], race_id }));
+        const blank = [null, null, null, null, null];
+        const marks = [5, 0, 3, null, null];
+        const res = await th.importBallots(id, {
+            race_order,
+            ballots: [
+                { ballot_id: 'Ward', precinct: 'ward 1', orderedVotes: [marks, blank, marks] },
+                { ballot_id: 'Unassigned', orderedVotes: [marks, blank, blank] },
+            ],
+            voter_ids: ['AliceID', 'BobID'], // No group, Ward 1, opposite to the ballot order
+        }, testInputs.user1token);
+        expect(res.statusCode).toBe(200);
+        const stored = await fetchBallots(id);
+        const races = (id: string) => stored.find(b => b.ballot_id === id)!.votes.map(v => v.race_id);
+        expect(races('Ward')).toEqual(['0', '2']);
+        expect(races('Unassigned')).toEqual(['0', '1']);
+        expect(res.body).toEqual({ imported: 2, voters_marked: 2 });
+        th.testComplete();
+    });
+
+    test.each([
+        { label: 'an explicit zero', mark: 0, write_ins: [] },
+        { label: 'a write-in', mark: null, write_ins: [{ race_id: '2', name: 'Taylor', mark: 3 }] },
+    ])("rejects $label in an ineligible race", async ({ mark, write_ins }) => {
+        const election = withSettings(testInputs.VoterGroupsElection, PAPER_ENABLED);
+        election.races = election.races.map(r => ({ ...r, enable_write_in: true }));
+        const id = await createElection(election);
+        expect((await th.submitElectionRoll(id, testInputs.VoterGroupsRoll, testInputs.user1token)).statusCode).toBe(200);
+        const res = await th.importBallots(id, {
+            race_order: ['0', '1', '2'].map(race_id => ({ ...RACE_ORDER[0], race_id })),
+            ballots: [{ ballot_id: 'P1', write_ins, orderedVotes: [
+                [5, 3, 1, null, null], [null, null, null, null, null], [mark, null, null, null, null],
+            ] }],
+            voter_ids: ['AliceID'],
+        }, testInputs.user1token);
+        expect(res.statusCode).toBe(400);
+        expect(res.body.error).toContain('Race 2 - Ward 1');
+        expect(await fetchBallots(id)).toHaveLength(0);
+        th.testComplete();
+    });
+
+    test("equal totals with the wrong group counts leave ballots and voters untouched", async () => {
+        const election = withSettings(testInputs.IDRollElection, {
+            ...PAPER_ENABLED, voter_groups_enabled: true, voter_groups: ['North', 'South'],
+        });
+        const id = await createElection(election);
+        const rolls = testInputs.IDRoll.map(v => ({ ...v, precinct: 'North' }));
+        expect((await th.submitElectionRoll(id, rolls, testInputs.user1token)).statusCode).toBe(200);
+        const res = await th.importBallots(id, {
+            race_order: RACE_ORDER,
+            ballots: ['P1', 'P2'].map(id => ({ ...ballot(id), precinct: 'South' })),
+            voter_ids: rolls.map(r => r.voter_id),
+        }, testInputs.user1token);
+        expect(res.statusCode).toBe(400);
+        expect(res.body.error).toContain('North');
+        expect(res.body.error).toContain('South');
+        expect(await fetchBallots(id)).toHaveLength(0);
+        expect((await fetchRolls(id)).some(r => r.submitted)).toBe(false);
+        th.testComplete();
+    });
+
+    test.each([{ precincts: undefined }, { precincts: ['North', ''] }])("group labels stay optional for unrestricted races (%j)", async ({ precincts }) => {
+        const election = withSettings(testInputs.IDRollElection, {
+            ...PAPER_ENABLED, voter_groups_enabled: true, voter_groups: ['North'],
+        });
+        election.races = election.races.map(r => ({ ...r, precincts }));
+        const id = await createElection({ ...election, state: 'draft' });
+        const rolls = [{ voter_id: 'AliceID', precinct: 'North' }];
+        expect((await th.submitElectionRoll(id, rolls, testInputs.user1token)).statusCode).toBe(200);
+        const res = await th.importBallots(id, {
+            race_order: RACE_ORDER, ballots: [ballot('P1')], voter_ids: ['AliceID'],
+        }, testInputs.user1token);
+        expect(res.body).toEqual({ imported: 1, voters_marked: 0 });
         th.testComplete();
     });
 

@@ -1,4 +1,4 @@
-import { Election } from "./Election";
+import { Election, getApprovedRaces, voterGroupsActive } from "./Election";
 import { ElectionSettings } from "./ElectionSettings";
 import { ballotValidation, NewBallot, RaceCandidateOrder } from "./Ballot";
 import { OrderedVote, Vote } from "./Vote";
@@ -44,7 +44,7 @@ export interface ImportWriteIn {
 
 export interface ImportBallotRow {
     ballot_id: string;      // admin-supplied, must be new for this election
-    precinct?: string;      // optional, only affects which races the ballot may mark
+    precinct?: string;      // voter group, blank for an unassigned voter
     orderedVotes: OrderedVote[]; // one per race_order entry, see OrderedVoteCodec
     write_ins?: ImportWriteIn[];
 }
@@ -159,7 +159,6 @@ export interface ImportProblem {
     message: string;
 }
 
-/** Turns an import row into Votes, write-ins included, the way an online ballot stores them. */
 // The voter group an imported ballot is stored with: the election's own spelling of the
 // group the row names (matched without regard to case, like the voter list does), or
 // undefined when the row names none. The row's field is still called precinct.
@@ -186,13 +185,27 @@ function validateVoterGroups(election: Election, body: ImportBallotsRequest): st
     return `Unknown voter groups: ${names} (${describeRows('ballot', unknown.map(r => r.i))})`;
 }
 
-export function importRowToVotes(row: ImportBallotRow, raceOrder: RaceCandidateOrder[]): Vote[] {
+/** The CSV has columns for every race. Store only the races this group can vote in. */
+export function importRowToVotes(election: Election, row: ImportBallotRow, raceOrder: RaceCandidateOrder[]): Vote[] {
     const votes = orderedVotesToVotes(row.orderedVotes, raceOrder);
     for (const w of row.write_ins ?? []) {
         const vote = votes.find(v => v.race_id === w.race_id);
         vote?.scores.push({ candidate_id: makeWriteInCandidateId(w.name.trim()), score: w.mark, write_in_name: w.name.trim() });
     }
-    return votes;
+    if (!voterGroupsActive(election)) return votes;
+
+    const group = importRowVoterGroup(election, row);
+    const allowed = new Set(getApprovedRaces(election, group).map(r => r.race_id));
+    return votes.filter(vote => {
+        if (allowed.has(vote.race_id)) return true; // preserve abstentions in eligible races
+        // A zero, a write-in or a recorded ranking error is never an empty cell.
+        if (vote.scores.some(s => s.score != null || s.write_in_name !== undefined)
+            || vote.overvote_rank != null || vote.has_duplicate_rank) {
+            const race = election.races.find(r => r.race_id === vote.race_id);
+            throw new OrderedVoteFormatError(`Leave "${race?.title}" blank for ${group ? `group "${group}"` : 'voters with no group'}.`);
+        }
+        return false;
+    });
 }
 
 /** Every mark and write-in problem in the request, in ballot order. */
@@ -373,7 +386,7 @@ export function validateImportBallotsRequest(election: Election, body: ImportBal
             ballot = {
                 election_id: election.election_id,
                 precinct: importRowVoterGroup(election, row),
-                votes: importRowToVotes(row, body.race_order),
+                votes: importRowToVotes(election, row, body.race_order),
             };
         } catch (err: unknown) {
             if (err instanceof OrderedVoteFormatError) {
