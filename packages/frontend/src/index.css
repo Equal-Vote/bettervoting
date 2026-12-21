@@ -310,6 +310,13 @@ code {
   margin: auto;
 }
 
+/* Approval allows independent selections. Keep radio buttons oval. */
+button.circle[role="checkbox"] {
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 3px;
+}
+
 /* :enabled doesn't work, but :not(:disabled) does */
 .circle.unblurred{
   cursor: pointer;

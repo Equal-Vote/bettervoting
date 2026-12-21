@@ -38,10 +38,10 @@ ballot:
   methods:
     approval:
       instruction_bullets:
-        - Rellenar el círculo al lado de su(s) favorito(s)
-        - Puede seleccionar a tantos {{candidates}} como desee
-      footer_single_winner: Gana el {{candidate}} con más votos
-      footer_multi_winner: Ganan los {{n}} {{candidates}} con más votos
+        - Marque la casilla junto a cada {{candidate}} que apruebe
+        - Puede marcar tantas casillas como desee
+      footer_single_winner: Gana quien reciba más aprobaciones
+      footer_multi_winner: Hay {{n}} puestos. Ganan quienes reciban más aprobaciones
       left_title: ''
       right_title: ''
       heading_prefix: ''

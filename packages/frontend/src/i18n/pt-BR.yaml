@@ -37,10 +37,10 @@ ballot:
   methods:
     approval:
       instruction_bullets:
-        - Preencha o círculo ao lado do seu favorito
-        - Você pode selecionar quantos {{candidates}} desejar
-      footer_single_winner: O {{candidate}} com mais votos vence
-      footer_multi_winner: Os {{n}} {{candidates}} com mais votos vencem
+        - Marque a caixa ao lado de cada {{candidate}} que você aprova
+        - Você pode marcar quantas caixas quiser
+      footer_single_winner: Vence quem receber mais aprovações
+      footer_multi_winner: Há {{n}} vagas. Vencem os que receberem mais aprovações
       left_title: ''
       right_title: ''
       heading_prefix: ''
