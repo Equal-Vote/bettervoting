@@ -9,6 +9,7 @@ test('Race Details uses the Sandbox count without fetching an election', async (
     if (path.startsWith('/API/') && path !== '/API/Sandbox') requests.push(path);
   });
   await page.goto('/sandbox');
+  await expect(page.getByRole('button', { name: 'Charts' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByText('Race Details', { exact: true }).click();
   const tables = page.getByRole('table');
   await expect(tables.first().getByRole('row').nth(1).getByRole('cell')).toHaveText(['A', '73']);
@@ -63,7 +64,9 @@ test('charts and the downloaded text share the same calculation', async ({ page 
 });
 
 test('the three-way tie comparison changes with the ballots, separately from the result', async ({ page }) => {
-  await page.goto('/sandbox?example=ladder&view=text');
+  await page.goto('/sandbox?example=ladder');
+  await expect(page.getByRole('button', { name: 'Charts' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Text report' }).click();
   const report = page.getByLabel('BetterVoting STAR text report');
   await expect(report).toContainText('B advanced with the most five-star ratings');
   await expect(report).toContainText('A wins.');
@@ -79,7 +82,9 @@ test('the three-way tie comparison changes with the ballots, separately from the
 });
 
 test('an earlier response cannot overwrite newer input, even if the latest edit is invalid', async ({ page }) => {
-  await page.goto('/sandbox?view=text');
+  await page.goto('/sandbox');
+  await expect(page.getByRole('button', { name: 'Charts' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Text report' }).click();
   const report = page.getByLabel('BetterVoting STAR text report');
   await expect(report).toContainText('21 practice ballots');
   let release: () => void;
@@ -93,6 +98,9 @@ test('an earlier response cannot overwrite newer input, even if the latest edit 
   const first = page.waitForRequest('**/API/Sandbox');
   await page.locator('#cvr').fill('2:5,4,3,2,1');
   await first;
+  await expect(page.getByText('Previous results · Updating…')).toBeVisible();
+  await expect(report).toContainText('21 practice ballots');
+  await expect(page.getByRole('button', { name: 'Download .txt' })).toBeDisabled();
   await page.locator('#cvr').fill('3:0,1,2,3,5');
   await expect(report).toContainText('E wins.');
   const older = page.waitForResponse('**/API/Sandbox');
@@ -103,11 +111,39 @@ test('an earlier response cannot overwrite newer input, even if the latest edit 
   await expect(report).toContainText('3 practice ballots');
   await page.locator('#cvr').fill('3:0,1,2');
   await expect(page.getByText(/one value per candidate/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Download .txt' })).toHaveCount(0);
+  await expect(report).toContainText('E wins.');
+  await expect(page.getByRole('button', { name: 'Download .txt' })).toBeDisabled();
+});
+
+test('deleting the last score leaves both views in place until the ballot is complete', async ({ page }) => {
+  await page.goto('/sandbox?example=ladder');
+  await expect(page.getByRole('button', { name: 'Charts' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Text report' }).click();
+  const report = page.getByLabel('BetterVoting STAR text report');
+  const download = page.getByRole('button', { name: 'Download .txt' });
+  await expect(report).toContainText('A wins.');
+  const text = await report.textContent();
+  const position = await report.boundingBox();
+  await page.locator('#cvr').fill('3,5,0,2\n2,1,3,2\n2,0,3,');
+  await expect(page.getByText('Previous results · Check the input')).toBeVisible();
+  await expect(report).toHaveText(text!);
+  await expect(download).toBeDisabled();
+  expect((await report.boundingBox())?.y).toBe(position?.y);
+  await page.getByRole('button', { name: 'Charts' }).click();
+  await expect(page.getByText('Race Details', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Text report' }).click();
+  await expect(download).toBeDisabled();
+  await page.locator('#cvr').press('End');
+  await page.locator('#cvr').press('5');
+  await expect(page.getByText('Results up to date')).toBeVisible();
+  await expect(report).toContainText('D  9 stars');
+  await expect(download).toBeEnabled();
 });
 
 test('equal scores across the ballot and equal support in a runoff are distinct', async ({ page }) => {
-  await page.goto('/sandbox?example=snacks&view=text');
+  await page.goto('/sandbox?example=snacks');
+  await expect(page.getByRole('button', { name: 'Charts' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Text report' }).click();
   const report = page.getByLabel('BetterVoting STAR text report');
   await expect(report).toContainText('Popcorn wins.');
   await page.locator('#cvr').fill('3,3,3');
@@ -123,16 +159,20 @@ test('equal scores across the ballot and equal support in a runoff are distinct'
   await expect(report).not.toContainText(/NaN|Infinity|Majority needed/);
 });
 
-test('a failed calculation removes the old download and a retry recovers', async ({ page }) => {
-  await page.goto('/sandbox?example=snacks&view=text');
+test('a failed calculation keeps the previous report visible and disables downloads until retry', async ({ page }) => {
+  await page.goto('/sandbox?example=snacks');
+  await expect(page.getByRole('button', { name: 'Charts' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Text report' }).click();
   const report = page.getByLabel('BetterVoting STAR text report');
   await expect(report).toContainText('Popcorn wins.');
   await page.route('**/API/Sandbox', route => route.fulfill({ status: 503, json: { error: 'Unavailable' } }), { times: 1 });
   await page.locator('#cvr').fill('0,2,5');
   await expect(page.getByText(/Could not load results/)).toBeVisible();
-  await expect(report).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Download .txt' })).toHaveCount(0);
+  await expect(report).toContainText('Popcorn wins.');
+  await expect(page.getByText('Previous results · Retry needed')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download .txt' })).toBeDisabled();
   await page.getByRole('button', { name: 'Get Results' }).click();
   await expect(report).toContainText('Chips wins.');
+  await expect(page.getByRole('button', { name: 'Download .txt' })).toBeEnabled();
   await expect(page.getByText(/Could not load results/)).toHaveCount(0);
 });

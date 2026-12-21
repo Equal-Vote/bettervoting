@@ -18,15 +18,23 @@ const examples = {
     same: { candidates: 'A,B,C,D', votes: '3,5,0,2\n4,1,3,2\n2,0,3,2' },
 }
 
+const statusText = {
+    editing: 'Previous results · Check the input',
+    calculating: 'Previous results · Updating…',
+    failed: 'Previous results · Retry needed',
+    ready: 'Results up to date',
+}
+
 const Sandbox = () => {
     const params = new URLSearchParams(window.location.search)
     const example = params.get('example')
     const initial = example === 'snacks' || example === 'ladder' || example === 'same'
         ? examples[example] : examples.standard
-    const [textView, setTextView] = useState(params.get('view') === 'text')
+    const [textView, setTextView] = useState(false)
 
     const { makeRequest } = useGetSandboxResults()
     const [count, setCount] = useState<SandboxCount | null>(null)
+    const [status, setStatus] = useState<keyof typeof statusText>('calculating')
     const latestRequest = useRef(0)
 
     const [candidates, setCandidates] = useState(initial.candidates)
@@ -38,7 +46,8 @@ const Sandbox = () => {
     const getResults = async () => {
         // A later edit (including an invalid one) supersedes earlier responses.
         const request = ++latestRequest.current
-        setCount(null)
+        // Retain the previous response and its own ballots together while editing.
+        setStatus('editing')
         const names = candidates.split(',').map(name => name.trim())
         if (names.some(name => !name) || new Set(names).size !== names.length) {
             return setErrorText('Enter a different name for each candidate.')
@@ -77,12 +86,17 @@ const Sandbox = () => {
             for (let i = 0; i < copies; i++) rows.push(row)
         }
         setErrorText('')
+        setStatus('calculating')
         const response = await makeRequest({
             cvr: rows, candidates: names, num_winners: nWinners, votingMethod,
         })
         if (request !== latestRequest.current) return
-        if (!response) return setErrorText('Could not load results. Select Get Results to try again.')
+        if (!response) {
+            setStatus('failed')
+            return setErrorText('Could not load results. Select Get Results to try again.')
+        }
         setCount({ ...response, rows })
+        setStatus('ready')
     }
 
     useEffect(() => {
@@ -187,9 +201,9 @@ const Sandbox = () => {
                         <Typography component="h2" variant="h6">Try a STAR example</Typography>
                         <Typography variant="body2">Each opens in a new tab.</Typography>
                         <Stack spacing={1} sx={{ mt: 1, alignItems: 'flex-start', '& a': { color: '#175847' } }}>
-                            <Link target="_blank" rel="noopener" href="?example=snacks&view=text">Four snack ballots ↗</Link>
-                            <Link target="_blank" rel="noopener" href="?example=ladder&view=text">A three-way tie for second ↗</Link>
-                            <Link target="_blank" rel="noopener" href="?example=same&view=text">Change one score in the tie ↗</Link>
+                            <Link target="_blank" rel="noopener" href="?example=snacks">Four snack ballots ↗</Link>
+                            <Link target="_blank" rel="noopener" href="?example=ladder">A three-way tie for second ↗</Link>
+                            <Link target="_blank" rel="noopener" href="?example=same">Change one score in the tie ↗</Link>
                             <Link href="https://masiarek.github.io/star-secure-spec/phase1/play.html?scenario=breakfast"
                                 target="_blank" rel="noopener noreferrer">Explore tiebreaks in the STAR Voting Lab ↗</Link>
                         </Stack>
@@ -199,9 +213,18 @@ const Sandbox = () => {
             </Grid>
             <Grid size={{ xs: 12, md: 8 }}>
                 <Paper elevation={3} sx={{ p: { xs: 1.5, md: 3 }, '@media print': { boxShadow: 'none' } }}>
-                    {count && <SandboxReportView count={count} textView={textView} onChange={setTextView} />}
-                    {!count && !errorText && <p role="status">Calculating results…</p>}
-                    {errorText && <Typography>Results will appear here once you correct the input or retry.</Typography>}
+                    {count ? (
+                        <>
+                            <Typography role="status" variant="body2" sx={{
+                                px: 1, py: 0.75, mb: 1.5, fontWeight: 600, borderRadius: 1,
+                                color: status === 'ready' ? '#175847' : '#734309',
+                                bgcolor: status === 'ready' ? '#f0f7f1' : '#fff3d8',
+                            }}>{statusText[status]}</Typography>
+                            <SandboxReportView count={count} current={status === 'ready'} textView={textView} onChange={setTextView} />
+                        </>
+                    ) : (
+                        <Typography role="status">{errorText || 'Calculating results…'}</Typography>
+                    )}
                 </Paper>
             </Grid>
         </Grid>

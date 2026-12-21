@@ -13,11 +13,12 @@ function download(text: string) {
 
 interface Props {
     count: SandboxCount;
+    current: boolean;
     textView: boolean;
     onChange: (showText: boolean) => void;
 }
 
-export default function SandboxReportView({ count, textView, onChange }: Props) {
+export default function SandboxReportView({ count, current, textView, onChange }: Props) {
     const { results, candidates, rows } = count;
     if (results.votingMethod !== 'STAR' || count.nWinners !== 1) return <SandboxResults count={count} />;
     const report = textView ? starReport(results, candidates, rows) : '';
@@ -36,8 +37,10 @@ export default function SandboxReportView({ count, textView, onChange }: Props) 
                 {comparison && <Link href="#compare-tiebreaks" sx={{ color: '#175847' }}>Compare tiebreaks ↓</Link>}
                 {textView && <Box>
                     <Button size="small" startIcon={<Download />} sx={{ color: '#175847', textTransform: 'none' }}
-                        aria-describedby="sandbox-download-note" onClick={() => download(report)}>Download .txt</Button>
-                    <Typography id="sandbox-download-note" variant="caption" component="p">Includes practice ballots</Typography>
+                        disabled={!current} aria-describedby="sandbox-download-note" onClick={() => download(report)}>Download .txt</Button>
+                    <Typography id="sandbox-download-note" variant="caption" component="p">
+                        {current ? 'Includes practice ballots' : 'Wait for updated results'}
+                    </Typography>
                 </Box>}
             </Stack>
             {textView ? (
