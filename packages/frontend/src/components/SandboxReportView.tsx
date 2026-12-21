@@ -24,8 +24,8 @@ export default function SandboxReportView({ count, current, view, onChange }: Pr
     const { results, candidates, rows } = count;
     if (results.votingMethod !== 'STAR' || count.nWinners !== 1) return <SandboxResults count={count} />;
     const textView = view !== 'charts';
-    const report = textView ? starReport(results, candidates, rows, view === 'full') : '';
-    const comparison = textView ? compareFinalists(results) : null;
+    const report = textView ? starReport(results, candidates, rows, view === 'full') : [];
+    const comparison = textView ? compareFinalists(results, view === 'full') : null;
 
     return (
         <>
@@ -41,24 +41,36 @@ export default function SandboxReportView({ count, current, view, onChange }: Pr
                 {comparison && <Link href="#compare-tiebreaks" sx={{ color: '#175847' }}>Compare tiebreaks ↓</Link>}
                 {textView && <Box>
                     <Button size="small" startIcon={<Download />} sx={{ color: '#175847', textTransform: 'none' }}
-                        disabled={!current} aria-describedby="sandbox-download-note" onClick={() => download(report)}>Download .txt</Button>
+                        disabled={!current} aria-describedby="sandbox-download-note" onClick={() => download(report.flat().join('\n'))}>Download .txt</Button>
                     <Typography id="sandbox-download-note" variant="caption" component="p">
                         {current ? 'Includes practice ballots' : 'Wait for updated results'}
                     </Typography>
                 </Box>}
             </Stack>
             {view === 'full' && <Typography variant="body2" sx={{ mb: 1.5 }}>
-                Includes score distributions, every head-to-head matchup and comparisons with other voting methods.
+                See how the scores add up, compare each pair of candidates and check where other methods disagree.
             </Typography>}
             {textView ? (
                 <>
                     <Box component="pre" aria-label="BetterVoting STAR text report" sx={{
                         bgcolor: '#222834', color: '#f4f7fb', p: { xs: 2, md: 3 }, m: 0, borderRadius: 2,
-                        font: '0.95rem/1.55 ui-monospace, monospace', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
-                        textAlign: 'left', '@media print': { color: 'black', bgcolor: 'white' },
-                    }}>{report}</Box>
+                        font: '0.95rem/1.55 ui-monospace, monospace', whiteSpace: 'pre-wrap',
+                        overflowX: 'auto', overflowWrap: 'anywhere',
+                        textAlign: 'left', '@media print': { color: 'black', bgcolor: 'white', whiteSpace: 'pre-wrap' },
+                    }}>{report.map((line, i) => (
+                        <span key={i}>
+                            {i > 0 && '\n'}
+                            {Array.isArray(line) ? (
+                                <Box component="span" sx={{
+                                    display: 'inline-block', verticalAlign: 'top', maxWidth: '100%',
+                                    whiteSpace: 'pre', overflowX: 'auto',
+                                    '@media print': { whiteSpace: 'pre-wrap', overflow: 'visible' },
+                                }}>{line.join('\n')}</Box>
+                            ) : line}
+                        </span>
+                    ))}</Box>
                     <Typography variant="body2" sx={{ my: 1.5, color: 'text.secondary' }}>
-                        BetterVoting counted these ballots. Larry Hastings’ starvote inspired the report format.
+                        BetterVoting counted these ballots.
                     </Typography>
                     {comparison && <Box id="compare-tiebreaks" tabIndex={-1} sx={{ bgcolor: '#f0f7f1', borderLeft: '4px solid #30705b',
                         p: 2, scrollMarginTop: '6rem', overflowWrap: 'anywhere' }}>

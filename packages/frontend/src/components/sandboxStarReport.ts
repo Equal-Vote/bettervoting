@@ -3,6 +3,8 @@ import type { starCandidate, starResults, tabulatorLog } from '@equal-vote/star-
 const list = new Intl.ListFormat('en');
 const stars = (n: number) => `${n} ${n === 1 ? 'star' : 'stars'}`;
 
+const fiveStars = (count: number) => `${count} five-star ${count === 1 ? 'rating' : 'ratings'}`;
+
 // Describe only the steps returned by the Sandbox. A scoring tie can choose
 // the second finalist without the actual runoff ever being tied.
 function describeStep(log: tabulatorLog): string {
@@ -21,7 +23,7 @@ function describeStep(log: tabulatorLog): string {
         case 'tabulation_logs.star.five_star_second':
             return `${log.name} advanced with the most five-star ratings (${log.votes}).`;
         case 'tabulation_logs.star.five_star_tied':
-            return `${names} each received ${log.votes} five-star ratings.`;
+            return `${names} each received ${fiveStars(Number(log.votes))}.`;
         case 'tabulation_logs.star.random_first':
         case 'tabulation_logs.star.random_second':
             return `The Sandbox used candidate order to advance ${log.name}.`;
@@ -34,7 +36,7 @@ function describeStep(log: tabulatorLog): string {
         case 'tabulation_logs.star.runoff_five_star_tiebreak':
             return `${log.winner} had more five-star ratings, ${log.winner_votes}–${log.runner_up_votes}.`;
         case 'tabulation_logs.star.runoff_five_star_tie':
-            return `Both received ${log.votes} five-star ratings.`;
+            return `Both received ${fiveStars(Number(log.votes))}.`;
         case 'tabulation_logs.star.runoff_random':
             return `The Sandbox used candidate order to select ${log.winner}.`;
         default:
@@ -45,7 +47,7 @@ function describeStep(log: tabulatorLog): string {
 // This is an optional teaching example, never a second tabulation. Compare
 // only an unambiguous three-way tie for one remaining spot. Require both a
 // clean sweep and a unique lead in preference votes across the tied field.
-export function compareFinalists(results: starResults): string | null {
+export function compareFinalists(results: starResults, changesOnly = false): string | null {
     const round = results.roundResults[0];
     const sorted = [...results.summaryData.candidates].sort((a, b) => b.score - a.score);
     const [leader, second] = sorted;
@@ -65,23 +67,63 @@ export function compareFinalists(results: starResults): string | null {
     const explanation = `BetterVoting advanced ${actual.name}. If we compare the three tied choices head to head first, ` +
         `${alternate.name} beats both opponents and would face ${leader.name} instead.`;
     const sameWinner = (forLeader > forAlternate ? leader.id : alternate.id) === round.winners[0].id;
-    if (sameWinner) return explanation + ' The winner stays the same.';
+    if (sameWinner) return changesOnly ? null : explanation + ' The winner stays the same.';
     return explanation + (forLeader > forAlternate
         ? ` In that example, ${leader.name} would beat ${alternate.name} ${forLeader}–${forAlternate}.`
         : ` In that example, ${alternate.name} would beat ${leader.name} ${forAlternate}–${forLeader}.`);
 }
 
+// Text wraps on small screens. A group of fixed-width rows scrolls together.
+type ReportLine = string | string[];
+
+// Keep numbers in the same columns in the preview and the plain-text download.
+function table(headers: string[], rows: (string | number)[][], separator = '  '): string[] {
+    const cells = [headers, ...rows].map(row => row.map(String));
+    const widths = headers.map((_, i) => cells.reduce((n, row) => Math.max(n, row[i].length), 0));
+    return cells.map(row => row.map((cell, i) =>
+        i === 0 ? cell.padEnd(widths[i]) : cell.padStart(widths[i])).join(separator));
+}
+
+function ballotGrid(names: string[], rows: number[][]): string[] {
+    const groups = new Map<string, number>();
+    for (const row of rows) {
+        const key = row.join(',');
+        groups.set(key, (groups.get(key) ?? 0) + 1);
+    }
+    const repeated = groups.size < rows.length;
+    const format = (cells: string[]) => cells.map((cell, i) => cell.padStart(names[i].length)).join(', ');
+    const width = Math.max(5, String(rows.length).length);
+    const lines = [(repeated ? 'Count'.padStart(width) + ' × ' : '') + format(names)];
+    for (const [key, count] of groups) {
+        lines.push((repeated ? String(count).padStart(width) + ' × ' : '') + format(key.split(',')));
+    }
+    return lines;
+}
+
+function preferenceMatrix(field: starCandidate[], finalists: starCandidate[], counted: number): ReportLine[] {
+    const label = (c: starCandidate) => finalists.some(f => c.id === f.id) ? '* ' + c.name : c.name;
+    const [header, ...rows] = table(['', ...field.map(label)], field.map(c => [
+        label(c) + ' >', ...field.map(d => {
+            if (c.id === d.id) return '---';
+            const left = c.votesPreferredOver[d.id];
+            const right = d.votesPreferredOver[c.id];
+            return `${left} - ${counted - left - right} - ${right}`;
+        }),
+    ]), ' | ');
+    return ['--- Runoff (Preference) Matrix ---', 'For - Equal Support - Against',
+        'Read across each row. * marks a finalist.', '', [header, '-'.repeat(header.length), ...rows]];
+}
+
 // Use the same counted rows as STAR. Never assign a single favorite to a
 // ballot that gave its highest score to more than one candidate.
-function fullBreakdown(results: starResults, names: string[], rows: number[][]): string[] {
+function fullBreakdown(results: starResults, names: string[], rows: number[][]) {
     const { candidates, nTallyVotes } = results.summaryData;
-    const round = results.roundResults[0];
-    const winner = round.winners[0];
-    const other = round.runner_up[0];
+    const { winners: [winner], runner_up: [other] } = results.roundResults[0];
     const a = names.indexOf(winner.name);
     const b = names.indexOf(other.name);
     const ratings = names.map(() => Array<number>(6).fill(0));
     const equal = Array<number>(6).fill(0);
+    const ranges = Array<number>(6).fill(0);
     const favorites = names.map(() => 0);
     let sharedTop = 0;
     for (const row of rows) {
@@ -89,77 +131,102 @@ function fullBreakdown(results: starResults, names: string[], rows: number[][]):
         row.forEach((score, i) => ratings[i][score]++);
         if (row[a] === row[b]) equal[row[a]]++;
         const top = Math.max(...row);
+        ranges[top - Math.min(...row)]++;
         const first = row.indexOf(top);
         if (first === row.lastIndexOf(top)) favorites[first]++;
         else sharedTop++;
     }
 
-    const outcome = (leaders: string[]) => {
-        if (leaders.length > 1) return `${list.format(leaders)} tie for first.`;
-        return leaders[0] === winner.name ? 'Same winner as STAR.' : `Different winner — ${leaders[0]}.`;
-    };
+    const changes: string[] = [];
+    const unresolved: string[] = [];
     const highScore = Math.max(...candidates.map(c => c.score));
     const leaders = candidates.filter(c => c.score === highScore).map(c => c.name);
-    const lines = ['', '[Compare methods · Practice only]',
-        'These comparisons use the same counted scores. They do not change the STAR result.',
-        '', 'Score Voting adds the stars and stops before the runoff.',
-        `  ${stars(highScore)} at the top. ${outcome(leaders)}`, '',
-        'Plurality would give one vote to each ballot’s sole highest-rated choice.'];
+    if (leaders.length > 1) {
+        unresolved.push(`Score Voting — ${list.format(leaders)} tie for first with ${stars(highScore)} each.`);
+    } else if (leaders[0] !== winner.name) {
+        changes.push(`Score Voting — ${leaders[0]} would win with ${stars(highScore)}. There is no runoff.`);
+    }
     if (sharedTop) {
-        lines.push(`  No projection. ${sharedTop} ${sharedTop === 1 ? 'ballot has' : 'ballots have'} a tie for highest score.`);
+        unresolved.push(`Plurality — no projection. ${sharedTop} ${sharedTop === 1 ? 'ballot has' : 'ballots have'} a tie for highest score.`);
     } else {
         const top = Math.max(...favorites);
-        lines.push('  ' + names.map((name, i) => `${name} ${favorites[i]}`).join(' · '),
-            '  ' + outcome(names.filter((_, i) => favorites[i] === top)));
-    }
-    const condorcet = candidates.find(c => candidates.every(d =>
-        c.id === d.id || c.votesPreferredOver[d.id] > d.votesPreferredOver[c.id]));
-    lines.push('', 'A Condorcet winner beats every other choice head to head.',
-        condorcet ? '  ' + outcome([condorcet.name]) : '  No choice beats every opponent.',
-        '', '[Head-to-head counts]', 'Each line gives the votes for the two choices in order, then the number that scored them equally.');
-    candidates.forEach((left, i) => {
-        for (const right of candidates.slice(i + 1)) {
-            const l = left.votesPreferredOver[right.id];
-            const r = right.votesPreferredOver[left.id];
-            lines.push(`  ${left.name} vs ${right.name}   ${l}–${r}   ${nTallyVotes - l - r} equal`);
+        const first = names.filter((_, i) => favorites[i] === top);
+        if (first.length > 1 || first[0] !== winner.name) {
+            const target = first.length > 1 ? unresolved : changes;
+            target.push(first.length > 1 ? `Plurality — ${list.format(first)} tie for first.` : `Plurality — ${first[0]} would win.`,
+                '  One vote per sole favorite. ' + names.map((name, i) => `${name} ${favorites[i]}`).join(' · '));
         }
-    });
-
-    const bins = (counts: number[]) => counts.map((n, i) => `${i}★ ${n}`).join('  ');
-    lines.push('', '[Score distributions]', 'Number of counted ballots at each star rating',
-        ...names.map((name, i) => `  ${name}   ${bins(ratings[i])}`), '', '[Equal support in the runoff]');
-    if (equal.some(Boolean)) {
-        lines.push(`Ballots that gave ${winner.name} and ${other.name} the same score`, '  ' + bins(equal));
-    } else {
-        lines.push(`No counted ballots gave ${winner.name} and ${other.name} the same score.`);
     }
-    return lines;
+
+    const comparison: ReportLine[] = [];
+    // With just two choices the matrix would repeat the runoff.
+    const field = [...candidates].sort((c, d) => names.indexOf(c.name) - names.indexOf(d.name));
+    if (field.length > 2) {
+        comparison.push('', ...preferenceMatrix(field, [winner, other], nTallyVotes));
+        const beats = (c: starCandidate, d: starCandidate) => c.votesPreferredOver[d.id] > d.votesPreferredOver[c.id];
+        const best = field.find(c => field.every(d => c === d || beats(c, d)));
+        const last = field.find(c => field.every(d => c === d || beats(d, c)));
+        if (!best) comparison.push('', '[Condorcet Winner]', 'No choice beats every opponent head to head.');
+        else if (best.id !== winner.id) changes.push(`Condorcet winner — ${best.name} beats every other choice head to head.`);
+        if (last) comparison.push('', '[Condorcet Loser]', `${last.name} loses every head-to-head matchup.`);
+    }
+    if (changes.length) comparison.push('', '[Divergence from STAR]', ...changes);
+    if (unresolved.length) comparison.push('', '[Unresolved comparisons]', ...unresolved);
+
+    const bins = ['5', '4', '3', '2', '1', '0'];
+    // The Sandbox requires a score for every choice. Zero is a rating, and
+    // a whole-ballot abstention never enters the denominator for Avg.
+    const [heading, ...counts] = table(['Candidate', ...bins, '|', 'Total', 'Avg'], field.map((c, i) => [
+        c.name, ...ratings[i].reverse(), '|', c.score, (Math.round(c.score * 10 / nTallyVotes) / 10).toFixed(1),
+    ]));
+    const mid = (heading.indexOf('5') + heading.indexOf('0')) / 2;
+    const scores = ['', '[Score Distribution] (how many ballots gave each star rating)',
+        [' '.repeat(Math.floor(mid) - 2) + 'Score', heading, ...counts],
+        `Avg = total stars divided by ${nTallyVotes} counted ${nTallyVotes === 1 ? 'ballot' : 'ballots'}.`,
+        '', '[Range of Scores]', 'Highest score minus lowest on each counted ballot.',
+        table(['Range', ...bins], [['Ballots', ...ranges.reverse()]])];
+
+    const support = equal.reduce((sum, n) => sum + n, 0);
+    const distribution = support ? ['', '[Equal support in the runoff]',
+        `${support} of ${nTallyVotes} counted ${nTallyVotes === 1 ? 'ballot' : 'ballots'} gave ${winner.name} and ${other.name} the same score.`,
+        table(['Stars', ...bins], [['Ballots', ...equal.reverse()]])] : [];
+    return { comparison, scores, distribution };
 }
 
-export function starReport(results: starResults, names: string[], rows: number[][], full = false): string {
+export function starReport(results: starResults, names: string[], rows: number[][], full = false): ReportLine[] {
     const { candidates, nTallyVotes, nAbstentions } = results.summaryData;
     const round = results.roundResults[0];
-    const lines = ['[Single-winner STAR Voting]', 'BetterVoting Sandbox · Practice', '',
-        `${rows.length} practice ${rows.length === 1 ? 'ballot' : 'ballots'}`, names.join(', ')];
-    // Keep repeated rows compact and preserve the input order.
-    for (let i = 0; i < rows.length;) {
-        let end = i + 1;
-        while (end < rows.length && rows[i] === rows[end]) end++;
-        lines.push((end > i + 1 ? `${end - i} × ` : '') + rows[i].join(', '));
-        i = end;
+    const detail = full && nTallyVotes && round?.winners.length && round.runner_up.length
+        ? fullBreakdown(results, names, rows) : null;
+    const lines: ReportLine[] = [full ? 'TABULATION RESULTS' : '[Single-winner STAR Voting]', 'BetterVoting Sandbox · Practice'];
+    if (detail) lines.push(...detail.comparison);
+    const entered = `${rows.length} practice ${rows.length === 1 ? 'ballot' : 'ballots'}`;
+    if (full) {
+        lines.push('', '--- STAR Voting Method (single winner) ---', '[STAR Voting]', `Tabulating ${entered}.`, '');
+        lines.push(ballotGrid(names, rows));
+    } else {
+        lines.push('', entered, names.join(', '));
+        for (let i = 0; i < rows.length;) {
+            let end = i + 1;
+            while (end < rows.length && rows[i] === rows[end]) end++;
+            lines.push((end > i + 1 ? `${end - i} × ` : '') + rows[i].join(', '));
+            i = end;
+        }
     }
     if (nAbstentions) lines.push('', nAbstentions === 1
-        ? 'BetterVoting excluded one ballot because it gave every choice the same score.'
-        : `BetterVoting excluded ${nAbstentions} ballots because each gave every choice the same score.`);
-    if (!nTallyVotes || !round?.winners.length) return [...lines, '', 'No ballots to tally.'].join('\n');
+        ? 'BetterVoting excluded one ballot as an abstention because it gave every choice the same score.'
+        : `BetterVoting excluded ${nAbstentions} ballots as abstentions because each gave every choice the same score.`);
+    if (!nTallyVotes || !round?.winners.length) return [...lines, '', 'No ballots to tally.'];
 
     const winner = round.winners[0];
     const other = round.runner_up[0];
     const width = Math.max(...names.map(name => name.length));
     const sorted = [...candidates].sort((a, b) => b.score - a.score);
-    lines.push('', '[Scoring round]', 'Add the stars for each choice. The two highest scores advance.',
+    if (detail) lines.push(...detail.scores);
+    lines.push('', full ? '[STAR Voting: Scoring Round]' : '[Scoring round]',
+        'Add the stars for each choice. The two highest scores advance.',
         ...sorted.map(c => `  ${c.name.padEnd(width)}  ${stars(c.score)}`));
-    if (!other) return [...lines, '', '[Result]', `${winner.name} wins uncontested.`].join('\n');
+    if (!other) return [...lines, '', '[Result]', `${winner.name} wins uncontested.`];
 
     const steps = (runoff: boolean) => round.logs.filter(log => typeof log !== 'string' &&
         log.key.startsWith('tabulation_logs.star.runoff_') === runoff).map(describeStep).filter(Boolean);
@@ -169,18 +236,38 @@ export function starReport(results: starResults, names: string[], rows: number[]
     const votes = (c: starCandidate) => c.votesPreferredOver[c.id === winner.id ? other.id : winner.id];
     const preferences = votes(winner) + votes(other);
     const equal = nTallyVotes - preferences;
+    const labelWidth = Math.max(width, 'Equal Support'.length);
     lines.push('', `${list.format(finalists.map(c => c.name))} advance.`, '',
-        '[Automatic runoff]', 'Each ballot counts for the finalist it scored higher.',
-        ...finalists.map(c => `  ${c.name.padEnd(width)}  ${votes(c)}`), `  Equal support  ${equal}`,
-        '', '[Runoff math]', `${nTallyVotes} counted − ${equal} equal support = ${preferences} with a preference`);
-    if (preferences) {
-        lines.push(`Majority needed = ${Math.floor(preferences / 2) + 1}`, '',
-            '[Share of ballots with a preference]',
-            ...finalists.map(c => `  ${c.name.padEnd(width)}  ${votes(c)} of ${preferences} (${Number((100 * votes(c) / preferences).toFixed(2))}%)`));
+        full ? '[STAR Voting: Automatic Runoff Round]' : '[Automatic runoff]',
+        'Each ballot counts for the finalist it scored higher.',
+        ...finalists.map(c => `  ${c.name.padEnd(labelWidth)}  ${votes(c)}`), `  Equal Support  ${equal}`, '', '[Runoff math]');
+    if (full) {
+        const count = (n: number) => String(n).padStart(String(nTallyVotes).length);
+        lines.push(`    ${count(nTallyVotes)}  counted ${nTallyVotes === 1 ? 'ballot' : 'ballots'}`,
+            `  − ${count(equal)}  Equal Support`, '    ' + '─'.repeat(count(0).length),
+            `    ${count(preferences)}  ${preferences === 1 ? 'voter' : 'voters'} with a preference`);
+    } else {
+        lines.push(`${nTallyVotes} counted − ${equal} equal support = ${preferences} with a preference`);
     }
+    const share = (n: number, total: number) => `${Number((100 * n / total).toFixed(2))}%`;
+    if (equal) lines.push('Equal support counts toward both finalists’ star totals and gives neither a runoff vote.');
+    if (!preferences) lines.push('No ballot preferred either finalist. There is no percentage or majority to report.');
+    if (preferences) lines.push(`Majority needed = ${Math.floor(preferences / 2) + 1}`);
+    if (full && equal && preferences) {
+        lines.push('', '[Runoff shares]', table(['Choice', 'Ballots', 'All counted', 'With preference'], [
+            ...finalists.map(c => [c.name, votes(c), share(votes(c), nTallyVotes), share(votes(c), preferences)]),
+            ['Equal support', equal, share(equal, nTallyVotes), '—'],
+        ]));
+    } else if (preferences) {
+        lines.push('', '[Share of ballots with a preference]',
+            ...finalists.map(c => `  ${c.name.padEnd(width)}  ${votes(c)} of ${preferences} (${share(votes(c), preferences)})`));
+    }
+    if (detail) lines.push(...detail.distribution);
     const runoffSteps = steps(true);
     if (runoffSteps.length) lines.push('', '[Runoff tiebreak]', ...runoffSteps);
-    lines.push('', '[Result]', `${winner.name} wins.`);
-    if (full) lines.push(...fullBreakdown(results, names, rows));
-    return lines.join('\n');
+    const byOrder = round.logs.some(log => typeof log !== 'string' && log.key === 'tabulation_logs.star.runoff_random');
+    lines.push('', full ? '[STAR Voting: Winner]' : '[Result]', byOrder
+        ? `${winner.name} wins by candidate order after a ${votes(winner)}–${votes(other)} runoff tie.`
+        : `${winner.name} wins.`);
+    return lines;
 }

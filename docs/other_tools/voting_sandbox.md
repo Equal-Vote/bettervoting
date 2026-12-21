@@ -37,13 +37,38 @@ If you see **Previous results**, the display still represents the last successfu
 
 ## Read or download the count
 
-The Sandbox opens in **Charts**. Select **Race Details** to hide or show its tables. Expand **Stats for Nerds** for additional details where available. For single-winner STAR, choose **Text report** to follow the scoring round, any tiebreaks and the runoff. Choose **Full report** to see the same count with a breakdown of star ratings, equal support between the finalists and every head-to-head matchup.
+The Sandbox opens in **Charts**. Select **Race Details** to hide or show its tables. Expand **Stats for Nerds** for additional details where available. For single-winner STAR, choose **Text report** to follow the scoring round, any tiebreaks and the runoff.
+
+### Read the Full report
+
+Select **Full report** for the details behind the count. If you added the fifth snack ballot, look for these numbers.
+
+- In the **Runoff (Preference) Matrix**, an asterisk marks each finalist. Read across the Popcorn row to the Pretzels column. `4 - 0 - 1` means four ballots prefer Popcorn, none score them equally and one prefers Pretzels. The opposite cell reads `1 - 0 - 4`. With only two candidates the runoff already shows this comparison, so the matrix is omitted.
+- In the ballot list, **Count ×** tells you how many times an identical ballot appears. Each ballot still counts separately.
+- In **Score Distribution**, read across the row for Pretzels. One voter gave each score from five down to one. Nobody gave zero. That makes 15 stars in total, or 3.0 stars per counted ballot. A zero is a score. The Sandbox requires a score for every choice.
+- **Range of Scores** looks at each ballot separately. The new ballot uses the whole scale from zero to five, so its range is five.
+- Follow the **Scoring Round** and **Automatic Runoff Round** to see who advanced and how the winner was chosen.
+
+### What counts as equal support?
+
+Try three choices with the ballots below.
+
+~~~text
+2:5,3,0
+2,4,0
+4,4,0
+3,3,3
+~~~
+
+BetterVoting treats the last ballot as an abstention because every choice has the same score. Four ballots count. The fourth ballot gives both finalists four stars and the third choice zero. It adds four stars to each finalist and gives neither a runoff vote. That is **equal support**.
+
+The runoff is 2–1. The winner has 2 of 4 counted ballots (50%) and 2 of 3 ballots with a preference (66.67%). The majority is based on those three. If no one prefers either finalist, the report explains the tie without dividing by zero.
 
 ## Compare methods
 
 Try **Full report** after adding the fifth snack ballot. Under Score Voting, the most stars decide the winner. Pretzels would win with 15 stars. Under STAR, Popcorn wins the runoff 4–1. A change of method can change the winner even when every score stays the same.
 
-The Plurality example assumes each counted ballot gives one vote to its highest-rated choice. If any ballot has a tie at the top, the report skips this comparison. The report also checks for a Condorcet winner, a choice that beats every other choice head to head. There might be none. These comparisons leave the STAR result unchanged.
+The Plurality example assumes each counted ballot gives one vote to its highest-rated choice. If any ballot has a tie at the top, the report skips this comparison. A Condorcet winner beats every other choice head to head. There might be none. **Divergence from STAR** appears only when a different candidate wins a comparison. **Unresolved comparisons** lists ties and cases where the scores cannot identify a single favorite. These examples leave the STAR result unchanged.
 
 **Download .txt** saves your selected text report. It includes the candidate names and practice ballots. Check the file before sharing it. The download becomes available again when the current inputs have been counted.
 

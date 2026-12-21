@@ -87,12 +87,16 @@ test('the three-way tie comparison changes with the ballots, separately from the
   await expect(report).not.toContainText('C would beat A');
   await page.getByRole('button', { name: 'Full report' }).click();
   await expect(report).toContainText('A 0 · B 1 · C 2 · D 0');
-  await expect(report).toContainText('A vs C   1–2   0 equal');
-  await expect(report).toContainText('Different winner — C.');
+  await expect(report).toContainText(/\* A >\s+\|\s+---\s+\|\s+2 - 0 - 1\s+\|\s+1 - 0 - 2/);
+  await expect(report).toContainText('Condorcet winner — C beats every other choice head to head.');
   await expect(report).toContainText('A wins.');
   await page.locator('#cvr').fill('3,5,0,2\n4,1,3,2\n2,0,3,2');
   await expect(report).toContainText('A  9 stars');
   await expect(report).toContainText('A wins.');
+  await expect(report).toContainText('Plurality — A, B, and C tie for first.');
+  await expect(report).not.toContainText(/Same winner|Score Voting —|Condorcet winner/);
+  await expect(page.getByText(/The winner stays the same/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Text report' }).click();
   await expect(page.getByText(/The winner stays the same/)).toBeVisible();
   await page.locator('#num-winners').fill('2');
   await expect(page.getByText('Race Details', { exact: true })).toBeVisible();
@@ -208,21 +212,24 @@ test('opening chart details keeps the tied names in both reports', async ({ page
     await expect(report).toContainText('Head to head, Adam and Bob tied at 0 each.');
     await expect(report).toContainText('Adam and Bob each received 0 five-star ratings.');
   }
-  await expect(report).toContainText('No counted ballots gave Cal and Adam the same score.');
-  await expect(report).toContainText('Adam vs Bob   0–0   1 equal');
-  await expect(report).not.toContainText('Different winner');
+  await expect(report).not.toContainText('[Equal support in the runoff]');
+  await expect(report).toContainText(/\* Adam >\s+\|\s+---\s+\|\s+0 - 1 - 0/);
+  await expect(report).not.toContainText('[Divergence from STAR]');
 });
 
 test('full report explains method differences and downloads only the selected report', async ({ page }) => {
   await page.goto('/sandbox?example=snacks');
   const report = page.getByLabel('BetterVoting STAR text report');
   await page.getByRole('button', { name: 'Full report' }).click();
-  await expect(report).toContainText('Same winner as STAR.');
+  await expect(report).toContainText('[Score Distribution]');
+  await expect(report).toContainText(/Popcorn\s+1\s+1\s+1\s+1\s+0\s+0\s+\|\s+14\s+3\.5/);
+  await expect(report).not.toContainText(/Same winner|\[Divergence from STAR]/);
+  await expect(page.getByText(/Larry Hastings/)).toHaveCount(0);
   await page.locator('#cvr').fill('5,4,1\n4,3,0\n3,2,2\n2,1,0\n0,5,0');
   await expect(report).toContainText('Popcorn wins.');
-  await expect(report).toContainText('15 stars at the top. Different winner — Pretzels.');
-  await expect(report).toContainText('Popcorn 4 · Pretzels 1 · Chips 0');
-  await expect(report).toContainText('Popcorn vs Pretzels   4–1   0 equal');
+  await expect(report).toContainText('Score Voting — Pretzels would win with 15 stars.');
+  await expect(report).not.toContainText('Plurality');
+  await expect(report).toContainText(/\* Pretzels >\s+\|\s+1 - 0 - 4/);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download .txt' }).click(),
@@ -233,7 +240,7 @@ test('full report explains method differences and downloads only the selected re
   for await (const chunk of stream) content += chunk;
   expect(content).toBe(await report.textContent());
   await page.getByRole('button', { name: 'Text report' }).click();
-  await expect(report).not.toContainText('[Compare methods');
+  await expect(report).not.toContainText('[Divergence from STAR]');
 });
 
 test('full report distinguishes abstentions, shared favorites and ties', async ({ page }) => {
@@ -241,12 +248,63 @@ test('full report distinguishes abstentions, shared favorites and ties', async (
   await page.getByRole('button', { name: 'Full report' }).click();
   const report = page.getByLabel('BetterVoting STAR text report');
   await page.locator('#cvr').fill('3,3,3\n2:5,5,0');
-  await expect(report).toContainText('Popcorn and Pretzels tie for first.');
-  await expect(report).toContainText('No projection. 2 ballots have a tie for highest score.');
-  await expect(report).toContainText('No choice beats every opponent.');
-  await expect(report).toContainText('Popcorn vs Pretzels   0–0   2 equal');
-  await expect(report).toContainText('3★ 0  4★ 0  5★ 2');
+  await expect(report).toContainText('Popcorn and Pretzels tie for first with 10 stars each.');
+  await expect(report).toContainText('no projection. 2 ballots have a tie for highest score.');
+  await expect(report).toContainText('No choice beats every opponent head to head.');
+  await expect(report).toContainText(/\* Popcorn >\s+\|\s+---\s+\|\s+0 - 2 - 0/);
+  await expect(report).toContainText(/Popcorn\s+2\s+0\s+0\s+0\s+0\s+0\s+\|\s+10\s+5\.0/);
+  await expect(report).toContainText('No ballot preferred either finalist.');
+  await expect(report).not.toContainText(/NaN|Infinity|%|Majority needed/);
   await page.locator('#cvr').fill('3,3,3');
   await expect(report).toContainText('No ballots to tally.');
-  await expect(report).not.toContainText('[Compare methods');
+  await expect(report).not.toContainText('[Divergence from STAR]');
+});
+
+test('full report separates equal support from abstention and explains both percentages', async ({ page }) => {
+  await page.goto('/sandbox?example=snacks');
+  await page.getByRole('button', { name: 'Full report' }).click();
+  const report = page.getByLabel('BetterVoting STAR text report');
+  await page.locator('#cvr').fill('2:5,3,0\n2,4,0\n4,4,0\n3,3,3');
+  await expect(report).toContainText('excluded one ballot as an abstention');
+  await expect(report).toContainText(/4\s+counted ballots\s+−\s+1\s+Equal Support\s+─\s+3\s+voters with a preference/);
+  await expect(report).toContainText('Majority needed = 2');
+  await expect(report).toContainText(/Popcorn\s+2\s+50%\s+66.67%/);
+  await expect(report).toContainText(/Pretzels\s+1\s+25%\s+33.33%/);
+  await expect(report).toContainText(/Equal support\s+1\s+25%\s+—/);
+  await expect(report).toContainText('1 of 4 counted ballots gave Popcorn and Pretzels the same score.');
+  await expect(report).toContainText(/Popcorn\s+2\s+1\s+0\s+1\s+0\s+0\s+\|\s+16\s+4\.0/);
+  await page.locator('#candidates').fill('A,B');
+  await page.locator('#cvr').fill('5,1\n4,4');
+  await expect(report).toContainText(/1\s+counted ballot\s+−\s+0\s+Equal Support\s+─\s+1\s+voter with a preference/);
+  await expect(report).not.toContainText('Runoff (Preference) Matrix');
+});
+
+test('the Sandbox explains a score tie followed by a runoff with no preferences', async ({ page }) => {
+  await page.goto('/sandbox?example=same');
+  await page.locator('#cvr').fill('5,5,5,4\n5,5,5,5');
+  await page.getByRole('button', { name: 'Full report' }).click();
+  const report = page.getByLabel('BetterVoting STAR text report');
+  await expect(report).toContainText('A, B, and C each received 1 five-star rating.');
+  await expect(report).toContainText(/1\s+counted ballot\s+−\s+1\s+Equal Support\s+─\s+0\s+voters with a preference/);
+  await expect(report).toContainText('A wins by candidate order after a 0–0 runoff tie.');
+  await expect(report).not.toContainText(/1 five-star ratings|Same winner|NaN|Infinity|%/);
+});
+
+test('the full report follows the Library layout and groups nonadjacent repeats', async ({ page }) => {
+  await page.goto('/sandbox?example=snacks');
+  await page.locator('#candidates').fill('Ada,Ben,Cara');
+  await page.locator('#cvr').fill('1,5,0\n2,1,4\n1,5,0\n1,0,2');
+  await page.getByRole('button', { name: 'Full report' }).click();
+  const report = page.getByLabel('BetterVoting STAR text report');
+  await expect(report).toContainText('TABULATION RESULTS');
+  await expect(report).toContainText(/Count × Ada, Ben, Cara\s+2 ×\s+1,\s+5,\s+0/);
+  await expect(report).toContainText(/Score\s+Candidate\s+5\s+4\s+3\s+2\s+1\s+0\s+\|\s+Total\s+Avg/);
+  await expect(report).toContainText(/Ada\s+0\s+0\s+0\s+1\s+3\s+0\s+\|\s+5\s+1\.3/);
+  await expect(report).toContainText(/Cara\s+0\s+1\s+0\s+1\s+0\s+2\s+\|\s+6\s+1\.5/);
+  const text = await report.textContent();
+  expect(text!.indexOf('Runoff (Preference) Matrix')).toBeGreaterThan(0);
+  expect(text!.indexOf('[Score Distribution]')).toBeLessThan(text!.indexOf('[STAR Voting: Scoring Round]'));
+  expect(text!.indexOf('[STAR Voting: Automatic Runoff Round]')).toBeGreaterThan(text!.indexOf('[STAR Voting: Scoring Round]'));
+  await page.setViewportSize({ width: 320, height: 900 });
+  expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
