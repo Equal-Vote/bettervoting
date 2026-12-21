@@ -34,6 +34,8 @@ Tie votes in STAR Voting are rare - well over 10 times less common than with cho
 * *Step 2*: If both runoff candidates have the same score, break the tie in favor of the tied candidate who received the most five-star ratings.
 * *Step 3*: Otherwise, break the tie randomly.
 
+[Try a three-way tie for second in the Voting Sandbox]({{ '/other_tools/voting_sandbox.html' | relative_url }}#try-a-tie-for-second) and see how changing one score affects the runoff.
+
 ## Proportional STAR
 
 In each round, the candidate with the highest weighted score is elected. If two or more candidates tie for the highest weighted score, the tie is broken randomly.
