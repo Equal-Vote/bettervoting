@@ -99,11 +99,80 @@ describe("POST /Election/:id/CheckoutSession", () => {
         th.testComplete();
     });
 
+    describe("one open checkout per election", () => {
+        const status = async (session_id: string) => (await ServiceLocator.transactionsDb().getByStripeSessionId(session_id, ctx))?.status;
+
+        test("a new checkout expires the unpaid one before it", async () => {
+            const id = await createElection();
+            await postCheckout(id, { line_items: [validLine] });
+
+            const response = await postCheckout(id, { line_items: [validLine] });
+
+            expect(response.statusCode).toBe(200);
+            const [first, second] = stripe().createdSessions;
+            expect(stripe().expiredSessions).toEqual([first.id]);
+            expect(await status(first.id)).toBe('expired');
+            expect(await status(second.id)).toBe('pending');
+            th.testComplete();
+        });
+
+        test("another election's checkout is left alone", async () => {
+            await postCheckout(await createElection(), { line_items: [validLine] });
+
+            const response = await postCheckout(await createElection(), { line_items: [validLine] });
+
+            expect(response.statusCode).toBe(200);
+            expect(stripe().expiredSessions).toEqual([]);
+            th.testComplete();
+        });
+
+        test("409 while an earlier payment waits for its webhook, which can still complete it", async () => {
+            const id = await createElection();
+            await postCheckout(id, { line_items: [validLine] });
+            const [first] = stripe().createdSessions;
+            stripe().setSession({ id: first.id, payment_status: 'paid', customer_email: null, payment: null });
+
+            const response = await postCheckout(id, { line_items: [validLine] });
+
+            expect(response.statusCode).toBe(409);
+            expect(stripe().createdSessions).toHaveLength(1);
+            expect(await status(first.id)).toBe('pending');
+            th.testComplete();
+        });
+
+        test("409 while another request is starting a checkout", async () => {
+            const id = await createElection();
+            jest.spyOn(ServiceLocator.transactionsDb(), 'tryLockCheckout').mockResolvedValueOnce(false);
+
+            const response = await postCheckout(id, { line_items: [validLine] });
+
+            expect(response.statusCode).toBe(409);
+            expect(stripe().createdSessions).toHaveLength(0);
+            th.testComplete();
+        });
+
+        test("409 when the cart was priced before another purchase completed", async () => {
+            const id = await createElection();
+            const cart = { line_items: [validLine], entitlements: { voter_limit: 100 } };
+            await ServiceLocator.entitlementsDb().insert([{
+                election_id: id, type: 'voter_limit', amount: 300, source: 'purchase', created_date: new Date().toISOString(),
+            }], ctx, undefined as never);
+
+            expect((await postCheckout(id, cart)).statusCode).toBe(409);
+            expect(stripe().createdSessions).toHaveLength(0);
+
+            // Buying more on purpose, priced against the current limit, still works
+            expect((await postCheckout(id, { ...cart, entitlements: { voter_limit: 400 } })).statusCode).toBe(200);
+            th.testComplete();
+        });
+    });
+
     describe("rejects a cart that doesn't match the catalog with 400", () => {
         test.each([
             ['an empty cart', { line_items: [] }],
             ['a missing cart', {}],
             ['an unknown type', { line_items: [{ ...validLine, entitlement_type: 'donation' }] }],
+            ['null entitlements', { line_items: [validLine], entitlements: null }],
             ['a null line', { line_items: [null] }],
             ['a non-integer quantity', { line_items: [{ ...validLine, quantity: 1.5 }] }],
             ['a zero quantity', { line_items: [{ ...validLine, quantity: 0 }] }],

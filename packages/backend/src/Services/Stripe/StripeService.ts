@@ -23,6 +23,9 @@ export interface RetrievedCheckoutSession {
     payment: CheckoutPayment | null;
 }
 
+// Why a session can no longer be paid: it expired, or the customer already submitted payment
+export type ClosedSessionStatus = 'expired' | 'complete';
+
 // Reads the receipt's payment details off a session retrieved with payment_intent.latest_charge expanded
 function paymentDetails(session: Stripe.Checkout.Session): CheckoutPayment | null {
     const intent = session.payment_intent;
@@ -70,6 +73,22 @@ export default class StripeService {
             throw new InternalServerError('Stripe did not return a checkout URL');
         }
         return { id: session.id, url: session.url };
+    }
+
+    // Expires an open session so it can't be paid. Stripe rejects this for a session that's already
+    // closed, in which case the returned status says how it closed.
+    async expireCheckoutSession(id: string): Promise<ClosedSessionStatus> {
+        const sessions = this.client().checkout.sessions;
+        try {
+            await sessions.expire(id);
+            return 'expired';
+        } catch (err: unknown) {
+            if (!(err instanceof Stripe.errors.StripeInvalidRequestError)) throw err;
+            const { status } = await sessions.retrieve(id);
+            if (status === 'expired') return 'expired';
+            if (status === 'complete') return 'complete';
+            throw err;
+        }
     }
 
     async retrieveCheckoutSession(id: string): Promise<RetrievedCheckoutSession> {

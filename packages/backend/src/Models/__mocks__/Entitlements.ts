@@ -14,7 +14,7 @@ export default class EntitlementsDB {
         entitlements.forEach(e => this._entitlements.push({ ...e, id: this._nextId++ }));
     }
 
-    async getTotalsByElection(election_id: string, _ctx: ILoggingContext): Promise<Partial<Record<EntitlementType, number>>> {
+    async getTotalsByElection(election_id: string, _ctx: ILoggingContext, _trx?: Transaction<Database>): Promise<Partial<Record<EntitlementType, number>>> {
         const totals: Partial<Record<EntitlementType, number>> = {};
         this._entitlements
             .filter(e => e.election_id === election_id)

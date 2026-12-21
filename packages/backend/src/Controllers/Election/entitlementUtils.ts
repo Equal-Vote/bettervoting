@@ -4,14 +4,16 @@ import { Election } from "@equal-vote/star-vote-shared/domain_model/Election";
 import { pricingConfig, sharedConfig } from "@equal-vote/star-vote-shared/config";
 import ServiceLocator from "../../ServiceLocator";
 import { ILoggingContext } from "../../Services/Logging/ILogger";
+import { Transaction as KyselyTransaction } from "kysely";
+import { Database } from "../../Models/Database";
 
 const EntitlementsModel = ServiceLocator.entitlementsDb();
 const ElectionRollModel = ServiceLocator.electionRollDb();
 
 // The single source of truth for what an election is entitled to: the free-tier default plus its entitlement rows.
 // Callers (enforcement, GET /Election/:id) should read limits from here rather than combining the parts themselves.
-export async function getElectionEntitlements(election_id: string, ctx: ILoggingContext): Promise<ElectionEntitlements> {
-    const totals = await EntitlementsModel.getTotalsByElection(election_id, ctx);
+export async function getElectionEntitlements(election_id: string, ctx: ILoggingContext, trx?: KyselyTransaction<Database>): Promise<ElectionEntitlements> {
+    const totals = await EntitlementsModel.getTotalsByElection(election_id, ctx, trx);
     const entitlements = { ...pricingConfig.ENTITLEMENT_DEFAULTS };
     (Object.keys(entitlements) as EntitlementType[]).forEach(type => {
         entitlements[type] += totals[type] ?? 0;

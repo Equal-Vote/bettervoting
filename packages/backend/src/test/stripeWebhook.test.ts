@@ -207,11 +207,11 @@ describe('POST /API/StripeWebhook', () => {
         expect((await getRow())?.status).toBe('complete');
     });
 
-    test('async_payment_failed leaves the row pending', async () => {
+    test('async_payment_failed marks the row expired and grants nothing', async () => {
         const res = await postEvent(makeEvent('checkout.session.async_payment_failed'));
 
         expect(res.statusCode).toBe(200);
-        expect((await getRow())?.status).toBe('pending');
+        expect((await getRow())?.status).toBe('expired');
         expect(entitlements()._entitlements).toHaveLength(0);
     });
 

@@ -108,8 +108,9 @@ export const stripeWebhookController = async (req: IRequest, res: Response) => {
             await ServiceLocator.transactionsDb().markExpired(event.data.object.id, req);
             break;
         case 'checkout.session.async_payment_failed':
-            // The row stays pending, which grants nothing
+            // Final: the session can't be paid again. Closed so it doesn't block the election's next checkout.
             Logger.warn(req, `${className}: async payment failed for ${event.data.object.id}`);
+            await ServiceLocator.transactionsDb().markExpired(event.data.object.id, req);
             break;
         default:
             break;

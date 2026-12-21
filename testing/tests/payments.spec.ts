@@ -152,6 +152,7 @@ test.describe('Pay at finalize', () => {
         await expect(page.getByText('Checkout cancelled. You were not charged.')).toBeVisible();
         expect(postedCart).toEqual({
             line_items: [{ entitlement_type: 'voter_limit', quantity: 1, unit_entitlement: 100, unit_amount: 600 }],
+            entitlements: { voter_limit: 100 },
         });
         await expect(page.getByRole('button', { name: 'Finalize Election' })).toBeVisible();
     });

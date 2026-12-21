@@ -596,6 +596,13 @@ electionsRouter.post('/Election/:id/finalize',asyncHandler(finalizeElection))
  *                       type: integer
  *                       description: Price per unit in cents
  *                       example: 1000
+ *               entitlements:
+ *                 type: object
+ *                 description: The election's entitlements the cart was priced against. If given and they've since changed, the request is rejected with 409
+ *                 properties:
+ *                   voter_limit:
+ *                     type: integer
+ *                     example: 100
  *     responses:
  *       200:
  *         description: The hosted Stripe Checkout URL to redirect to
@@ -609,7 +616,9 @@ electionsRouter.post('/Election/:id/finalize',asyncHandler(finalizeElection))
  *       400:
  *         description: The cart is empty or doesn't match the catalog
  *       401:
- *         description: Not signed in, or can't edit this election */
+ *         description: Not signed in, or can't edit this election
+ *       409:
+ *         description: An earlier payment is still being processed, another checkout is being started, or the election's entitlements have changed */
 electionsRouter.post('/Election/:id/CheckoutSession', asyncHandler(createCheckoutSession))
 
 /** 

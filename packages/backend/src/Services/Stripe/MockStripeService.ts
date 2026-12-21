@@ -1,8 +1,9 @@
 import Stripe from 'stripe';
-import { CheckoutSessionParams, CreatedCheckoutSession, RetrievedCheckoutSession, verifyWebhookEvent } from './StripeService';
+import { CheckoutSessionParams, ClosedSessionStatus, CreatedCheckoutSession, RetrievedCheckoutSession, verifyWebhookEvent } from './StripeService';
 
 export default class MockStripeService {
     public createdSessions: (CreatedCheckoutSession & { params: CheckoutSessionParams })[] = [];
+    public expiredSessions: string[] = [];
     private _sessions = new Map<string, RetrievedCheckoutSession>();
     private _nextId = 1;
 
@@ -27,6 +28,14 @@ export default class MockStripeService {
         return session;
     }
 
+    // Like Stripe, a paid session can't be expired
+    async expireCheckoutSession(id: string): Promise<ClosedSessionStatus> {
+        const session = await this.retrieveCheckoutSession(id);
+        if (session.payment_status === 'paid') return 'complete';
+        this.expiredSessions.push(id);
+        return 'expired';
+    }
+
     // Real signature verification, so tests sign events with Stripe.webhooks.generateTestHeaderString
     constructWebhookEvent(rawBody: Buffer, signature: string): Stripe.Event {
         return verifyWebhookEvent(rawBody, signature);
@@ -34,6 +43,7 @@ export default class MockStripeService {
 
     clear() {
         this.createdSessions = [];
+        this.expiredSessions = [];
         this._sessions.clear();
     }
 }
