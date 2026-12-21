@@ -3,7 +3,7 @@ import { Alert, Box, CircularProgress } from "@mui/material";
 import { Typography } from "@mui/material";
 import { PrimaryButton } from "../../styles";
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { itemize } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
+import { cartTotal, itemize } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
 import { formatCount } from '@equal-vote/star-vote-shared/utils/numberFormat';
 import ShareButton from "../ShareButton";
 import { useEffect, useState } from "react";
@@ -13,6 +13,7 @@ import useAuditConfirm from './useAuditConfirm';
 import useElection from '../../ElectionContextProvider';
 import useAuthSession from '../../AuthSessionContextProvider';
 import { AdminPageNavigation } from '../Sidebar';
+import useSnackbar from '../../SnackbarContext';
 import useOptimisticToggle from '~/hooks/useOptimisticToggle';
 import useFeatureFlags from '~/components/FeatureFlagContextProvider';
 import { canInviteNow, useFinalize } from './useFinalize';
@@ -20,7 +21,7 @@ import { useCheckout } from './Payments/useCheckout';
 import FinalizeCostSection from './Payments/FinalizeCostSection';
 import FinalizeDialog from './Payments/FinalizeDialog';
 import FinalizedDialog from './Payments/FinalizedDialog';
-import { CHECKOUT_SESSION_PARAM, FINALIZE_COST_ID } from './Payments/paymentsUtils';
+import { CHECKOUT_SESSION_PARAM, electionTermTitle, FINALIZE_COST_ID } from './Payments/paymentsUtils';
 import { useCheckoutConfirmation } from './Payments/useCheckoutConfirmation';
 
 const PublishAndShare = () => {
@@ -35,6 +36,7 @@ const PublishAndShare = () => {
     // Set once finalized: the success dialog, and whether it followed a payment
     const [finalized, setFinalized] = useState<{ paid: boolean } | null>(null)
     const navigate = useNavigate()
+    const { setSnack } = useSnackbar()
 
     // Back from paying to Finalize (CheckoutReturn sends Stripe's return here): confirm the payment
     // in place of the Finalize button, then finalize and show the success dialog
@@ -71,6 +73,38 @@ const PublishAndShare = () => {
     // Until the roll is priced, Finalize can't know whether to confirm or proceed to payment
     const pricingPending = paymentsEnabled && checkVoterLimit && rollCount === undefined
 
+    // Re-prices finalizing from the server's current voters and limits, since either can change after this page
+    // loads (e.g. in another tab). Returns null, having told the admin why, if they need to look again before going on;
+    // the refetch has already updated the cost on the page.
+    const [recheckingCost, setRecheckingCost] = useState(false)
+    const recheckCost = async () => {
+        const stop = (message: string) => {
+            setFinalizeDialogOpen(false) // the cost is on the page behind it
+            setSnack({ message, severity: 'warning', open: true, autoHideDuration: null })
+            return null
+        }
+        setRecheckingCost(true)
+        try {
+            const fresh = await fetchElection()
+            if (!fresh) return null // useFetch already showed the error
+            if (fresh.election.state !== 'draft') {
+                return stop(`This ${electionTermTitle(fresh.election.settings).toLowerCase()} has already been finalized.`)
+            }
+            if (fresh.election.settings.voter_access !== 'closed' || !fresh.entitlements) {
+                return { lineItems: [], entitlements: fresh.entitlements }
+            }
+            const rolls = await fetchRolls()
+            if (!rolls) return null
+            const freshItems = itemize({ roll_count: rolls.electionRoll.length }, fresh.entitlements)
+            if (cartTotal(freshItems) !== cartTotal(lineItems)) {
+                return stop('The cost to finalize has changed since this page loaded. Please review the updated cost.')
+            }
+            return { lineItems: freshItems, entitlements: fresh.entitlements }
+        } finally {
+            setRecheckingCost(false)
+        }
+    }
+
     // Publish & Share#finalize-cost (linked from Manage Voters and Add Voters) scrolls to the cost once it's rendered
     const location = useLocation()
     useEffect(() => {
@@ -96,7 +130,7 @@ const PublishAndShare = () => {
     const finalizeElection = async () => {
         // With payments, the Finalize dialog is the only confirm, owed or not (no audit-log prompt on top of it)
         if (paymentsEnabled) {
-            setFinalizeDialogOpen(true)
+            if (await recheckCost()) setFinalizeDialogOpen(true)
             return
         }
         // Without payments: the audited confirm
@@ -106,10 +140,12 @@ const PublishAndShare = () => {
     }
 
     // The Finalize dialog's confirm: pay first when something is owed, otherwise finalize as usual.
-    // If the roll grew since it was priced, the finalize call's 402 backstop still applies.
+    // Checked again here, as the dialog may have been open a while. The server's 409 and 402 are the backstops.
     const onFinalizeConfirmed = async () => {
-        if (lineItems.length > 0) {
-            await startCheckout(lineItems, entitlements)
+        const cost = await recheckCost()
+        if (!cost) return
+        if (cost.lineItems.length > 0) {
+            await startCheckout(cost.lineItems, cost.entitlements)
             return
         }
         setFinalizeDialogOpen(false)
@@ -153,7 +189,7 @@ const PublishAndShare = () => {
         {(confirmingPayment || confirmation === 'slow') ? <PaymentStatus /> :
         <Grid size={12} sx={{ p: 1, pt: 0, display: 'flex', alignItems: 'center' }}>
             <PrimaryButton
-                disabled={election.title.length === 0 || election.races.length === 0 || !hasPermission('canEditElectionState') || !authSession.isLoggedIn() || pricingPending}
+                disabled={election.title.length === 0 || election.races.length === 0 || !hasPermission('canEditElectionState') || !authSession.isLoggedIn() || pricingPending || recheckingCost}
                 fullWidth
                 onClick={() => finalizeElection()}
                 sx={{mt: 2}}
@@ -225,7 +261,7 @@ const PublishAndShare = () => {
         <FinalizeDialog
             open={finalizeDialogOpen}
             lineItems={lineItems}
-            pending={checkoutPending}
+            pending={checkoutPending || recheckingCost}
             onCancel={() => setFinalizeDialogOpen(false)}
             onConfirm={onFinalizeConfirmed}
         />
