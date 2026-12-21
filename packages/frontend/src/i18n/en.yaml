@@ -357,6 +357,7 @@ results:
       - This election required a tie breaker. Ties are significantly less likely to occur with STAR Voting than with Choose-One Voting or Ranked Choice Voting.
       - Generally, ties will not be an issue as the number of voters increase; however, when ties do occur, BetterVoting follows a tiebreaker protocol in order to select the most representative winners.
       - To understand how the tie was broken, we recommend [learning more about Star Voting's Official Tiebreaker Protocol](https://starvoting.org/ties) and then following the steps below to see how they were resolved for this election.
+    runoff_no_preference: 'The runoff tied 0–0. Every counted ballot gave {{winner}} and {{runner_up}} the same score. With no preference votes, the percentage between finalists is undefined. A tiebreak selected {{winner}}.'
     equal_preferences_title: Equal Support by Score
     equal_preferences: Equal Support
     equal_preferences_pair_zero: 'No counted ballots gave {{winner}} and {{runner_up}} the same score.'

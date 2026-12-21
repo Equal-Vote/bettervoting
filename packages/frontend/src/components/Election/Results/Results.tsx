@@ -507,8 +507,8 @@ export default function Results({ race, results }: {race: Race, results: Electio
           }
           <Typography variant="h6">
             {t('results.vote_count', {n: voterCount, count: voterCount})}
-            {/* Proportional results are based on the tallied votes only (ex. quotas), so clarify why the numbers differ from the total */}
-            {['STAR_PR', 'STV'].includes(results.votingMethod) && results.summaryData.nAbstentions > 0 &&
+            {/* Explain why the chart may count fewer ballots than the voter total. */}
+            {['STAR', 'STAR_PR', 'STV'].includes(results.votingMethod) && results.summaryData.nAbstentions > 0 &&
               <Typography component="span" sx={{display: 'block', color: '#808080', fontSize: '1rem'}}>
                 {t('results.abstention_count', {count: results.summaryData.nAbstentions})}
               </Typography>

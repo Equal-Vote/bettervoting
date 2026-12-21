@@ -5,7 +5,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 // Use the real STAR tabulator with synthetic scores. Serve the result through
 // the public results page without creating an election or submitting ballots.
 async function openDistribution(page: Page, scores: (number | null)[][], seats = 1, visible = scores) {
-  const candidates = ['Adam', 'Bob', 'Cal'];
+  const candidates = scores[0].length === 4 ? ['A', 'B', 'C', 'D'] : ['Adam', 'Bob', 'Cal'];
   const response = await page.request.post('/API/Sandbox', {
     data: { candidates, cvr: scores, num_winners: seats, votingMethod: 'STAR' },
   });
@@ -55,7 +55,7 @@ test('a tie between two other choices is not equal support for the finalists', a
 
 test('only counted ballots with equal finalist scores supply the percentages', async ({ page }) => {
   const chart = await openDistribution(page, [[5, 5, 0], [null, 0, 1], [4, 3, 0], [3, 3, 3]]);
-  await expect(page.getByText('4 voters', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^4 voters/)).toBeVisible();
   await expect(chart).toContainText('2 counted ballots gave Adam and Bob the same score.');
   await expect(chart.getByText('50%', { exact: true })).toHaveCount(2);
 });
@@ -73,4 +73,18 @@ test('missing ballot details do not imply zero equal support', async ({ page }) 
   const chart = await openDistribution(page, [[5, 5, 0]], 1, []);
   await expect(chart).toContainText('The score breakdown is unavailable.');
   await expect(chart.locator('.recharts-wrapper')).toHaveCount(0);
+});
+
+test('all equal support has no percentage between finalists or majority line', async ({ page }) => {
+  const chart = await openDistribution(page, [[5, 5, 5, 4], [5, 5, 5, 5]]);
+  await expect(page.getByText('(includes 1 abstention)', { exact: true })).toBeVisible();
+  await expect(page.getByText(/The runoff tied 0–0/)).toBeVisible();
+  await expect(page.getByText(/majority threshold/i)).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(/NaN|Infinity/);
+  const rows = page.locator('.starRunoffTable').getByRole('row');
+  await expect(rows.nth(1).getByRole('cell')).toHaveText(['A', '0', '0%', '—']);
+  await expect(rows.nth(2).getByRole('cell')).toHaveText(['B', '0', '0%', '—']);
+  await expect(rows.nth(3).getByRole('cell')).toHaveText(['Equal Support', '1', '100%', '']);
+  await expect(rows.nth(4).getByRole('cell')).toHaveText(['Total', '1', '100%', '—']);
+  await expect(chart).toContainText('One counted ballot gave A and B the same score.');
 });
