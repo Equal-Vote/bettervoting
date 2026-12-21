@@ -36,8 +36,12 @@ async function openDistribution(page: Page, scores: (number | null)[][], seats =
   await page.goto('/' + election_id + '/results');
   await page.getByText('Race Details', { exact: true }).click();
   await page.getByText('Stats for Nerds', { exact: true }).click();
-  await page.getByRole('combobox').last().click();
-  await page.getByRole('option', { name: 'Equal Support by Score' }).click();
+  // Opening Stats for Nerds scrolls the page. Use the keyboard so the
+  // pointer cannot land outside the list while the panel is moving.
+  // Hovering over the chart changes its labels to raw counts.
+  await page.mouse.move(0, 0);
+  await page.getByRole('combobox').last().press('Enter');
+  await page.getByRole('option', { name: 'Equal Support by Score' }).press('Enter');
   return page.locator('.graph').filter({ hasText: 'Equal Support by Score' });
 }
 
@@ -58,6 +62,8 @@ test('only counted ballots with equal finalist scores supply the percentages', a
   await expect(page.getByText(/^4 voters/)).toBeVisible();
   await expect(chart).toContainText('2 counted ballots gave Adam and Bob the same score.');
   await expect(chart.getByText('50%', { exact: true })).toHaveCount(2);
+  await chart.locator('.recharts-wrapper').hover();
+  await expect(chart.getByText('1', { exact: true })).toHaveCount(2);
 });
 
 test('each Bloc STAR seat uses its own runoff pair, including a last uncontested seat', async ({ page }) => {
