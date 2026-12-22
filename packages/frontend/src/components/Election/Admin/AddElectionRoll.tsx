@@ -110,10 +110,25 @@ const AddElectionRoll = ({ onClose, onUploadingChange, paymentReceived = false }
                 return
             }
 
+            const newGroups = voterGroupsEnabled ? findNewGroups(conflicts.rolls) : new Map<string, number>()
+            const newGroupList = [...newGroups.entries()]
+                .map(([name, count]) => `"${name}" (${count} ${count === 1 ? 'voter' : 'voters'})`)
+                .join(' and ')
+
+            // A finalized election refuses new voter groups: check that before asking for payment,
+            // so an admin never pays for a list that would then be refused
+            const isFinalized = election.state !== 'draft'
+            if (isFinalized && newGroups.size > 0) {
+                showError(
+                    `This upload includes voter groups that aren't on your list: ${newGroupList}. Voter groups can't be added after the election is finalized, so nothing was uploaded.`
+                )
+                return
+            }
+
             // Drafts have no limit on adding voters: payment happens at Finalize
             const voterLimit = entitlements?.voter_limit;
             const requestedVoterCount = existing.electionRoll.length + uploadCount;
-            if (election.state !== 'draft' && election.settings.voter_access == 'closed'
+            if (isFinalized && election.settings.voter_access == 'closed'
                 && voterLimit !== undefined && requestedVoterCount > voterLimit) {
                 onPaymentRequired(
                     `This election is limited to ${formatCount(voterLimit)} voters, and this upload would bring it to ${formatCount(requestedVoterCount)}.`,
@@ -121,24 +136,12 @@ const AddElectionRoll = ({ onClose, onUploadingChange, paymentReceived = false }
                 return
             }
 
-            const newGroups = voterGroupsEnabled ? findNewGroups(conflicts.rolls) : new Map<string, number>()
-            const newGroupList = [...newGroups.entries()]
-                .map(([name, count]) => `"${name}" (${count} ${count === 1 ? 'voter' : 'voters'})`)
-                .join(' and ')
             const skipDetails = [
                 conflicts.existingCount > 0 && `${conflicts.existingCount} already on your voter list`,
                 conflicts.fileCount > 0 && `${conflicts.fileCount} repeated within your upload`,
             ].filter(Boolean) as string[]
 
             if (newGroups.size > 0) {
-                const isFinalized = election.state !== 'draft'
-                if (isFinalized) {
-                    showError(
-                        `This upload includes voter groups that aren't on your list: ${newGroupList}. Voter groups can't be added after the election is finalized, so nothing was uploaded.`
-                    )
-                    return
-                }
-
                 const existingGroups = election.settings.voter_groups ?? []
                 const existingClause = existingGroups.length > 0
                     ? ` to your existing voter groups ${existingGroups.map(g => `"${g}"`).join(', ')}`

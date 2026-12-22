@@ -15,7 +15,7 @@ const disablePayments = (context: BrowserContext) =>
         localStorage.setItem('flag_overrides', JSON.stringify({ PAYMENTS: false }));
     });
 
-const createClosedDraft = async (context: BrowserContext, request: APIRequestContext, voterCount: number) => {
+const createClosedDraft = async (context: BrowserContext, request: APIRequestContext, voterCount: number, settings: Record<string, unknown> = {}) => {
     const sub = await getSub(context);
     const response = await request.post(`${API_BASE_URL}/elections`, {
         data: {
@@ -44,6 +44,7 @@ const createClosedDraft = async (context: BrowserContext, request: APIRequestCon
                     require_instruction_confirmation: true,
                     term_type: 'election',
                     voter_access: 'closed',
+                    ...settings,
                 },
                 is_public: false,
             },
@@ -53,7 +54,7 @@ const createClosedDraft = async (context: BrowserContext, request: APIRequestCon
     const electionId: string = (await response.json()).election.election_id;
     if (voterCount > 0) {
         const rolls = await request.post(`${API_BASE_URL}/Election/${electionId}/rolls`, {
-            data: { electionRoll: Array.from({ length: voterCount }, (_, i) => ({ state: 'approved', voter_id: `voter-${i + 1}` })) },
+            data: { electionRoll: Array.from({ length: voterCount }, (_, i) => ({ state: 'approved', voter_id: `voter-${i + 1}`, ...(settings.voter_groups_enabled ? { precinct: 'A' } : {}) })) },
         });
         await expect(rolls).toBeOK();
     }
@@ -178,6 +179,21 @@ test.describe('Pay at finalize', () => {
 
         // Nothing was added
         await dialog.getByRole('button', { name: 'Cancel' }).click();
+        const rolls = await request.get(`${API_BASE_URL}/Election/${electionId}/rolls`);
+        expect((await rolls.json()).electionRoll).toHaveLength(98);
+    });
+
+    test('over-limit upload with a new voter group after finalize: refused before any payment prompt', async ({ page, context, request }) => {
+        const electionId = await createClosedDraft(context, request, 98, { voter_groups_enabled: true, voter_groups: ['A'] });
+        await finalizeViaApi(request, electionId);
+
+        await page.goto(`/${electionId}/admin/voters`);
+        await page.getByRole('button', { name: 'Add Voters' }).click();
+        await page.getByLabel('Voter Data').fill(['new-1,B', 'new-2,B', 'new-3,B', 'new-4,B', 'new-5,B'].join('\n'));
+        await page.getByRole('button', { name: 'Submit' }).click();
+
+        await expect(page.getByText(/Voter groups can't be added after the election is finalized/)).toBeVisible();
+        await expect(page.getByRole('dialog', { name: /needs a higher voter limit/ })).toHaveCount(0);
         const rolls = await request.get(`${API_BASE_URL}/Election/${electionId}/rolls`);
         expect((await rolls.json()).electionRoll).toHaveLength(98);
     });
