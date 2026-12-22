@@ -70,18 +70,23 @@ async function sendReceipt(transaction: Transaction, session: RetrievedCheckoutS
     }
 }
 
-async function handleCheckoutPaid(session_id: string, ctx: ILoggingContext) {
-    // Re-fetched rather than trusting the event payload
+// Asks Stripe whether the session is paid and, if so, grants it (once) and sends the receipt.
+// Called by the webhook, and also by the checkout return page and by starting a new checkout, so a payment
+// still lands if the webhook never arrives (e.g. it's misconfigured). Safe to call any number of times.
+// Returns the session's payment status as Stripe reports it.
+export async function fulfillIfPaid(session_id: string, ctx: ILoggingContext): Promise<RetrievedCheckoutSession['payment_status']> {
+    // Re-fetched rather than trusting the event payload or the caller
     const session = await ServiceLocator.stripeService().retrieveCheckoutSession(session_id);
     if (session.payment_status !== 'paid') {
         // A delayed payment method; it's granted on checkout.session.async_payment_succeeded
         Logger.info(ctx, `${className}: ${session_id} is ${session.payment_status}; not fulfilling yet`);
-        return;
+        return session.payment_status;
     }
     const transaction = await fulfillTransaction(session.id, ctx);
     if (transaction) {
         await sendReceipt(transaction, session, ctx);
     }
+    return session.payment_status;
 }
 
 // Mounted with express.raw(), so req.body is the raw Buffer the signature is computed over.
@@ -102,7 +107,7 @@ export const stripeWebhookController = async (req: IRequest, res: Response) => {
     switch (event.type) {
         case 'checkout.session.completed':
         case 'checkout.session.async_payment_succeeded':
-            await handleCheckoutPaid(event.data.object.id, req);
+            await fulfillIfPaid(event.data.object.id, req);
             break;
         case 'checkout.session.expired':
             await ServiceLocator.transactionsDb().markExpired(event.data.object.id, req);

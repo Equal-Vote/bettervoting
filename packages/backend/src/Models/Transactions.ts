@@ -24,9 +24,9 @@ export default class TransactionsDB {
         return result.rows[0].locked;
     }
 
-    async getPendingSessionIds(election_id: string, ctx: ILoggingContext, trx: KyselyTransaction<Database>): Promise<string[]> {
+    async getPendingSessionIds(election_id: string, ctx: ILoggingContext, trx?: KyselyTransaction<Database>): Promise<string[]> {
         Logger.debug(ctx, `${tableName}.getPendingSessionIds election_id=${election_id}`);
-        const rows = await trx
+        const rows = await (trx ?? this._postgresClient)
             .selectFrom(tableName)
             .where('election_id', '=', election_id)
             .where('status', '=', 'pending')

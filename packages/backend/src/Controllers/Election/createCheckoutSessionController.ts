@@ -13,6 +13,7 @@ import { ILoggingContext } from '../../Services/Logging/ILogger';
 import { IElectionRequest } from '../../IRequest';
 import { expectPermanentUser, expectPermission } from '../controllerUtils';
 import { getElectionEntitlements } from './entitlementUtils';
+import { fulfillIfPaid } from '../stripeWebhookController';
 
 const TransactionsModel = ServiceLocator.transactionsDb();
 const StripeService = ServiceLocator.stripeService();
@@ -52,8 +53,17 @@ function expectValidCart(line_items: unknown): CheckoutLineItem[] {
     });
 }
 
+// Grants the election's checkouts that Stripe says were paid but whose webhook hasn't landed (it may never,
+// e.g. if it's misconfigured), so a paid checkout can't block the next one. Each grant commits on its own,
+// before the new checkout's DB transaction, so it stays granted even if the new checkout is then refused.
+async function fulfillPaidCheckouts(election_id: string, ctx: ILoggingContext) {
+    for (const session_id of await TransactionsModel.getPendingSessionIds(election_id, ctx)) {
+        await fulfillIfPaid(session_id, ctx);
+    }
+}
+
 // Expires the election's unpaid checkouts, so a tab left open on one can't be paid as well as the new one.
-// Refuses if one has been paid but its webhook hasn't landed yet.
+// Refuses if one has been submitted but not granted: Stripe is still processing it, or it was paid just now.
 async function closePendingCheckouts(election_id: string, ctx: ILoggingContext, trx: KyselyTransaction<Database>) {
     for (const session_id of await TransactionsModel.getPendingSessionIds(election_id, ctx, trx)) {
         if (await StripeService.expireCheckoutSession(session_id) === 'complete') {
@@ -86,6 +96,8 @@ const createCheckoutSession = async (req: IElectionRequest, res: Response, _next
 
     const lineItems = expectValidCart(req.body?.line_items);
     const pricedAgainst = req.body?.entitlements;
+
+    await fulfillPaidCheckouts(election_id, req);
 
     // One open checkout per election, so two tabs can't both be paid
     const url = await ServiceLocator.database().transaction().execute(async (trx) => {

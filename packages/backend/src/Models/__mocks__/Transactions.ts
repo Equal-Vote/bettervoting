@@ -14,7 +14,7 @@ export default class TransactionsDB {
         return true;
     }
 
-    async getPendingSessionIds(election_id: string, _ctx: ILoggingContext, _trx: KyselyTransaction<Database>): Promise<string[]> {
+    async getPendingSessionIds(election_id: string, _ctx: ILoggingContext, _trx?: KyselyTransaction<Database>): Promise<string[]> {
         return this._transactions
             .filter(t => t.election_id === election_id && t.status === 'pending')
             .map(t => t.stripe_checkout_session_id);

@@ -15,3 +15,4 @@ export * from './sendEmailController';
 export * from './claimElectionController';
 export * from './setWriteInResultsController'
 export * from './createCheckoutSessionController';
+export * from './confirmCheckoutSessionController';

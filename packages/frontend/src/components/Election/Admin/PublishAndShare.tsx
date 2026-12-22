@@ -42,7 +42,8 @@ const PublishAndShare = () => {
     // in place of the Finalize button, then finalize and show the success dialog
     const [searchParams, setSearchParams] = useSearchParams()
     const [returnedFromCheckout] = useState(() => searchParams.has(CHECKOUT_SESSION_PARAM) && election.state === 'draft')
-    const confirmation = useCheckoutConfirmation(returnedFromCheckout, true)
+    const [checkoutSessionId] = useState(() => searchParams.get(CHECKOUT_SESSION_PARAM) || null)
+    const confirmation = useCheckoutConfirmation(returnedFromCheckout, true, checkoutSessionId)
     const [finalizingPaid, setFinalizingPaid] = useState(false)
     useEffect(() => {
         if (confirmation !== 'confirmed') return

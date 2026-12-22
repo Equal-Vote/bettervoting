@@ -106,7 +106,11 @@ test.describe('Pay at finalize', () => {
     test('back from paying to finalize: confirmed and finalized on Publish & Share, then the success dialog', async ({ page, context, request }) => {
         // Already covered, so the confirmation passes on its first poll (standing in for the webhook's grant)
         const electionId = await createClosedDraft(context, request, 5);
+        // It asks the server to check the session with Stripe, rather than waiting only on the webhook
+        const askedStripe = page.waitForRequest(req => req.method() === 'POST'
+            && req.url().endsWith(`/API/Election/${electionId}/CheckoutSession/cs_test_return/confirm`));
         await page.goto(`/${electionId}/admin?checkout_session_id=cs_test_return`);
+        await askedStripe;
 
         await page.waitForURL(`**/${electionId}/admin/publish*`);
         const finalized = page.getByRole('dialog');

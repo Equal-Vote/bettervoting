@@ -14,6 +14,7 @@ import {
     editElectionRoles,
     finalizeElection,
     createCheckoutSession,
+    confirmCheckoutSession,
     getElectionHistory,
     getElectionResults,
     getElections,
@@ -620,6 +621,44 @@ electionsRouter.post('/Election/:id/finalize',asyncHandler(finalizeElection))
  *       409:
  *         description: An earlier payment is still being processed, another checkout is being started, or the election's entitlements have changed */
 electionsRouter.post('/Election/:id/CheckoutSession', asyncHandler(createCheckoutSession))
+
+/**
+ * @swagger
+ * /Election/{id}/CheckoutSession/{session_id}/confirm:
+ *   post:
+ *     summary: Ask Stripe whether a checkout was paid and, if so, grant it without waiting on the webhook
+ *     tags: [Elections]
+ *     security:
+ *      - ApiKeyAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The election ID
+ *       - in: path
+ *         name: session_id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The Stripe Checkout Session ID, from the success URL
+ *     responses:
+ *       200:
+ *         description: The transaction's status afterwards
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   enum: [pending, complete, expired]
+ *       401:
+ *         description: Not signed in, or can't edit this election
+ *       404:
+ *         description: No checkout with this session ID for this election */
+electionsRouter.post('/Election/:id/CheckoutSession/:session_id/confirm', asyncHandler(confirmCheckoutSession))
 
 /** 
  * @swagger
