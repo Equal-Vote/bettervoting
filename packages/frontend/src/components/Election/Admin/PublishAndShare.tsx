@@ -4,6 +4,7 @@ import { Typography } from "@mui/material";
 import { PrimaryButton } from "../../styles";
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { itemize } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
+import { formatCount } from '@equal-vote/star-vote-shared/utils/numberFormat';
 import ShareButton from "../ShareButton";
 import { useEffect, useState } from "react";
 import { useGetRolls, useSetOpenState } from "../../../hooks/useAPI";
@@ -13,6 +14,7 @@ import useElection from '../../ElectionContextProvider';
 import useAuthSession from '../../AuthSessionContextProvider';
 import { AdminPageNavigation } from '../Sidebar';
 import useOptimisticToggle from '~/hooks/useOptimisticToggle';
+import useFeatureFlags from '~/components/FeatureFlagContextProvider';
 import { canInviteNow, useFinalize } from './useFinalize';
 import { useCheckout } from './Payments/useCheckout';
 import FinalizeCostSection from './Payments/FinalizeCostSection';
@@ -24,6 +26,8 @@ import { useCheckoutConfirmation } from './Payments/useCheckoutConfirmation';
 const PublishAndShare = () => {
     const authSession = useAuthSession()
     const { t, election, entitlements, refreshElection: fetchElection, permissions, enqueueWrite } = useElection()
+    const flags = useFeatureFlags()
+    const paymentsEnabled = flags.isSet('PAYMENTS')
 
     const finalize = useFinalize()
     const { startCheckout, isPending: checkoutPending } = useCheckout()
@@ -60,11 +64,12 @@ const PublishAndShare = () => {
         if (checkVoterLimit) fetchRolls()
     }, [checkVoterLimit])
     const rollCount = rollData?.electionRoll.length
+    const overVoterLimit = checkVoterLimit && rollCount !== undefined && rollCount > entitlements.voter_limit
     // What finalizing costs: the cost section and the Finalize dialog both show this
-    const showCost = checkVoterLimit && rollCount !== undefined
+    const showCost = paymentsEnabled && checkVoterLimit && rollCount !== undefined
     const lineItems = showCost ? itemize({ roll_count: rollCount }, entitlements) : []
     // Until the roll is priced, Finalize can't know whether to confirm or proceed to payment
-    const pricingPending = checkVoterLimit && rollCount === undefined
+    const pricingPending = paymentsEnabled && checkVoterLimit && rollCount === undefined
 
     // Publish & Share#finalize-cost (linked from Manage Voters and Add Voters) scrolls to the cost once it's rendered
     const location = useLocation()
@@ -88,8 +93,17 @@ const PublishAndShare = () => {
         </Typography>
     </Box>
 
-    // The Finalize dialog is the only confirm, owed or not (no audit-log prompt on top of it)
-    const finalizeElection = () => setFinalizeDialogOpen(true)
+    const finalizeElection = async () => {
+        // With payments, the Finalize dialog is the only confirm, owed or not (no audit-log prompt on top of it)
+        if (paymentsEnabled) {
+            setFinalizeDialogOpen(true)
+            return
+        }
+        // Without payments: the audited confirm
+        const audit = await auditConfirm(t('admin_home.finalize_confirm'))
+        if (!audit) return
+        if (await finalize(audit)) setFinalized({ paid: false })
+    }
 
     // The Finalize dialog's confirm: pay first when something is owed, otherwise finalize as usual.
     // If the roll grew since it was priced, the finalize call's 402 backstop still applies.
@@ -128,6 +142,14 @@ const PublishAndShare = () => {
             }
         </Grid>
         {showCost && <FinalizeCostSection lineItems={lineItems} rollCount={rollCount} entitlements={entitlements} />}
+        {!paymentsEnabled && overVoterLimit &&
+            // Stop-gap for when FF_PAYMENTS is off: the itemized cost section replaces it
+            <Grid size={12} sx={{ p: 1, pt: 2, pb: 0 }}>
+                <Typography align='center' variant="body1" sx={{ color: 'error.main', pl: 2 }}>
+                    {`Your election has ${formatCount(rollCount)} voters, exceeds your ${formatCount(entitlements.voter_limit)} voter limit. Please reach out to elections@equal.vote for an override.`}
+                </Typography>
+            </Grid>
+        }
         {(confirmingPayment || confirmation === 'slow') ? <PaymentStatus /> :
         <Grid size={12} sx={{ p: 1, pt: 0, display: 'flex', alignItems: 'center' }}>
             <PrimaryButton

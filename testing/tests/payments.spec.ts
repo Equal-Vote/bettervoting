@@ -2,8 +2,18 @@ import { test, expect, APIRequestContext, BrowserContext } from '@playwright/tes
 import { randomUUID } from 'crypto';
 import { API_BASE_URL, getSub } from './helperfunctions';
 
-// Pay-at-finalize UI. Stripe itself is out of reach here, so the CheckoutSession
+// Pay-at-finalize UI behind FF_PAYMENTS. Stripe itself is out of reach here, so the CheckoutSession
 // call is intercepted where a test goes as far as "Proceed to payment".
+
+const enablePayments = (context: BrowserContext) =>
+    context.addInitScript(() => {
+        localStorage.setItem('flag_overrides', JSON.stringify({ PAYMENTS: true }));
+    });
+
+const disablePayments = (context: BrowserContext) =>
+    context.addInitScript(() => {
+        localStorage.setItem('flag_overrides', JSON.stringify({ PAYMENTS: false }));
+    });
 
 const createClosedDraft = async (context: BrowserContext, request: APIRequestContext, voterCount: number) => {
     const sub = await getSub(context);
@@ -61,12 +71,18 @@ const finalizeViaApi = async (request: APIRequestContext, electionId: string) =>
 };
 
 test.describe('Pay at finalize', () => {
+    test.beforeEach(async ({ context }) => {
+        await enablePayments(context);
+    });
+
     test('free: a note instead of the cost table, and the usual finalize confirm', async ({ page, context, request }) => {
         const electionId = await createClosedDraft(context, request, 5);
         await page.goto(`/${electionId}/admin/publish`);
 
         await expect(page.getByText('No cost to finalize: your 5 voters are covered by the free tier.')).toBeVisible();
         await expect(page.getByRole('table')).toHaveCount(0);
+        // The stop-gap override message is replaced while FF_PAYMENTS is on
+        await expect(page.getByText(/please reach out to elections@equal.vote for an override/)).toHaveCount(0);
 
         await page.getByRole('button', { name: 'Finalize Election' }).click();
         const dialog = page.getByRole('dialog');
@@ -164,5 +180,46 @@ test.describe('Pay at finalize', () => {
         await dialog.getByRole('button', { name: 'Cancel' }).click();
         const rolls = await request.get(`${API_BASE_URL}/Election/${electionId}/rolls`);
         expect((await rolls.json()).electionRoll).toHaveLength(98);
+    });
+});
+
+test.describe('Payments flag off', () => {
+    test.beforeEach(async ({ context }) => {
+        await disablePayments(context);
+    });
+
+    test('over the free tier: the override warning above Finalize, no cost table', async ({ page, context, request }) => {
+        const electionId = await createClosedDraft(context, request, 150);
+        await page.goto(`/${electionId}/admin/publish`);
+
+        await expect(page.getByText('Your election has 150 voters, exceeds your 100 voter limit. Please reach out to elections@equal.vote for an override.')).toBeVisible();
+        await expect(page.getByRole('table')).toHaveCount(0);
+        await expect(page.getByText('No cost to finalize', { exact: false })).toHaveCount(0);
+    });
+
+    test('within the free tier: no warning, and the audited finalize confirm', async ({ page, context, request }) => {
+        const electionId = await createClosedDraft(context, request, 5);
+        await page.goto(`/${electionId}/admin/publish`);
+
+        await expect(page.getByRole('button', { name: 'Finalize Election' })).toBeEnabled();
+        await expect(page.getByText(/please reach out to elections@equal.vote for an override/)).toHaveCount(0);
+        await expect(page.getByText('No cost to finalize', { exact: false })).toHaveCount(0);
+
+        await page.getByRole('button', { name: 'Finalize Election' }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog.getByRole('button', { name: /Proceed to payment/ })).toHaveCount(0);
+        await dialog.getByRole('button', { name: 'Submit' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+        await expect(page.getByRole('button', { name: 'Finalize Election' })).toHaveCount(0);
+    });
+
+    test('Add Voters: the free-tier limit line instead of the pricing note', async ({ page, context, request }) => {
+        const electionId = await createClosedDraft(context, request, 5);
+        await page.goto(`/${electionId}/admin/voters`);
+        await expect(page.getByText(/see the cost of finalizing/)).toHaveCount(0);
+        await page.getByRole('button', { name: 'Add Voters' }).click();
+
+        await expect(page.getByText('* Free tier elections are limited to 100 voters, email us at elections@equal.vote for an override')).toBeVisible();
+        await expect(page.getByText(/additional voters are charged at/)).toHaveCount(0);
     });
 });
