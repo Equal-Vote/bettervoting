@@ -1,4 +1,4 @@
-import { checkoutSummary, itemize } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
+import { checkoutSummary, grantedSummary, itemize } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
 
 // Pure unit tests for the shared catalog's itemize: given an election's roll count and its
 // current entitlements, it returns the line items needed to cover the roll.
@@ -45,5 +45,14 @@ describe("checkoutSummary", () => {
     test("cuts a long title", () => {
         const summary = checkoutSummary('x'.repeat(500), [line], { voter_limit: 100 });
         expect(summary).toBe(`Increase voter limit from 100 to 700 for election "${'x'.repeat(199)}…".`);
+    });
+});
+
+describe("grantedSummary", () => {
+    const line = { entitlement_type: 'voter_limit' as const, quantity: 3, unit_entitlement: 200 };
+
+    test("works back from the entitlements after the grant", () => {
+        expect(grantedSummary('Board Election 2027', [line, { ...line, quantity: 1 }], { voter_limit: 1100 }))
+            .toBe('Voter limit increased from 300 to 1100 for election "Board Election 2027".');
     });
 });
