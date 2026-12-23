@@ -27,8 +27,6 @@ ballot:
   submitting: Enviando...
 
   dialog_submit_title: Enviar {{capital_ballot}}?
-  dialog_send_receipt: Enviar recibo de votación por email? 
-  dialog_email_placeholder: Recibo por email 
   dialog_cancel: Cancelar
   dialog_submit: Enviar
   warnings:
