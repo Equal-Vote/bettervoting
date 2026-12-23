@@ -45,11 +45,11 @@ If you don't have a full list of emails, then the ID list is also available as a
 
 ## Unrestricted Elections (those without voter List)
 
-For more casual elections, like online polls, you won't have a voter list available, but BetterVoting still offers some security options to fit your needs.
+Without a voter list, anyone with the election link can take part, subject to the voting limit you choose. To let people find the vote on BetterVoting, turn on **Make Election Publicly Searchable** while it is a draft. See [how to run a public election without voter emails](public_election.md).
 
 ### One vote per device
 
-Stores a cookie to ensure voter can't vote multiple times while using the same browser. This is default option when trying to ensure one person, one vote for casual elections. It provides a great user experience, while also ensuring basic security.
+A browser cookie discourages repeat votes in the same browser. People who share a browser may block one another from voting, and a voter using another browser may vote again. Choose this for a casual vote where you do not need to verify membership.
 
 ### One vote per user 
 
