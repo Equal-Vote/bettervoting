@@ -63,10 +63,10 @@ ballot:
   methods:
     approval:
       instruction_bullets:
-        - Zaznacz pole obok swojego faworyta
-        - Możesz zaznaczyć dowolną liczbę — {{candidates}} nie podlegają limitowi
-      footer_single_winner: Wygrywa {{candidate}} z największą liczbą głosów
-      footer_multi_winner: 'Wygrywają {{candidates}} z największą liczbą głosów (liczba zwycięzców: {{n}})'
+        - Zaznacz kwadrat przy każdej osobie lub opcji, którą popierasz
+        - Możesz zaznaczyć dowolną liczbę kwadratów
+      footer_single_winner: Wygrywa {{candidate}} z największą liczbą głosów poparcia
+      footer_multi_winner: 'Wygrywają {{candidates}} z największą liczbą głosów poparcia (liczba zwycięzców: {{n}})'
       left_title: ''
       right_title: ''
       heading_prefix: ''

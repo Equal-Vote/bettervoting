@@ -100,10 +100,10 @@ ballot:
   methods:
     approval:
       instruction_bullets:
-        - Fill in the bubble next to your favorite
+        - Select the box next to each {{candidate}} you approve of
         - You can select as many {{candidates}} as you like
-      footer_single_winner: The {{candidate}} with the most votes wins
-      footer_multi_winner: The {{n}} {{candidates}} with the most votes wins
+      footer_single_winner: The {{candidate}} with the most approvals wins
+      footer_multi_winner: The {{n}} {{candidates}} with the most approvals win
       left_title: ''
       right_title: ''
       heading_prefix: ''
