@@ -1,0 +1,216 @@
+WEBVTT
+
+1
+00:00:00.222 --> 00:00:03.442
+I’ll assume you’ve registered
+and logged in to BetterVoting.
+
+2
+00:00:03.484 --> 00:00:08.308
+Let’s run a public election for book club
+host, without collecting voter emails.
+
+3
+00:00:08.599 --> 00:00:11.065
+On the home page, click Create Election.
+
+4
+00:00:11.349 --> 00:00:15.391
+Choose Election. We’re filling
+one position, so select Just one.
+
+5
+00:00:15.682 --> 00:00:18.820
+Under Elected Office Title,
+type Book Club Host.
+
+6
+00:00:19.099 --> 00:00:22.378
+Below the candidate fields,
+click Select the voting method.
+
+7
+00:00:22.807 --> 00:00:24.111
+Choose Single-Winner.
+
+8
+00:00:25.224 --> 00:00:30.045
+Pick STAR Voting. Voters score each
+candidate from zero to five stars.
+
+9
+00:00:30.307 --> 00:00:32.957
+Now add one name per
+line under Candidates.
+
+10
+00:00:32.998 --> 00:00:35.163
+We’ll use Alex, Blair, and Casey.
+
+11
+00:00:35.432 --> 00:00:38.546
+Check the names and the voting
+method, then click Next.
+
+12
+00:00:38.849 --> 00:00:43.380
+Choose Customize in Editor so you can
+check who can vote before you publish.
+
+13
+00:00:43.682 --> 00:00:46.474
+In the left menu, open Manage Voters.
+
+14
+00:00:46.766 --> 00:00:50.680
+For a casual vote with one shared link,
+choose No for the voter list.
+
+15
+00:00:50.974 --> 00:00:56.071
+Leave device selected. It uses a browser
+cookie to discourage repeat voting.
+
+16
+00:00:56.349 --> 00:00:59.350
+This is a public demo.
+Anyone can take part.
+
+17
+00:00:59.391 --> 00:01:03.124
+If only members should vote,
+use a voter ID list instead.
+
+18
+00:01:03.391 --> 00:01:06.750
+In Settings, turn on Make
+Election Publicly Searchable.
+
+19
+00:01:07.016 --> 00:01:09.174
+Leave Show Preliminary Results off.
+
+20
+00:01:09.216 --> 00:01:13.649
+People can find the election while
+voting is open. The count stays hidden.
+
+21
+00:01:13.932 --> 00:01:17.750
+Select Preview Ballot, then click
+Vote to see what the group will see.
+
+22
+00:01:18.016 --> 00:01:20.452
+Check the title,
+the names, and the stars.
+
+23
+00:01:20.493 --> 00:01:23.418
+We’re in test mode,
+so you can still fix mistakes.
+
+24
+00:01:23.682 --> 00:01:26.477
+When everything looks right,
+go to Publish and Share.
+
+25
+00:01:26.766 --> 00:01:30.136
+Finalizing locks the ballot
+and clears all test votes.
+
+26
+00:01:30.178 --> 00:01:33.119
+Without a start time,
+voting opens immediately.
+
+27
+00:01:33.161 --> 00:01:35.678
+If you’re ready, click Finalize Election.
+
+28
+00:01:35.974 --> 00:01:38.458
+Read the confirmation, then click Submit.
+
+29
+00:01:38.891 --> 00:01:39.859
+Click Done.
+
+30
+00:01:41.307 --> 00:01:44.827
+Check that Open for votes is on,
+then click Share Election.
+
+31
+00:01:45.266 --> 00:01:48.316
+Select Copy Link. That’s
+the link for your voters.
+
+32
+00:01:48.599 --> 00:01:52.440
+Test it in a private window.
+You should see the title and a Vote button.
+
+33
+00:01:52.724 --> 00:01:57.033
+The public can also find Book Club
+Host under Open Online Elections.
+
+34
+00:01:57.307 --> 00:02:00.102
+Paste that link into your
+club chat with a deadline.
+
+35
+00:02:00.144 --> 00:02:02.181
+Keep the admin page to yourself.
+
+36
+00:02:02.474 --> 00:02:05.148
+At the deadline, go back
+to Publish and Share.
+
+37
+00:02:05.190 --> 00:02:08.559
+We didn’t set an end time,
+so switch off Open for votes.
+
+38
+00:02:08.849 --> 00:02:10.699
+Click Submit to close voting.
+
+39
+00:02:11.266 --> 00:02:15.489
+To share the count, go to Settings
+and turn on Make Results Public.
+
+40
+00:02:15.766 --> 00:02:18.818
+Even after closing,
+the prompt may say preliminary.
+
+41
+00:02:18.860 --> 00:02:21.778
+Check that voting is closed
+before you click Submit.
+
+42
+00:02:22.057 --> 00:02:24.646
+Open Live Results to
+see the official count.
+
+43
+00:02:25.057 --> 00:02:28.114
+In our five sample ballots,
+Alex led on stars.
+
+44
+00:02:28.156 --> 00:02:32.911
+But three voters preferred Blair to Alex,
+so Blair wins the runoff, three to two.
+
+45
+00:02:33.182 --> 00:02:36.595
+The same public link now
+takes voters to View Results.

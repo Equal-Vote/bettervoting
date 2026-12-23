@@ -10,6 +10,8 @@ has_children: true
 
 This section is for the person creating and administering an election or poll on BetterVoting. If you were sent a voting link and just want to cast your ballot, see [For Voters](for_voters.md).
 
+For a first election, [follow the public election video and steps](public_election.md). You can use one voting link without collecting voter emails.
+
 ## The path from idea to results
 
 Every BetterVoting election follows the same lifecycle, and this section is ordered to match it:
