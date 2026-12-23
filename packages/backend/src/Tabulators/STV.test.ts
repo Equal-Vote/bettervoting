@@ -30,6 +30,30 @@ describe("STV Tests", () => {
         expect(results.summaryData.candidates[3].hareScores).toStrictEqual([1,1,0]);
     })
 
+    test("A candidate already at quota receives nothing from another candidate's surplus", () => {
+        // Three seats, 24 ballots, quota 7. Alice (10) and Bob (8) both pass the quota on first choices.
+        // Alice's surplus of 3 is transferred first. Her ballots rank Bob next, but Bob is already
+        // elected, so they pass over him to Carol at 0.3 each: Carol 3 + 3 = 6.
+        // Bob's surplus of 1 then goes to Dave at 0.125 each: Dave 3 + 1 = 4.
+        // Dave is eliminated and Carol takes the last seat.
+        // If Bob could still receive, Alice's surplus would inflate his, most of it would flow on to
+        // Dave (5.9 to Carol's 4.1), and Dave would win the seat.
+        const candidates = ['Alice', 'Bob', 'Carol', 'Dave']
+
+        const votes = [
+            ...Array(10).fill([1, 2, 3, 0, 0]),
+            ...Array(8).fill([0, 1, 0, 2, 0]),
+            ...Array(3).fill([0, 0, 1, 0, 0]),
+            ...Array(3).fill([0, 0, 0, 1, 0]),
+        ]
+        const results = STV(...mapMethodInputs(candidates, votes),3)
+        expect(results.elected.map(c => c.name)).toStrictEqual(['Alice', 'Bob', 'Carol']);
+        const final = (name: string) => results.summaryData.candidates.find(c => c.name == name)?.hareScores
+        expect(final('Carol')?.[1]).toBe(6);
+        expect(final('Bob')?.[1]).toBe(8);
+        expect(final('Dave')?.[2]).toBe(4);
+    })
+
     test("Final seat won by the last remaining candidate", () => {
         // Regression test for a crash on election h93tm4.
         // No one reaches the quota of 5 on first preferences (3/3/2), so candidates
