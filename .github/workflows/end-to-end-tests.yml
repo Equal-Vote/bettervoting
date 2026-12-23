@@ -5,9 +5,12 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  # The merge queue tests main plus the queued PRs; it waits on this event.
+  merge_group:
 
 jobs:
-  test:
+  # The job name is the status check's name: the main ruleset requires "e2e".
+  e2e:
     permissions:     
       pull-requests: write
       id-token: write

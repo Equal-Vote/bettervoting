@@ -1,6 +1,7 @@
 import { ElectionState } from "./ElectionStates";
 import { timeZones, TimeZone } from "./Util";
 import { getVoterAuthenticationMode } from "./VoterAuthenticationMode";
+import { BALLOT_SUBMIT_TYPES, BallotSubmitType } from "./Ballot";
 
 export interface registration_field {
   field_name: string;
@@ -21,6 +22,13 @@ const TermTypes = ['poll', 'election'] as const;
 export type TermType = typeof TermTypes[number];
 export type VoterAccess = 'open' | 'closed' | 'registration';
 export type InvitationType = 'email' | 'address';
+
+// What an election accepts when it doesn't set allowed_submit_types: the two channels
+// that existed before the setting did, so elections created earlier behave as they always have.
+export const DEFAULT_ALLOWED_SUBMIT_TYPES: readonly BallotSubmitType[] = ['submitted_via_browser', 'submitted_via_admin'];
+
+export const allowsSubmitType = (settings: ElectionSettings, submitType: BallotSubmitType): boolean =>
+  (settings.allowed_submit_types ?? DEFAULT_ALLOWED_SUBMIT_TYPES).includes(submitType);
 
 export interface ElectionSettings {
     voter_access?:         VoterAccess;  //   Who is able to vote in election?
@@ -43,6 +51,7 @@ export interface ElectionSettings {
     // set, and only editable in draft, so voters in an election without it know nobody
     // sees a tally before it closes. See canRevealResults / resultsAreRevealed.
     allow_preliminary_results?: boolean;
+    allowed_submit_types?: BallotSubmitType[]; // Channels ballots may arrive by; unset means DEFAULT_ALLOWED_SUBMIT_TYPES
     voter_groups?: string[]; // Named voter groups for this election (FF_PRECINCTS)
     voter_groups_enabled?: boolean; // Whether voter groups are active (FF_PRECINCTS)
 }
@@ -123,6 +132,21 @@ export function electionSettingsValidation(obj:ElectionSettings): string | null 
   }
   if (obj.allow_preliminary_results !== undefined && typeof obj.allow_preliminary_results !== 'boolean'){
     return "Invalid Allow Preliminary Results";
+  }
+  if (obj.allowed_submit_types !== undefined) {
+    if (!Array.isArray(obj.allowed_submit_types)) {
+      return "Invalid Allowed Submit Types";
+    }
+    if (obj.allowed_submit_types.length === 0) {
+      return "allowed_submit_types must not be empty";
+    }
+    const validTypes: readonly string[] = BALLOT_SUBMIT_TYPES;
+    if (!obj.allowed_submit_types.every((t: unknown) => typeof t === 'string' && validTypes.includes(t))) {
+      return "Invalid Allowed Submit Types value";
+    }
+    if (new Set(obj.allowed_submit_types).size !== obj.allowed_submit_types.length) {
+      return "allowed_submit_types must not repeat a value";
+    }
   }
   if (obj.voter_groups_enabled !== undefined && typeof obj.voter_groups_enabled !== 'boolean'){
     return "Invalid Voter Groups Enabled";

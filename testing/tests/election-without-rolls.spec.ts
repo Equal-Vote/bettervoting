@@ -132,6 +132,7 @@ test('vote in election restricted by account', async ({page}) => {
     await page.waitForURL(`**/${electionId}/admin/publish`)
     await page.getByRole('button', { name: 'Finalize Election' }).click();
     await page.getByRole('button', { name: 'Submit' }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('link', { name: 'Live Ballot' }).click();
     await page.getByRole('link', { name: 'Vote', exact: true }).click();
     await page.getByLabel('I have read the instructions').check();

@@ -1,5 +1,4 @@
 export const sharedConfig = {
-    FREE_TIER_PRIVATE_VOTER_LIMIT: 100,
     ELECTION_VOTER_LIMIT_OVERRIDES: {
         'ee948c52-f79e-4449-acb1-1296debc0884': 10,
         'h33qt8': 1000, // Brianna Johns, Gathering for Open Science Hardware
@@ -27,6 +26,7 @@ export const sharedConfig = {
     FF_PRECINCTS: 'false',
     FF_THEMES: 'false',
     FF_ALL_STATS: 'false',
+    FF_PAYMENTS: 'false', // frontend-only: pay-at-finalize UI (itemized cost, checkout dialogs, return page)
     DEV_USERS: [
         'bc111019-40b1-41ad-9cc4-c292d3a8dc84', // Arend -  primary
         'df7d74a1-a2f6-48a7-b386-64705d1ec629', // Arend

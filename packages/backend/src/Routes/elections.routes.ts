@@ -13,6 +13,8 @@ import {
     editElection,
     editElectionRoles,
     finalizeElection,
+    createCheckoutSession,
+    confirmCheckoutSession,
     getElectionHistory,
     getElectionResults,
     getElections,
@@ -551,6 +553,112 @@ electionsRouter.delete('/Election/:id', asyncHandler(deleteElection))
  *       404:
  *         description: Election not found */
 electionsRouter.post('/Election/:id/finalize',asyncHandler(finalizeElection))
+
+/**
+ * @swagger
+ * /Election/{id}/CheckoutSession:
+ *   post:
+ *     summary: Start a Stripe Checkout Session to buy entitlements (e.g. voter-limit blocks) for an election
+ *     tags: [Elections]
+ *     security:
+ *      - ApiKeyAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The election ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               line_items:
+ *                 type: array
+ *                 description: The itemized cart; each line must exactly match the product catalog's pricing
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     entitlement_type:
+ *                       type: string
+ *                       example: voter_limit
+ *                     quantity:
+ *                       type: integer
+ *                       example: 3
+ *                       description: Number of units (e.g. voter blocks)
+ *                     unit_entitlement:
+ *                       type: integer
+ *                       description: Entitlement each unit grants (e.g. voters per block)
+ *                       example: 200
+ *                     unit_amount:
+ *                       type: integer
+ *                       description: Price per unit in cents
+ *                       example: 1000
+ *               entitlements:
+ *                 type: object
+ *                 description: The election's entitlements the cart was priced against. If given and they've since changed, the request is rejected with 409
+ *                 properties:
+ *                   voter_limit:
+ *                     type: integer
+ *                     example: 100
+ *     responses:
+ *       200:
+ *         description: The hosted Stripe Checkout URL to redirect to
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 url:
+ *                   type: string
+ *       400:
+ *         description: The cart is empty or doesn't match the catalog
+ *       401:
+ *         description: Not signed in, or can't edit this election
+ *       409:
+ *         description: An earlier payment is still being processed, another checkout is being started, or the election's entitlements have changed */
+electionsRouter.post('/Election/:id/CheckoutSession', asyncHandler(createCheckoutSession))
+
+/**
+ * @swagger
+ * /Election/{id}/CheckoutSession/{session_id}/confirm:
+ *   post:
+ *     summary: Ask Stripe whether a checkout was paid and, if so, grant it without waiting on the webhook
+ *     tags: [Elections]
+ *     security:
+ *      - ApiKeyAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The election ID
+ *       - in: path
+ *         name: session_id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The Stripe Checkout Session ID, from the success URL
+ *     responses:
+ *       200:
+ *         description: The transaction's status afterwards
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   enum: [pending, complete, expired]
+ *       401:
+ *         description: Not signed in, or can't edit this election
+ *       404:
+ *         description: No checkout with this session ID for this election */
+electionsRouter.post('/Election/:id/CheckoutSession/:session_id/confirm', asyncHandler(confirmCheckoutSession))
 
 /** 
  * @swagger

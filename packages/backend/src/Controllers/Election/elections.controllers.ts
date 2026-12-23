@@ -12,6 +12,7 @@ import { ElectionRoll } from '@equal-vote/star-vote-shared/domain_model/Election
 import { sharedConfig } from '@equal-vote/star-vote-shared/config';
 import { hashString } from '../controllerUtils';
 import { Conflict } from '@curveball/http-errors';
+import { getElectionEntitlements } from './entitlementUtils';
 
 const ElectionsModel =  ServiceLocator.electionsDb();
 const accountService = ServiceLocator.accountService();
@@ -60,8 +61,19 @@ const electionSpecificAuth = async (req: IElectionRequest, res: Response, next: 
         Logger.warn(req, `${className}.electionSpecificAuth: ignoring non-PEM auth_key`);
         return next();
     }
-    const user = accountService.extractUserFromRequest(req, electionKey);
+    let user;
+    try {
+        user = accountService.extractUserFromRequest(req, electionKey);
+    } catch (err: unknown) {
+        // A token that doesn't verify. Hand the error to next() ourselves: this runs as a
+        // router.param callback, where express-async-handler passes a rejection to the
+        // parameter name rather than to next, and the request would never be answered.
+        return next(err);
+    }
     req.user = user;
+    // extractUserFromRequest verifies custom_id_token against the key when the cookie is
+    // present (and throws if it doesn't verify); without the cookie it falls back to temp_id.
+    req.signed_by_election_key = Boolean(req.cookies?.custom_id_token && user);
     return next();
 }
 
@@ -201,7 +213,9 @@ const returnElection = async (req: IElectionRequest, res: Response, _next: NextF
     res.json({
         election: election,
         precinctFilteredElection: getPrecinctFilteredElection(election, roll),
-        voterAuth: { authorized_voter: voterAuthorization.authorized_voter, has_voted: voterAuthorization.has_voted, required: voterAuthorization.required, roles: req.user_auth.roles, permissions: req.user_auth.permissions }
+        voterAuth: { authorized_voter: voterAuthorization.authorized_voter, has_voted: voterAuthorization.has_voted, required: voterAuthorization.required, roles: req.user_auth.roles, permissions: req.user_auth.permissions },
+        // Admin-only: entitlements describe what the election has paid for, which voters have no need to see
+        ...(canEdit && { entitlements: await getElectionEntitlements(election.election_id, req) }),
     })
 }
 

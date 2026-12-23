@@ -120,6 +120,8 @@ test('Full Runthrough', async ({ page }) => {
 	await page.getByRole('link', { name: 'Publish & Share' }).click();
 	await page.getByRole('button', { name: 'Finalize Poll'}).click();
 	await page.getByRole('button', { name: 'Submit'}).click();
+	// Close the "finalized" success dialog
+	await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 
 	// Results start hidden, so reveal them (still on Publish & Share). The election is
 	// open, so the dialog is the preliminary-results warning; confirm it.

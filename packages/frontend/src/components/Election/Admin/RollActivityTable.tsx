@@ -53,6 +53,7 @@ const historyActionColor = (action_type: string): ChipColor => {
         case 'submit':
         case 'update':
         case 'submitted_via_admin':
+        case 'submitted_via_integration':
         case 'submitted_via_browser': return 'primary';
         case 'added': return 'brand';
         case 'approved': return 'success';

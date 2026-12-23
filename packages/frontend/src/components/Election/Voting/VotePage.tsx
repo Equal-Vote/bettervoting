@@ -20,6 +20,7 @@ import DraftWarning from "../DraftWarning";
 import SupportBlurb from "../SupportBlurb";
 import ElectionStateWarning from "../ElectionStateWarning"
 import WriteInSection from "./WriteInSection"
+import { allowsSubmitType } from "@equal-vote/star-vote-shared/domain_model/ElectionSettings";
 import { MissingVoterId, VotingAs } from "./VoterIdentity"
 import { NOTA_ID, makeWriteInCandidateId, isWriteInCandidate } from "@equal-vote/star-vote-shared/utils/makeID";
 
@@ -245,6 +246,11 @@ const VotePage = () => {
 
   const {t} = useSubstitutedTranslation(election.settings.term_type)
 
+
+  // the election home page shows no Vote button then, but the URL can still be typed in
+  if(!allowsSubmitType(election.settings, 'submitted_via_browser')){
+    return <Container disableGutters={true} maxWidth="sm"><Typography sx={{ p: 2 }}>{t('election_home.no_online_voting')}</Typography></Container>
+  }
 
   // Elections with a voter list identify the voter by an ID kept in this browser.
   // If the server doesn't see one (the link was opened in another browser, the

@@ -208,6 +208,7 @@ test.describe('Add Voters', () => {
         await page.waitForURL(`**/${electionId}/admin/publish`)
         await page.getByRole('button', { name: 'Finalize Election' }).click();
         await page.getByRole('button', { name: 'Submit' }).click();
+        await page.getByRole('button', { name: 'Done' }).click();
         await page.getByRole('link', { name: 'Admin Home' }).click();
         await page.waitForURL(`**/${electionId}/admin`)
         await expect(page.getByText('open')).toBeVisible();
