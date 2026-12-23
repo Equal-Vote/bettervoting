@@ -30,6 +30,28 @@ describe("STV Tests", () => {
         expect(results.summaryData.candidates[3].hareScores).toStrictEqual([1,1,0]);
     })
 
+    test("Equal ranks stop a transferred ballot even without an overvote marker", () => {
+        // Alice is elected first with a surplus. Three of her ballots rank Bob and Carol equally
+        // second with no overvote rank stored, so their share of the surplus stops there and goes
+        // to neither. Only the three ballots with a clear second choice transfer to Bob.
+        const candidates = ['Alice', 'Bob', 'Carol']
+
+        const votes = [
+            [1, 2, 0, 0],
+            [1, 2, 0, 0],
+            [1, 2, 0, 0],
+            [1, 2, 2, 0],
+            [1, 2, 2, 0],
+            [1, 2, 2, 0],
+            [0, 1, 0, 0],
+            [0, 1, 0, 0],
+            [0, 0, 1, 0],
+        ]
+        const results = STV(...mapMethodInputs(candidates, votes),2)
+        expect(results.elected.map(c => c.name)).toStrictEqual(['Alice', 'Bob']);
+        expect(results.nExhaustedViaOvervote).toBe(3);
+    })
+
     test("Final seat won by the last remaining candidate", () => {
         // Regression test for a crash on election h93tm4.
         // No one reaches the quota of 5 on first preferences (3/3/2), so candidates

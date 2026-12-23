@@ -26,7 +26,7 @@ describe("IRV Tests", () => {
         expect(results.summaryData.candidates[3].hareScores).toStrictEqual([1]);  
     })
 
-    test("Multiwinner ", () => {
+    test("Multiwinner", () => {
         // Simple multiwinner test, shows first winner's votes transfer correctly
         const candidates = ['Alice', 'Bob', 'Carol', 'Dave']
 
@@ -98,6 +98,95 @@ describe("IRV Tests", () => {
         expect(results.exhaustedVoteCounts).toStrictEqual([1,3]); 
         expect(results.nExhaustedViaOvervote).toBe(2); 
     })
+    test("Equal ranks stop the ballot even without an overvote marker", () => {
+        // Ballots cast on the site store an equal ranking only as equal marks, with no overvote rank.
+        // Alice leads Bob 5-4. Two voters rank Carol first, then Alice and Bob equally. When Carol is
+        // eliminated those two ballots reach the equal ranking and stop, so Alice wins 5-4.
+        const candidates = ['Alice', 'Bob', 'Carol']
+
+        const votes = [
+            // 0 added to end for overvote rank
+            [1, 0, 0, 0],
+            [1, 0, 0, 0],
+            [1, 0, 0, 0],
+            [1, 0, 0, 0],
+            [1, 0, 0, 0],
+            [0, 1, 0, 0],
+            [0, 1, 0, 0],
+            [0, 1, 0, 0],
+            [0, 1, 0, 0],
+            [2, 2, 1, 0],
+            [2, 2, 1, 0],
+        ]
+        const results = IRV(...mapMethodInputs(candidates, votes))
+        expect(results.elected[0].name).toBe('Alice');
+        expect(results.summaryData.candidates[0].hareScores).toStrictEqual([5, 5]);
+        expect(results.summaryData.candidates[1].hareScores).toStrictEqual([4, 4]);
+        expect(results.summaryData.candidates[2].hareScores).toStrictEqual([2, 0]);
+        expect(results.exhaustedVoteCounts).toStrictEqual([0, 2]);
+        expect(results.nExhaustedViaOvervote).toBe(2);
+    })
+
+    test("Equal first ranks stop the ballot in the first round", () => {
+        const candidates = ['Alice', 'Bob', 'Carol']
+
+        const votes = [
+            // 0 added to end for overvote rank
+            [1, 2, 3, 0],
+            [1, 2, 3, 0],
+            [2, 1, 3, 0],
+            [1, 1, 2, 0],// Alice and Bob both first: counts for nobody
+        ]
+        const results = IRV(...mapMethodInputs(candidates, votes))
+        expect(results.elected[0].name).toBe('Alice');
+        expect(results.summaryData.candidates[0].hareScores).toStrictEqual([2]);
+        expect(results.summaryData.candidates[1].hareScores).toStrictEqual([1]);
+        expect(results.exhaustedVoteCounts).toStrictEqual([1]);
+        expect(results.nExhaustedViaOvervote).toBe(1);
+    })
+
+    test("Equal ranks below the ranking in use do not affect the ballot", () => {
+        const candidates = ['Alice', 'Bob', 'Carol']
+
+        const votes = [
+            // 0 added to end for overvote rank
+            [1, 2, 2, 0],// equal ranking at 2 is never reached
+            [1, 2, 3, 0],
+            [2, 1, 3, 0],
+        ]
+        const results = IRV(...mapMethodInputs(candidates, votes))
+        expect(results.elected[0].name).toBe('Alice');
+        expect(results.summaryData.candidates[0].hareScores).toStrictEqual([2]);
+        expect(results.exhaustedVoteCounts).toStrictEqual([0]);
+    })
+
+    test("Equal ranks stop the ballot even if only one of the tied candidates is left", () => {
+        // The ballot stops at the ranking where the overvote is, the same as an uploaded ballot with an
+        // overvote rank. Carol is eliminated first, then Dean. The last ballot then reaches its equal
+        // ranking of Bob and Carol and stops there; it does not pass to Bob.
+        const candidates = ['Alice', 'Bob', 'Carol', 'Dean']
+
+        const votes = [
+            // 0 added to end for overvote rank
+            [1, 0, 0, 0, 0],
+            [1, 0, 0, 0, 0],
+            [1, 0, 0, 0, 0],
+            [1, 0, 0, 0, 0],
+            [0, 1, 0, 0, 0],
+            [0, 1, 0, 0, 0],
+            [0, 1, 0, 0, 0],
+            [0, 0, 1, 0, 0],
+            [0, 0, 0, 1, 0],
+            [0, 2, 2, 1, 0],
+        ]
+        const results = IRV(...mapMethodInputs(candidates, votes))
+        expect(results.elected[0].name).toBe('Alice');
+        expect(results.summaryData.candidates.find(c => c.name == 'Alice')?.hareScores).toStrictEqual([4, 4, 4]);
+        expect(results.summaryData.candidates.find(c => c.name == 'Bob')?.hareScores).toStrictEqual([3, 3, 3]);
+        expect(results.exhaustedVoteCounts).toStrictEqual([0, 1, 3]);
+        expect(results.nExhaustedViaOvervote).toBe(1);
+    })
+
     test("Lots of overvotes Ballots", () => {
         // Exhaust ballot if no remaining candidates
         const candidates = ['Alice', 'Bob', 'Carol', 'Dean']
