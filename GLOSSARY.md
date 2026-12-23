@@ -8,6 +8,10 @@ BetterVoting is an online election and polling platform built by the Equal Vote 
 The canonical trio of ways a visitor can support the project — Volunteer, Donate, Merch — surfaced together in both the nav's "Support Us" dropdown and the landing page's support stripe. `/volunteer` redirects to the codebase contribution guide, so Volunteer already covers code/docs contribution — it isn't a separate action.
 _Avoid_: Contribute (same destination as Volunteer, not a distinct Support Action)
 
+**Submission Channel**:
+The route by which a ballot enters an election. Three are defined: **Online** (`submitted_via_browser`), a voter casts it on the website; **Admin upload** (`submitted_via_admin`), an election admin uploads it; **Integration** (`submitted_via_integration`), an external service such as a discord bot sends it, signed with the key matching the election's `auth_key`. Only an election with an `auth_key` can allow the integration channel; a vote counts as an integration ballot when it arrives with a token signed by that key and the election lists the channel. An election lists the channels it accepts in `allowed_submit_types` on `ElectionSettings`; when unset it accepts online and admin upload. Like the other settings, the list can only be changed while the election is a draft.
+_Distinct from_ `ballot_source`, which says whether an election's ballots come from live voting or from a prior election's archive.
+
 **Voter Roll**:
 The list of voters an election admin has registered for an election. Each entry is identified by a voter ID, an email, or both. The admin UI calls it the "voter list" and the code calls its entries "election roll" rows; they are the same thing.
 _Avoid_: Electorate, voter database
