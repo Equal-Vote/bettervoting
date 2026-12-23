@@ -1,0 +1,6 @@
+FROM bettervoting:kind
+USER root
+ENV NODE_ENV=development
+COPY . /usr/src/app/
+RUN sed -i 's/\r$//' /usr/src/app/replace.sh
+RUN npm run build -w @equal-vote/star-vote-shared
