@@ -1,26 +1,63 @@
 import Grid from "@mui/material/Grid";
-import { Box } from "@mui/material";
+import { Alert, Box, CircularProgress } from "@mui/material";
 import { Typography } from "@mui/material";
 import { PrimaryButton } from "../../styles";
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { itemize } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
+import { formatCount } from '@equal-vote/star-vote-shared/utils/numberFormat';
 import ShareButton from "../ShareButton";
-import { useEffect } from "react";
-import { useFinalizeElection, useGetRolls, useSetOpenState } from "../../../hooks/useAPI";
+import { useEffect, useState } from "react";
+import { useGetRolls, useSetOpenState } from "../../../hooks/useAPI";
 import { SwitchSetting } from '../../util';
-import useConfirm from '../../ConfirmationDialogProvider';
 import useAuditConfirm from './useAuditConfirm';
 import useElection from '../../ElectionContextProvider';
 import useAuthSession from '../../AuthSessionContextProvider';
 import { AdminPageNavigation } from '../Sidebar';
 import useOptimisticToggle from '~/hooks/useOptimisticToggle';
+import useFeatureFlags from '~/components/FeatureFlagContextProvider';
+import { canInviteNow, useFinalize } from './useFinalize';
+import { useCheckout } from './Payments/useCheckout';
+import FinalizeCostSection from './Payments/FinalizeCostSection';
+import FinalizeDialog from './Payments/FinalizeDialog';
+import FinalizedDialog from './Payments/FinalizedDialog';
+import { CHECKOUT_SESSION_PARAM, FINALIZE_COST_ID } from './Payments/paymentsUtils';
+import { useCheckoutConfirmation } from './Payments/useCheckoutConfirmation';
 
 const PublishAndShare = () => {
     const authSession = useAuthSession()
     const { t, election, entitlements, refreshElection: fetchElection, permissions, enqueueWrite } = useElection()
+    const flags = useFeatureFlags()
+    const paymentsEnabled = flags.isSet('PAYMENTS')
 
-    const { makeRequest: finalize } = useFinalizeElection(election.election_id)
+    const finalize = useFinalize()
+    const { startCheckout, isPending: checkoutPending } = useCheckout()
+    const [finalizeDialogOpen, setFinalizeDialogOpen] = useState(false)
+    // Set once finalized: the success dialog, and whether it followed a payment
+    const [finalized, setFinalized] = useState<{ paid: boolean } | null>(null)
+    const navigate = useNavigate()
 
-    // Finalize is where the voter limit is enforced (validateEntitlements), so warn before the 402
+    // Back from paying to Finalize (CheckoutReturn sends Stripe's return here): confirm the payment
+    // in place of the Finalize button, then finalize and show the success dialog
+    const [searchParams, setSearchParams] = useSearchParams()
+    const [returnedFromCheckout] = useState(() => searchParams.has(CHECKOUT_SESSION_PARAM) && election.state === 'draft')
+    const confirmation = useCheckoutConfirmation(returnedFromCheckout, true)
+    const [finalizingPaid, setFinalizingPaid] = useState(false)
+    useEffect(() => {
+        if (confirmation !== 'confirmed') return
+        (async () => {
+            setFinalizingPaid(true)
+            const ok = await finalize()
+            setFinalizingPaid(false)
+            setSearchParams({}, { replace: true })
+            if (ok) setFinalized({ paid: true })
+        })()
+    }, [confirmation])
+    useEffect(() => {
+        // A stale return link (e.g. reloaded after finalizing): drop the param
+        if (!returnedFromCheckout && searchParams.has(CHECKOUT_SESSION_PARAM)) setSearchParams({}, { replace: true })
+    }, [])
+
+    // Finalize is where the voter limit is enforced (validateEntitlements), so price it (or warn) before the 402
     const checkVoterLimit = election.state === 'draft' && election.settings.voter_access === 'closed' && entitlements !== undefined
     const { data: rollData, makeRequest: fetchRolls } = useGetRolls(election.election_id)
     useEffect(() => {
@@ -28,13 +65,23 @@ const PublishAndShare = () => {
     }, [checkVoterLimit])
     const rollCount = rollData?.electionRoll.length
     const overVoterLimit = checkVoterLimit && rollCount !== undefined && rollCount > entitlements.voter_limit
+    // What finalizing costs: the cost section and the Finalize dialog both show this
+    const showCost = paymentsEnabled && checkVoterLimit && rollCount !== undefined
+    const lineItems = showCost ? itemize({ roll_count: rollCount }, entitlements) : []
+    // Until the roll is priced, Finalize can't know whether to confirm or proceed to payment
+    const pricingPending = paymentsEnabled && checkVoterLimit && rollCount === undefined
+
+    // Publish & Share#finalize-cost (linked from Manage Voters and Add Voters) scrolls to the cost once it's rendered
+    const location = useLocation()
+    useEffect(() => {
+        if (showCost && location.hash === `#${FINALIZE_COST_ID}`) {
+            document.getElementById(FINALIZE_COST_ID)?.scrollIntoView({ behavior: 'smooth' })
+        }
+    }, [location.hash, showCost])
 
     const { makeRequest: setOpenState } = useSetOpenState(election.election_id)
 
-    const navigate = useNavigate()
-
     const auditConfirm = useAuditConfirm()
-    const emailConfirm = useConfirm()
 
     const hasPermission = (requiredPermission: string) => {
         return (permissions && permissions.includes(requiredPermission))
@@ -47,31 +94,41 @@ const PublishAndShare = () => {
     </Box>
 
     const finalizeElection = async () => {
-        const audit = await auditConfirm(t('admin_home.finalize_confirm'));
-        if (!audit) return;
-        try {
-            // useFetch already shows the error as a snackbar, including the 402 when the roll is over the voter limit.
-            // TODO: replace that 402 snackbar with the itemized confirmation (checkout) once it exists.
-            const res = await enqueueWrite(expected_update_date => finalize({ expected_update_date, ...audit }));
-            if (!res) return;
-            await fetchElection();
-        } catch (err) {
-            console.error(err);
-            return;
+        // With payments, the Finalize dialog is the only confirm, owed or not (no audit-log prompt on top of it)
+        if (paymentsEnabled) {
+            setFinalizeDialogOpen(true)
+            return
         }
-
-        const currentTime = new Date();
-        if (
-            election.settings.voter_access === 'closed' &&
-            election.settings.invitation === 'email' &&
-            (!election.start_time || currentTime.getTime() > new Date(election.start_time).getTime()) &&
-            (!election.end_time || currentTime.getTime() < new Date(election.end_time).getTime())
-        ){
-            if(await emailConfirm(t('admin_home.finalize_email_confirm'))){
-                navigate(`/${election.election_id}/admin/voters`)
-            }
-        }
+        // Without payments: the audited confirm
+        const audit = await auditConfirm(t('admin_home.finalize_confirm'))
+        if (!audit) return
+        if (await finalize(audit)) setFinalized({ paid: false })
     }
+
+    // The Finalize dialog's confirm: pay first when something is owed, otherwise finalize as usual.
+    // If the roll grew since it was priced, the finalize call's 402 backstop still applies.
+    const onFinalizeConfirmed = async () => {
+        if (lineItems.length > 0) {
+            await startCheckout(lineItems, entitlements)
+            return
+        }
+        setFinalizeDialogOpen(false)
+        if (await finalize()) setFinalized({ paid: false })
+    }
+
+    // Replaces the Finalize button while a return from Stripe is confirmed and finalized
+    const confirmingPayment = returnedFromCheckout && (confirmation === 'confirming' || confirmation === 'confirmed' || finalizingPaid)
+    const PaymentStatus = () => confirmation === 'slow'
+        ? <Grid size={12} sx={{ p: 1, pt: 2 }}>
+            <Alert severity='info'>
+                Stripe hasn&apos;t confirmed your payment yet. This can take a few minutes for some payment methods.
+                You can leave this page: once the payment lands, the cost above will show as covered and you can finalize.
+            </Alert>
+        </Grid>
+        : <Grid size={12} sx={{ p: 1, pt: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+            <CircularProgress size={24} />
+            <Typography variant='h6'>{finalizingPaid ? 'Payment confirmed. Finalizing…' : 'Confirming your payment…'}</Typography>
+        </Grid>
 
     const FinalizeSection = () => <Box sx={{maxWidth: 800}}>
         <Grid size={12} sx={{ p: 1, pt: 3, pb: 0 }}>
@@ -84,17 +141,19 @@ const PublishAndShare = () => {
                 </Typography>
             }
         </Grid>
-        {overVoterLimit &&
-            // Stop-gap until the itemized cost section replaces it
+        {showCost && <FinalizeCostSection lineItems={lineItems} rollCount={rollCount} entitlements={entitlements} />}
+        {!paymentsEnabled && overVoterLimit &&
+            // Stop-gap for when FF_PAYMENTS is off: the itemized cost section replaces it
             <Grid size={12} sx={{ p: 1, pt: 2, pb: 0 }}>
                 <Typography align='center' variant="body1" sx={{ color: 'error.main', pl: 2 }}>
-                    {`Your election has ${rollCount} voters, exceeds your ${entitlements.voter_limit} voter limit. Please reach out to elections@equal.vote for an override.`}
+                    {`Your election has ${formatCount(rollCount)} voters, exceeds your ${formatCount(entitlements.voter_limit)} voter limit. Please reach out to elections@equal.vote for an override.`}
                 </Typography>
             </Grid>
         }
+        {(confirmingPayment || confirmation === 'slow') ? <PaymentStatus /> :
         <Grid size={12} sx={{ p: 1, pt: 0, display: 'flex', alignItems: 'center' }}>
             <PrimaryButton
-                disabled={election.title.length === 0 || election.races.length === 0 || !hasPermission('canEditElectionState') || !authSession.isLoggedIn()}
+                disabled={election.title.length === 0 || election.races.length === 0 || !hasPermission('canEditElectionState') || !authSession.isLoggedIn() || pricingPending}
                 fullWidth
                 onClick={() => finalizeElection()}
                 sx={{mt: 2}}
@@ -104,6 +163,7 @@ const PublishAndShare = () => {
                 </Typography>
             </PrimaryButton>
         </Grid>
+        }
         {!authSession.isLoggedIn() && 
         <Grid size={12} sx={{ p: 1, pt: 0, display: 'flex', alignItems: 'center' }}>
             <Typography align='center' variant="body1" sx={{ pl: 2, m:'auto' }}>
@@ -162,6 +222,23 @@ const PublishAndShare = () => {
             </Box>
         }
         {election.state === 'draft' && <FinalizeSection /> }
+        <FinalizeDialog
+            open={finalizeDialogOpen}
+            lineItems={lineItems}
+            pending={checkoutPending}
+            onCancel={() => setFinalizeDialogOpen(false)}
+            onConfirm={onFinalizeConfirmed}
+        />
+        <FinalizedDialog
+            open={finalized !== null}
+            paid={finalized?.paid ?? false}
+            canInvite={canInviteNow(election.settings, election.start_time, election.end_time)}
+            onClose={() => setFinalized(null)}
+            onInvite={() => {
+                setFinalized(null)
+                navigate(`/${election.election_id}/admin/voters`)
+            }}
+        />
         <AdminPageNavigation />
     </>
 }

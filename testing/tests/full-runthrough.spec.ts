@@ -121,6 +121,8 @@ test('Full Runthrough', async ({ page }) => {
 	await page.getByRole('link', { name: 'Publish & Share' }).click();
 	await page.getByRole('button', { name: 'Finalize Poll'}).click();
 	await page.getByRole('button', { name: 'Submit'}).click();
+	// Close the "finalized" success dialog
+	await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 
 	// Vote
 	await page.getByRole('link', { name: 'Live Ballot' }).click();

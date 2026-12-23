@@ -1206,12 +1206,6 @@ admin_home:
     message: This removes all {{voter_count}} voters from your election and unlocks your voter list settings so you can change them. You'll need to add your voters again afterwards. Would you like to continue?
     submit: 'Yes, clear the list'
 
-  finalize_email_confirm:
-    title: Send Email Blast
-    message: You can send emails from the voters tab at anytime. Would you like to notify your voters? 
-    cancel: 'No, not now'
-    submit: 'Yes, take me to the voters tab'
-
   finalize_snack: 'Election successfully finalized!'
   
   duplicate_confirm:

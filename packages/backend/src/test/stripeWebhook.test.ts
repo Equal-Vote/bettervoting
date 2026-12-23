@@ -149,7 +149,7 @@ describe('POST /API/StripeWebhook', () => {
         await postEvent(makeEvent('checkout.session.completed'));
 
         const [email] = emails().sentEmails;
-        const summary = `Voter limit increased from ${before} to ${before + 400} for election`;
+        const summary = `Voter limit increased from ${before.toLocaleString('en-US')} to ${(before + 400).toLocaleString('en-US')} for election`;
         expect(email.html).toContain(summary);
         expect(email.text).toContain(summary);
     });

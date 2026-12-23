@@ -1,5 +1,6 @@
 import { ElectionEntitlements, EntitlementType } from "./Entitlement";
 import { pricingConfig } from "../config/PricingConfig";
+import { formatCount } from "../utils/numberFormat";
 
 const { BLOCK_SIZE, PRICE_PER_BLOCK_CENTS } = pricingConfig;
 
@@ -57,16 +58,16 @@ const voterBlock: CatalogProduct = {
     name: `Increase Voter Limit`,
     unit_entitlement: BLOCK_SIZE,
     unit_amount: PRICE_PER_BLOCK_CENTS,
-    describeChange: (from, to) => `Increase voter limit from ${from} to ${to}`,
-    describeGranted: (from, to) => `Voter limit increased from ${from} to ${to}`,
+    describeChange: (from, to) => `Increase voter limit from ${formatCount(from)} to ${formatCount(to)}`,
+    describeGranted: (from, to) => `Voter limit increased from ${formatCount(from)} to ${formatCount(to)}`,
     priceData(quantity) {
-        const blocks = quantity === 1 ? '1 block' : `${quantity} blocks`;
+        const blocks = quantity === 1 ? '1 block' : `${formatCount(quantity)} blocks`;
         return {
             currency: 'usd',
             unit_amount: this.unit_amount,
             product_data: {
                 name: this.name,
-                description: `Adds ${quantity * this.unit_entitlement} voters (${blocks} of ${this.unit_entitlement}) to your election's voter limit.`,
+                description: `Adds ${formatCount(quantity * this.unit_entitlement)} voters (${blocks} of ${formatCount(this.unit_entitlement)}) to your election's voter limit.`,
                 ...(this.image ? { images: [this.image] } : {}),
             },
         };
@@ -104,6 +105,23 @@ export function itemize(state: ItemizeState, entitlements: ElectionEntitlements)
         .map(({ product, quantity }) => catalogLineItem(product, quantity));
 }
 
+// What a cart costs, in cents
+export function cartTotal(lineItems: Pick<CartLineItem, 'quantity' | 'unit_amount'>[]): number {
+    return lineItems.reduce((total, { quantity, unit_amount }) => total + quantity * unit_amount, 0);
+}
+
+// The election's entitlements once a cart is paid for and fulfilled
+export function entitlementsAfter(
+    entitlements: ElectionEntitlements,
+    lineItems: Pick<CartLineItem, 'entitlement_type' | 'quantity' | 'unit_entitlement'>[],
+): ElectionEntitlements {
+    const after = { ...entitlements };
+    lineItems.forEach(({ entitlement_type, quantity, unit_entitlement }) => {
+        after[entitlement_type] += quantity * unit_entitlement;
+    });
+    return after;
+}
+
 type SummaryLineItem = Pick<CartLineItem, 'entitlement_type' | 'quantity' | 'unit_entitlement'>;
 
 // How much of each entitlement the line items add, summed across lines of the same type
@@ -128,10 +146,10 @@ export function checkoutSummary(title: string, lineItems: SummaryLineItem[], ent
 }
 
 // The receipt's summary line, e.g. 'Voter limit increased from 100 to 700 for election "Board Election 2027".'
-// `entitlementsAfter` is read once the grant has committed, so "from" is exact even if another
+// `granted` is read once the grant has committed, so "from" is exact even if another
 // checkout was paid in between (unlike checkoutSummary's, which is computed before payment).
-export function grantedSummary(title: string, lineItems: SummaryLineItem[], entitlementsAfter: ElectionEntitlements): string {
+export function grantedSummary(title: string, lineItems: SummaryLineItem[], granted: ElectionEntitlements): string {
     const changes = addedEntitlements(lineItems).map(([type, amount]) =>
-        productCatalog[type].describeGranted(entitlementsAfter[type] - amount, entitlementsAfter[type]));
+        productCatalog[type].describeGranted(granted[type] - amount, granted[type]));
     return `${changes.join('; ')} for election "${shortTitle(title)}".`;
 }
