@@ -18,6 +18,9 @@ export const sharedConfig = {
         '4k9y4b': 6600, // DSA-LA 2027
     },
     TEMPORARY_ACCESS_HOURS: 10,
+    // How long a browser keeps the key that lets its user claim an election they
+    // created while logged out.
+    CLAIM_KEY_HOURS: 30 * 24,
     CLASSIC_DOMAIN: 'https://classic.star.vote',
     FF_ELECTION_ROLES: 'false',
     FF_CANDIDATE_DETAILS: 'false',

@@ -920,6 +920,14 @@ temporary_access_warning:
      - Finalize and manage elections
      - and more!
 
+claim_election_warning:
+  title: You created this {{election}}
+  description: >
+    It isn't attached to an account yet. Add it to your free bettervoting account to manage it
+    and find it again later. This only works from the browser you created it in.
+  claim: Add to my account
+  claimed: This {{election}} has been added to your account
+
 archived_warning:
   title: Election is Archived
   description: >
