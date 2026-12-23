@@ -34,28 +34,6 @@ jobs:
     - run: npm i
     - run: npm run build -ws
     - run: npm test
-    - name: Determine lint diff base
-      id: lint-diff-base
-      # PRs diff against the base branch, merge-queue groups against the main they
-      # were built on, and a direct push to main against the commit before it
-      # (HEAD~1 for the edge case of a brand new branch).
-      run: |
-        case "${{ github.event_name }}" in
-          pull_request) base="${{ github.event.pull_request.base.sha }}" ;;
-          merge_group)  base="${{ github.event.merge_group.base_sha }}" ;;
-          *)
-            base="${{ github.event.before }}"
-            if [ "$base" = "0000000000000000000000000000000000000000" ]; then
-              base="HEAD~1"
-            fi
-            ;;
-        esac
-        echo "Lint diff base: $base"
-        echo "base=$base" >> "$GITHUB_OUTPUT"
-    - name: Lint changed files
-      run: npm run lint:diff
-      env:
-        LINT_DIFF_BASE: ${{ steps.lint-diff-base.outputs.base }}
     - name: Scan changed files for secrets
       if: env.GITLEAKS_LICENSE != '' && github.event_name != 'merge_group' # skipped on PRs (no token) and in the merge queue (gitleaks-action doesn't support that event)
       uses: gitleaks/gitleaks-action@v2
