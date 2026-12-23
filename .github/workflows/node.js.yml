@@ -57,7 +57,7 @@ jobs:
       env:
         LINT_DIFF_BASE: ${{ steps.lint-diff-base.outputs.base }}
     - name: Scan changed files for secrets
-      if: env.GITLEAKS_LICENSE != '' # The token won't be available on PR's so skip step if it's not there
+      if: env.GITLEAKS_LICENSE != '' && github.event_name != 'merge_group' # skipped on PRs (no token) and in the merge queue (gitleaks-action doesn't support that event)
       uses: gitleaks/gitleaks-action@v2
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
