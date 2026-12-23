@@ -25,6 +25,11 @@ export const sharedConfig = {
     FF_VOTER_FLAGGING: 'false',
     FF_ELECTION_TESTIMONIALS: 'false',
     FF_PRECINCTS: 'false',
+    FF_DRAGGABLE_BALLOT: 'false',
+    FF_RANK_LIMIT: 'false',
+    FF_STV: 'false',
+    FF_IP_AUTH: 'false',
+    FF_KEYCLOAK_AUTH: 'false',
     FF_THEMES: 'false',
     FF_ALL_STATS: 'false',
     DEV_USERS: [

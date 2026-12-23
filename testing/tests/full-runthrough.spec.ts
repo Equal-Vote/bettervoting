@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-import {  API_BASE_URL } from './helperfunctions';
+import { API_BASE_URL, setFeatureFlags } from './helperfunctions';
 let electionId = '';
 
 test('Full Runthrough', async ({ page }) => {
@@ -47,11 +47,15 @@ test('Full Runthrough', async ({ page }) => {
 
 	// Election Settings
 	await page.getByRole('link', { name: 'Settings' }).click();
-	// Rank limit is always shown as an inline segmented control (one toggle button
-	// per value); pick "8". Each button is labelled "<n> ranks". Asserting
-	// aria-pressed gives the optimistic write a settle point before we navigate away.
+	// A custom limit stays visible after the organizer turns off the flag.
+	await expect(page.getByRole('switch', { name: /Show Preliminary Results/ })).toBeVisible();
+	await expect(page.getByRole('group', { name: 'Rank Limit' })).toHaveCount(0);
+	await setFeatureFlags(page, { RANK_LIMIT: true });
 	const rankEight = page.getByRole('button', { name: '8 ranks' });
+	const saved = page.waitForResponse(`**/API/Election/${electionId}/edit`);
 	await rankEight.click();
+	expect((await saved).status()).toBe(200);
+	await setFeatureFlags(page, {});
 	await expect(rankEight).toHaveAttribute('aria-pressed', 'true');
 	// Editor-created elections start with preliminary results off; turn them on so
 	// the results check at the end can see the winner.
