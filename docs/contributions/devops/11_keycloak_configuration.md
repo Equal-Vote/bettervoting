@@ -90,7 +90,7 @@ Repeat all the the following steps for the STAR Voting realm and the STAR Voting
 1. Under "Realm Settings" > "Email". Set the following (this assumes you setup sendgrid seperately)
     * Host: smtp.sendgrid.net
     * Port: 465
-    * From: elections@star.vote
+    * From: noreply@bettervoting.com
     * Enable SSL: ON
     * Enable Authenticaion: ON
     * Authentication Username: apikey
