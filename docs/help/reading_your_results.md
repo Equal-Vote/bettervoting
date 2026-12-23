@@ -1,11 +1,10 @@
 ---
 layout: default
 title: Reading Your Results
-nav_order: 9
-parent: BetterVoting Documentation
+nav_order: 2
+parent: Counting and Results
+grand_parent: Running an Election
 ---
-
-{:toc}
 
 # Reading Your Results
 
@@ -20,7 +19,7 @@ The top of the page names the winner, the number of voters, and the voting metho
 Two notes on what you see there:
 
 - **"PRELIMINARY RESULTS"** is about the election's status, not about confidence in the count. Results stay labeled preliminary until the election is closed — see [Preliminary Results](preliminary_results.md).
-- **The voter count is the number of ballots in the tally.** A ballot that scores every candidate the same — including all zeros or all fives — expresses no preference between anyone, so it is set aside as an abstention and does not appear in this count.
+- **The voter count is everyone who voted in the race, including abstentions.** A ballot that scores every candidate the same — all zeros, all fives, or left blank — expresses no preference between anyone, so it counts as an abstention. Abstentions are in this number but not in the charts and percentages below it, so those can add up to fewer voters than the headline shows.
 
 ## The two round charts
 
@@ -30,21 +29,23 @@ STAR Voting counts in two rounds, and the page shows one chart for each.
 
 **Automatic Runoff Round.** Only the two finalists appear. Your ballot now counts as one full vote for whichever finalist you scored higher — a five-star gap and a one-star gap are the same single vote here. Ballots that scored both finalists the same go into a third bar, **Equal Support**: they expressed no preference between the two, so they are counted for neither.
 
-The finalist preferred by more voters wins. Because the scoring round asks *how much* support each candidate has and the runoff asks *how many* voters prefer each finalist, the candidate with the most stars is not always the winner — when they come apart, the runoff result stands, since that is the round that counts each voter equally.
+The finalist preferred by more voters wins. Because the scoring round asks *how much* support each candidate has and the runoff asks *how many* voters prefer each finalist, the candidate with the most stars is not always the winner — when they come apart, the runoff result stands, since that is the round that counts each voter equally. When that happens, the page adds a short note titled *"Why is the top scoring candidate different from the winner?"*
 
-**The dashed line is the majority threshold**, and its label matters: it marks half of the voters *with a preference*, not half of everyone. If 40 of 100 voters land in Equal Support, the remaining 60 decide the race, and the threshold sits at 30 — which is 30% on the chart's all-voters scale. That is how a winner can show well under 50% on the chart and still hold a majority of the voters who chose between the finalists.
+**The dashed line is the majority threshold**, and its label matters: it marks half of the voters *with a preference*, not half of everyone. If 40 of 100 counted ballots land in Equal Support, the remaining 60 decide the race, and the threshold sits at 30 — which is 30% on the chart's scale. That is how a winner can show well under 50% on the chart and still hold a majority of the voters who chose between the finalists.
 
-Two controls live on this card: a toggle between the bar chart and a pie chart of just the two finalists, and a switch between percentages and raw vote counts. On a small election, the raw counts are the easier read.
+Two buttons on this card switch between the bar chart and a pie chart of just the two finalists. To see vote counts instead of percentages, point at the bar chart with your mouse. On a small election, the counts are the easier read.
+
+If the race elects more than one winner, there is a pair of charts for each seat, and you can page through them.
 
 ## Race Details
 
-Expand **Race Details** for the same two rounds as tables.
+Expand **Race Details** for the same two rounds as tables. In a race with more than one winner these two tables aren't shown; use **Tabulation Steps**, described below, instead.
 
 The **Scores Table** lists every candidate's star total, with the two finalists highlighted.
 
 The **Runoff Table** shows each finalist's runoff votes under two percentage columns:
 
-- **% Runoff Votes** — out of *all* voters, including Equal Support. This column sums to 100%, and its job is to show how large the no-preference group was.
+- **% Runoff Votes** — out of all counted ballots, including Equal Support but not abstentions. This column sums to 100%, and its job is to show how large the no-preference group was.
 - **% Between Finalists** — out of only the voters who preferred one finalist to the other. Equal Support has no entry here, because those are exactly the ballots removed to build this denominator. **This is the column that decides the race**, and it is where the winner's majority appears.
 
 When Equal Support is 0, the two columns are identical — there is nothing to remove.
@@ -61,9 +62,9 @@ Not an analysis — the count itself, narrated round by round. If any tiebreaker
 
 Pick a candidate and get one bar per opponent: that candidate against each rival, one on one, with all other candidates ignored.
 
-Each bar has three bands — voters who gave more stars to the selected candidate, voters who scored the two the same, and voters who gave more stars to the opponent. The three bands add up to all voters, and a star marks the side that won the pair.
+Each bar has three bands — voters who gave more stars to the selected candidate, voters who scored the two the same, and voters who gave more stars to the opponent. The three bands add up to all counted ballots, and a star marks the side that won the pair.
 
-Watch for the middle band. A candidate can win a matchup with 40% against 20% while 40% of voters scored the pair equally. A head-to-head win means *more voters preferred one than the other* — not a majority of everybody.
+Watch for the middle band. A candidate can win a matchup with 40% against 20% while the other 40% scored the pair equally. A head-to-head win means *more voters preferred one than the other* — not a majority of everybody.
 
 This panel also shows you the full preference landscape: a candidate who beats every rival head to head, or a candidate who loses every pairing, is visible at a glance, one bar at a time.
 
