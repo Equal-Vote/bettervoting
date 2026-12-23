@@ -448,6 +448,10 @@ export default function Results({ race, results }: {race: Race, results: Electio
   })();
   // added a null check for sandbox support
   const removeTieBreakFromTitle = (election?.settings.break_ties_randomly ?? false) && results.tieBreakType == 'random';
+  // summaryData.candidates is sorted for display (e.g. by score), so the random draw has to be recovered from tieBreakOrder
+  const randomTiebreakOrder = [...results.summaryData.candidates]
+    .sort((a, b) => a.tieBreakOrder - b.tieBreakOrder)
+    .map(c => c.name);
 
   const {t} = useSubstitutedTranslation(election?.settings?.term_type ?? 'election', {
     methodKey: methodValueToTextKey[results.votingMethod]
@@ -491,8 +495,11 @@ export default function Results({ race, results }: {race: Race, results: Electio
             <>
             <Typography variant="h5" sx={{fontWeight: 'bold'}}>{t('results.tie_title')}</Typography>
             {!removeTieBreakFromTitle && <Typography component="p" sx={{fontWeight: 'bold'}}>
-                {/* HACK: the backend doesn't actually export the tiebreak list aside from the roundResult logs, but I happen to know that the backend pre-sorted candidates */}
-                {t('results.random_tiebreak_subtitle', {names: results.elected.map(c => c.name), tiebreak_candidate_names: results.summaryData.candidates.map(c => c.name)})}
+                {results.tieBreakType === 'random' ?
+                  t('results.random_tiebreak_subtitle', {names: results.elected.map(c => c.name), tiebreak_candidate_names: randomTiebreakOrder})
+                :
+                  t('results.tiebreak_subtitle', {names: results.elected.map(c => c.name)})
+                }
             </Typography>}
             </>
           :

@@ -279,6 +279,7 @@ results:
     Still waiting for results
     No votes have been cast
   tie_title: 'Tied!'
+  tiebreak_subtitle: '{{names}} won after tiebreaker'
   random_tiebreak_subtitle: '{{names}} won after tiebreaker !tip(random_tie_order)'
   win_long_title_prefix: '⭐Winners⭐'
   win_title_postfix_one: 'wins!'
