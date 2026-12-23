@@ -1,17 +1,22 @@
 ---
 layout: default
 title: Glossary
-nav_order: 17
-parent: BetterVoting Documentation
+nav_order: 4
+parent: Reference
+grand_parent: Running an Election
 ---
 
 # Glossary
 
 Definitions for the terms you'll meet in BetterVoting — on ballots, on results pages, in the admin panel, and in the emails it sends. Each entry starts with the plain answer; notes for election administrators follow where they matter.
 
+## Abstention
+
+A ballot that expresses no preference in a race. That means a race left blank or, in STAR and Proportional STAR, one where every candidate got the same score. Abstentions are included in the number of voters shown with the results, but not in the charts and percentages.
+
 ## Admin
 
-A person the election owner has given management access to. Admins can edit the election while it's in draft, add voters to the voter roll, approve or invalidate voter entries, view preliminary results, send email blasts, and approve write-in candidates. Admins cannot delete the election, change who has which role, or finalize/open/close the election — those belong to the [owner](#owner).
+The person running the election. For now that is normally its [owner](#owner): sharing an election with other admins is still in development.
 
 ## Approval Voting
 
@@ -19,11 +24,11 @@ A voting method where you mark every candidate you approve of — as many or as 
 
 ## Archived
 
-The final election state. Archiving prevents any future changes and hides the election from your elections page. The owner can archive an election from any state, and it cannot be undone. Voters cannot cast ballots in an archived election.
+The final election state. Archiving prevents any future changes and hides the election from your elections page unless you filter for archived ones. The owner can archive an election from any state, and it cannot be undone. Voters cannot cast ballots in an archived election.
 
-## Auditor
+## Audit log
 
-A role with read-and-verify access. Auditors can view the election, the voter roll, the anonymized ballots, and preliminary results, and can flag entries that look wrong — but they cannot change the election or the votes. The role exists so someone outside the admin team can independently check an election.
+The record of what has happened to an election since it was finalized, such as when it was opened, closed, or archived, and when an admin looked up a voter's private link. Open it with the **Audit Log** button on the results page. See [Security Options](security_options.md).
 
 ## Automatic Runoff
 
@@ -31,11 +36,11 @@ The second round of STAR Voting. The two highest-scoring candidates from the [Sc
 
 ## Ballot
 
-The set of choices one voter submits — your scores, ranks, approvals, or selection, across every race in the election. In an election set up as a poll, the on-screen word is **response**. After submitting you'll see a confirmation page with a [Ballot ID](#ballot-id).
+The set of choices one voter submits — your scores, ranks, approvals, or selection, across every race in the election. In an election set up as a poll, the on-screen word is **response**. After submitting you'll see a page headed *Ballot Submitted*.
 
 ## Ballot ID
 
-The identifier for your submitted ballot. It appears in your email receipt, and deliberately **not** on the confirmation screen in your browser — so that nobody can stand over you and demand you prove how you voted. It lets you return to view your ballot, and — if the election allows ballot updates — change it while voting is open.
+The identifier of one ballot in the [cast vote record](#cast-vote-record). Voters are deliberately never told theirs, on screen or by email, so that nobody can demand that you prove how you voted. See [Exporting Your Data](exporting_your_data.md).
 
 ## Basic Multi-Winner
 
@@ -47,7 +52,7 @@ A person or option you can vote for in a race. In an election set up as a poll, 
 
 ## Cast vote record
 
-The full, anonymized list of every ballot cast, showing how each ballot voted without showing who cast it. Useful for independent verification, [hand counting](hand_count.md), or running the ballots through another tool.
+The full, anonymized list of every ballot cast, showing how each ballot voted without showing who cast it. When results are public, anyone can download it from the results page: see [Exporting Your Data](exporting_your_data.md). Useful for independent verification, [hand counting](hand_count.md), or running the ballots through another tool.
 
 ## Choose One
 
@@ -59,11 +64,7 @@ The election state after voting ends. No more ballots can be cast, and results b
 
 ## Condorcet
 
-A way of judging elections by head-to-head matchups: a Condorcet winner is the candidate who would beat every other candidate one-on-one. On BetterVoting, [Ranked Robin](#ranked-robin) elects this way, and the **Head-to-Head Matchups** panel under Stats for Nerds shows the same matchup grid for other methods.
-
-## Credentialer
-
-A role for the person who verifies voters. Credentialers can view the voter roll, flag entries, and approve voters, but cannot edit the election or see results controls. Useful when the person checking membership rolls shouldn't also have admin power over the election.
+A way of judging elections by head-to-head matchups: a Condorcet winner is the candidate who would beat every other candidate one-on-one. On BetterVoting, [Ranked Robin](#ranked-robin) elects this way, and the **Head-to-Head Matchups** panel on the results page shows the same matchups for every method except Choose One.
 
 ## Draft
 
@@ -79,11 +80,11 @@ One of the two kinds of restricted voter list (see also [ID list](#id-list)). Yo
 
 ## Equal Support
 
-In a STAR runoff, a ballot that scored both finalists the same shows **equal support** — it expresses no preference between them, so it isn't added to either finalist's runoff total. These ballots still counted fully in the Scoring Round; the results page reports how many voters expressed no preference between the finalists. Sometimes also called *equal preference* or *no preference*.
+In a STAR runoff, a ballot that scored both finalists the same shows **equal support**: it expresses no preference between them, so it isn't added to either finalist's runoff total. These ballots still counted fully in the Scoring Round, and the results page shows how many there were. Sometimes also called *equal preference* or *no preference*.
 
 ## Exhausted
 
-In Ranked Choice Voting and STV, a ballot becomes exhausted when it can no longer count for anyone — every candidate the voter ranked has been eliminated, or a ballot error (like too many skipped or duplicate ranks) stopped it from transferring. Exhausted ballots appear as their own row in the tabulation rounds table.
+In Ranked Choice Voting and STV, a ballot becomes exhausted when it can no longer count for anyone because every candidate the voter ranked is out of the running. Skipping a rank doesn't exhaust a ballot; the vote moves on to the next candidate the voter ranked. Exhausted ballots appear as their own row in the tabulation rounds table.
 
 ## Finalized
 
@@ -95,7 +96,7 @@ One of the two kinds of restricted voter list (see also [Email list](#email-list
 
 ## None of the Above
 
-An option an admin can add to a race, guaranteed to be listed at the bottom of the ballot. It functions like any other candidate — voters can score, rank, or approve it — which lets voters register that they support no one.
+An option listed at the bottom of the ballot. Adding it to a race is a [beta feature](how_to_enable_beta_features.md). It functions like any other candidate — voters can score, rank, or approve it — which lets voters register that they support no one.
 
 ## Official results
 
@@ -107,7 +108,7 @@ The state in which real voting happens. Voters can cast ballots; the election ca
 
 ## Owner
 
-The account that created (or claimed) the election. The owner can do everything an [admin](#admin) can, plus: assign roles, delete the election, change its state (finalize, open, close, archive), edit the voter roll, and invalidate individual ballots.
+The account that created the election, or claimed it by signing in after starting it without an account. Only the owner can finalize, open, close, archive, or duplicate it. A poll published straight from the home page with **Publish Now** has no owner, so nobody can change or close it.
 
 ## Preliminary results
 
@@ -155,7 +156,7 @@ Score Then Automatic Runoff. You score every candidate from 0 to 5 stars; the tw
 
 ## Stats for Nerds
 
-The expandable panel on the results page with deeper analysis: head-to-head matchups, average supporter profiles, how many scores or ranks voters used, name recognition, and voter error rates. Informational only — it doesn't affect who won.
+The expandable panel on the results page with deeper analysis. What's in it depends on the voting method: STAR races show the tabulation steps, how equal support was distributed, head-to-head matchups, and average supporter profiles, while Ranked Choice races also show voter errors. Informational only — it doesn't affect who won.
 
 ## Test votes
 
@@ -163,7 +164,7 @@ Ballots cast while an election is in [draft](#draft). They behave like real ball
 
 ## Tiebreaker
 
-The procedure used when candidates end a round exactly tied. BetterVoting applies the Official Tiebreaker Protocol — prefer the candidate more voters scored higher, then the one with the most five-star ratings, then a random draw — and the results page shows which step decided it. The random draw uses a published candidate-shuffle so it can be verified afterwards. See [Ties](ties.md).
+The procedure used when candidates end a round exactly tied. The steps depend on the voting method, and in some cases on the round. When nothing else separates the candidates, BetterVoting makes a random draw, using a published shuffle so it can be checked afterwards. See [Ties](ties.md).
 
 ## Voter ID
 
@@ -171,7 +172,7 @@ The credential a voter in a restricted election uses to cast their ballot — ei
 
 ## Voter roll
 
-The voter list for a restricted election: who may vote, whether they've voted, and their entry's status (registered, approved, flagged, or invalid). Admins use it to track turnout and send reminders; it shows *whether* each person voted, never *how*. Also called the voter list. Note: once the first voters are added, the voter-list settings are locked in for that election.
+The voter list for a restricted election: who may vote, whether they've voted, and their entry's status (registered, approved, flagged, or invalid). Admins use it to track turnout and send reminders; it shows *whether* each person voted, never *how*. Also called the voter list. Note: once you add the first voter, you can't change whether the election is restricted or which kind of list it uses, unless you clear the list while the election is still a draft.
 
 ## Voting method
 
@@ -179,4 +180,4 @@ How a race is voted on and counted. BetterVoting supports STAR Voting, Proportio
 
 ## Write-in
 
-A candidate a voter adds by name instead of picking from the printed list, in races where the admin has enabled write-ins. Write-in candidates start unapproved: an admin must review and approve them (merging misspellings, excluding ineligible entries) before their votes appear in results — until then the results page notes how many write-in scores were not counted. See the [FAQ](faq.md).
+A candidate a voter adds by name instead of picking from the printed list, in races where the admin has enabled write-ins. Write-in candidates start unapproved: an admin must review and approve them before their votes appear in results — until then the results page notes how many write-in scores were not counted. Different spellings of a name can't be combined. See [Ballot Options](ballot_options.md#write-in-candidates).
