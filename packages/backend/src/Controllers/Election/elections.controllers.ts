@@ -61,8 +61,19 @@ const electionSpecificAuth = async (req: IElectionRequest, res: Response, next: 
         Logger.warn(req, `${className}.electionSpecificAuth: ignoring non-PEM auth_key`);
         return next();
     }
-    const user = accountService.extractUserFromRequest(req, electionKey);
+    let user;
+    try {
+        user = accountService.extractUserFromRequest(req, electionKey);
+    } catch (err: unknown) {
+        // A token that doesn't verify. Hand the error to next() ourselves: this runs as a
+        // router.param callback, where express-async-handler passes a rejection to the
+        // parameter name rather than to next, and the request would never be answered.
+        return next(err);
+    }
     req.user = user;
+    // extractUserFromRequest verifies custom_id_token against the key when the cookie is
+    // present (and throws if it doesn't verify); without the cookie it falls back to temp_id.
+    req.signed_by_election_key = Boolean(req.cookies?.custom_id_token && user);
     req.electionKeyAuth = true;
     return next();
 }

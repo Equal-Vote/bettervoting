@@ -1,0 +1,47 @@
+# BetterVoting
+
+> BetterVoting (https://bettervoting.com) is a free, open-source site for running polls and elections with STAR Voting, Approval, Ranked Robin, ranked choice and other methods. This file tells AI agents and scripts where the API is and how to create a quick poll without an account.
+
+- The API lives under `https://bettervoting.com/API`. It is JSON over HTTPS.
+- Interactive reference: https://bettervoting.com/API/Docs/ (Swagger UI; the capital letters matter).
+- Any address this site doesn't recognise returns the web app's HTML with status 200, not a 404. If you get HTML back from a guessed address, it doesn't exist.
+
+## Create a poll without an account
+
+Send `POST https://bettervoting.com/API/Elections` with a JSON body and no cookies or tokens. The request and response schemas are in the [API reference](https://bettervoting.com/API/Docs/), and there is a worked example of the call on the [auth_key page](https://docs.bettervoting.com/contributions/developers/7_auth_key.html) (leave out `auth_key` unless you need to manage the poll later).
+
+What the reference doesn't make obvious:
+
+- The body must be wrapped in `"Election"`. Without the wrapper the server answers 500 with a bare `"Error"`.
+- `"owner_id": null` makes the poll **ownerless**. See the next section before you choose this.
+- `"state": "finalized"` with no `start_time` opens the poll for voting straight away. Add `end_time` (an ISO 8601 date) to have it close by itself.
+- You choose `race_id` and each `candidate_id`: any strings that are unique within the poll.
+- `voter_access` and `voter_authentication` must be one of a fixed set of combinations, listed on the [voter authentication modes](https://docs.bettervoting.com/contributions/developers/6_voter_authentication_modes.html) page. The site's own quick polls use `"voter_access": "open"` with `{ "voter_id": true }`, which allows one vote per browser.
+
+The response is `{ "election": { "election_id": "abc123", ... } }`. With that ID, the voting link to share is `https://bettervoting.com/abc123` and the results page is `https://bettervoting.com/abc123/results`.
+
+## Ownerless polls can't be changed
+
+A poll created with `"owner_id": null` belongs to nobody. That is the right choice for a throwaway poll made by an agent, and it is what the site's own "Publish Now" button does. But be clear with the person you are working for about what it means:
+
+- Nobody can edit it, close it early, delete it or see who voted. Not you, not them, and not through this API. Set `end_time` at creation if it should close.
+- It doesn't appear in anyone's list of elections. The link is the only way back to it, so give the person the link.
+- Check the title, choices and method before you send the request. To fix a mistake you have to create a new poll.
+- Write-in candidates (`enable_write_in` on a race) are rejected, because an owner has to approve them.
+
+If the person needs to manage the poll afterwards (edit it, invite voters by email, restrict who can vote, close it by hand), don't create it through this API on their behalf. Send them to https://bettervoting.com to create it while signed in, so their account owns it.
+
+Don't invent an `owner_id`. The value identifies a signed-in account or one browser's temporary session; a made-up one gives you no control and the poll is just as unmanageable. Integrations that need to manage what they create can attach their own public key instead: see the `auth_key` page below.
+
+## Voting
+
+Send people the voting link and let them vote in their browser. Don't cast ballots through the API on someone's behalf.
+
+## More
+
+- [API reference](https://bettervoting.com/API/Docs/): every endpoint and schema
+- [Election ownership](https://docs.bettervoting.com/contributions/developers/8_election_ownership.html): owners, temporary access, ownerless elections
+- [Voter authentication modes](https://docs.bettervoting.com/contributions/developers/6_voter_authentication_modes.html): the accepted settings combinations
+- [Per-election auth_key](https://docs.bettervoting.com/contributions/developers/7_auth_key.html): for integrations that manage the elections they create
+- [Help for people running elections](https://docs.bettervoting.com/help/running_an_election.html)
+- [Source code](https://github.com/Equal-Vote/bettervoting)
