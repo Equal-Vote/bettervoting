@@ -8,7 +8,11 @@ has_children: true
 
 # Developers
 
-Welcome Software Developer! Create an onboarding issue to get started. This will be your personal compainion walking you through our process. 
+New to the codebase? [How BetterVoting works](https://masiarek.github.io/bettervoting-qa/docs_proposals/developers/architecture.html) is a community guide with diagrams and an interactive walkthrough. Follow a ballot from the React voting page through the API to the STAR runoff.
+
+## Create an onboarding issue
+
+Your onboarding issue will guide you through the contribution process.
 
 1. Open <a href="https://github.com/Equal-Vote/bettervoting/issues" target="_blank">the BetterVoting issues page</a>
 1. Create "New Issue"
