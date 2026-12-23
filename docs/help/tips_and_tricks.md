@@ -1,11 +1,10 @@
 ---
 layout: default
 title: Tips and Tricks
-nav_order: 9
-parent: BetterVoting Documentation
+nav_order: 10
+parent: Setting Up Your Election
+grand_parent: Running an Election
 ---
-
-{:toc}
 
 # Tips and Tricks
 
@@ -25,7 +24,7 @@ A bare URL is **not** turned into a link. If you write this:
 Read the full proposal at https://example.org/proposal
 ```
 
-voters see the address as plain text and have to select and copy it by hand. On a phone that is a real obstacle, and it is the single most common way a description ends up less useful than it should be.
+voters see the address as plain text and have to select and copy it by hand. On a phone that is a real obstacle.
 
 The same formatting also gives you:
 
@@ -55,18 +54,19 @@ Election titles and race titles are shown exactly as typed. Formatting and links
 
 ## Give candidates their own link
 
-Candidates have a dedicated **link** field — you don't need to put candidate URLs in the description. When it's set, the candidate's name on the ballot becomes a link to that page, with a small "opens in a new tab" icon beside it. It's the tidiest way to let voters research a choice without leaving the ballot, and it keeps your description short.
+Candidates have their own link, so you don't need to put candidate URLs in the description. In the race editor on **Build Ballot**, point at the candidate's name and click the chain icon. Once it's set, the candidate's name on the ballot becomes a link to that page, with a small "opens in a new tab" icon beside it. It's the tidiest way to let voters research a choice without leaving the ballot, and it keeps your description short.
 
-There's a separate field for a party affiliation link, which behaves the same way.
+{: .note }
+> The drag-and-drop ballot for Ranked Choice Voting shows names only, without links. If you use that option, put the links in the race description instead.
 
 ## Say what happens in a tie, before you start
 
-Ties are rare in STAR Voting, but they're much easier to handle if the rule was agreed in advance rather than argued afterwards. See [Ties](ties.html) for the protocol BetterVoting uses and the reasoning behind it.
+Ties are rare in STAR Voting, but they're much easier to handle if the rule was agreed in advance rather than argued afterwards. See [Ties](ties.md) for the protocol BetterVoting uses and the reasoning behind it.
 
 ## Test with a draft first
 
-Send yourself the ballot link and vote on it before you invite anyone. It takes a minute and it catches the things that are awkward to fix later: a candidate name that's ambiguous on a small screen, a race description that's too long to read on a phone, a link that points at the wrong page.
+Send yourself the ballot link and vote on it before you invite anyone. It takes a minute, and it catches things you can't fix once the election is finalized: a candidate name that's ambiguous on a small screen, a race description that's too long to read on a phone, a link that points at the wrong page. Test votes are deleted when you finalize, so they won't affect the result.
 
 ---
 
-*Something here out of date, or a tip you think belongs on this page? Corrections are welcome — see the [contribution guide](../contributions/0_contribution_guide.html).*
+*Something here out of date, or a tip you think belongs on this page? Corrections are welcome — see the [contribution guide](../contributions/0_contribution_guide.md).*
