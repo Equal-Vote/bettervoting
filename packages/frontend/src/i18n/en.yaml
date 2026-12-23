@@ -283,7 +283,8 @@ results:
   win_long_title_prefix: '⭐Winners⭐'
   win_title_postfix_one: 'wins!'
   win_title_postfix: 'win!'
-  vote_count: '{{n}} voters'
+  vote_count_one: '{{n}} voter'
+  vote_count_other: '{{n}} voters'
   abstention_count_one: '(includes {{count}} abstention)'
   abstention_count: '(includes {{count}} abstentions)'
   method_context: 'Voting Method: {{voting_method}}'
@@ -356,9 +357,13 @@ results:
       - This election required a tie breaker. Ties are significantly less likely to occur with STAR Voting than with Choose-One Voting or Ranked Choice Voting.
       - Generally, ties will not be an issue as the number of voters increase; however, when ties do occur, BetterVoting follows a tiebreaker protocol in order to select the most representative winners.
       - To understand how the tie was broken, we recommend [learning more about Star Voting's Official Tiebreaker Protocol](https://starvoting.org/ties) and then following the steps below to see how they were resolved for this election.
-    equal_preferences_title: Distribution of Equal Support
+    runoff_no_preference: 'The runoff tied 0–0. Every counted ballot gave {{winner}} and {{runner_up}} the same score. With no preference votes, the percentage between finalists is undefined. A tiebreak selected {{winner}}.'
+    equal_preferences_title: Equal Support by Score
     equal_preferences: Equal Support
-    equal_preferences_pair: '{{winner}} vs {{runner_up}}'
+    equal_preferences_pair_zero: 'No counted ballots gave {{winner}} and {{runner_up}} the same score.'
+    equal_preferences_pair_one: 'One counted ballot gave {{winner}} and {{runner_up}} the same score. The chart shows that score.'
+    equal_preferences_pair_other: '{{count}} counted ballots gave {{winner}} and {{runner_up}} the same score. Percentages are based on those ballots only.'
+    equal_preferences_unavailable: 'The available ballots do not match the runoff total. The score breakdown is unavailable.'
     seat_heading: Winner {{n}}
     score_higher_than_runoff_title: Why is the top scoring candidate different from the winner?
     score_higher_than_runoff_text: |
