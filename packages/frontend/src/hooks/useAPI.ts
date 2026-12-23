@@ -143,7 +143,7 @@ export const useFinalizeElection = (election_id: string) => {
 }
 
 export const useCreateCheckoutSession = (election_id: string) => {
-    return useFetch<{ line_items: CartLineItem[] }, { url: string }>(`/API/Election/${election_id}/CheckoutSession`, 'post')
+    return useFetch<{ line_items: CartLineItem[], entitlements: ElectionEntitlements }, { url: string }>(`/API/Election/${election_id}/CheckoutSession`, 'post')
 }
 
 export const useClaimElection = (election_id: string) => {

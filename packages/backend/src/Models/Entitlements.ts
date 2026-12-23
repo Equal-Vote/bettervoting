@@ -25,9 +25,9 @@ export default class EntitlementsDB {
     }
 
     // Net total per entitlement type for an election. Types with no rows are absent.
-    async getTotalsByElection(election_id: string, ctx: ILoggingContext): Promise<Partial<Record<EntitlementType, number>>> {
+    async getTotalsByElection(election_id: string, ctx: ILoggingContext, trx?: Transaction<Database>): Promise<Partial<Record<EntitlementType, number>>> {
         Logger.debug(ctx, `${tableName}.getTotalsByElection election_id=${election_id}`);
-        const rows = await this._postgresClient
+        const rows = await (trx ?? this._postgresClient)
             .selectFrom(tableName)
             .select(['type', (eb) => eb.fn.sum('amount').as('total')])
             .where('election_id', '=', election_id)

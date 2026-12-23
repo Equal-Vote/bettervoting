@@ -37,7 +37,7 @@ export default function CheckoutReturn() {
         }
     }, []);
 
-    const phase = useCheckoutConfirmation(!cancelled && !fromFinalize, false);
+    const phase = useCheckoutConfirmation(!cancelled && !fromFinalize, false, sessionId);
     useEffect(() => {
         if (phase === 'confirmed') navigate(`${adminPath}/voters?${PAYMENT_RECEIVED_PARAM}=1`, { replace: true });
     }, [phase]);

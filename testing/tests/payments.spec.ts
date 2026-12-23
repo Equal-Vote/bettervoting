@@ -15,6 +15,13 @@ const disablePayments = (context: BrowserContext) =>
         localStorage.setItem('flag_overrides', JSON.stringify({ PAYMENTS: false }));
     });
 
+const addVoters = async (request: APIRequestContext, electionId: string, voterCount: number, prefix = 'voter', voterGroup?: string) => {
+    const rolls = await request.post(`${API_BASE_URL}/Election/${electionId}/rolls`, {
+        data: { electionRoll: Array.from({ length: voterCount }, (_, i) => ({ state: 'approved', voter_id: `${prefix}-${i + 1}`, ...(voterGroup ? { precinct: voterGroup } : {}) })) },
+    });
+    await expect(rolls).toBeOK();
+};
+
 const createClosedDraft = async (context: BrowserContext, request: APIRequestContext, voterCount: number, settings: Record<string, unknown> = {}) => {
     const sub = await getSub(context);
     const response = await request.post(`${API_BASE_URL}/elections`, {
@@ -52,12 +59,7 @@ const createClosedDraft = async (context: BrowserContext, request: APIRequestCon
     });
     await expect(response).toBeOK();
     const electionId: string = (await response.json()).election.election_id;
-    if (voterCount > 0) {
-        const rolls = await request.post(`${API_BASE_URL}/Election/${electionId}/rolls`, {
-            data: { electionRoll: Array.from({ length: voterCount }, (_, i) => ({ state: 'approved', voter_id: `voter-${i + 1}`, ...(settings.voter_groups_enabled ? { precinct: 'A' } : {}) })) },
-        });
-        await expect(rolls).toBeOK();
-    }
+    if (voterCount > 0) await addVoters(request, electionId, voterCount, 'voter', settings.voter_groups_enabled ? 'A' : undefined);
     return electionId;
 };
 
@@ -104,7 +106,11 @@ test.describe('Pay at finalize', () => {
     test('back from paying to finalize: confirmed and finalized on Publish & Share, then the success dialog', async ({ page, context, request }) => {
         // Already covered, so the confirmation passes on its first poll (standing in for the webhook's grant)
         const electionId = await createClosedDraft(context, request, 5);
+        // It asks the server to check the session with Stripe, rather than waiting only on the webhook
+        const askedStripe = page.waitForRequest(req => req.method() === 'POST'
+            && req.url().endsWith(`/API/Election/${electionId}/CheckoutSession/cs_test_return/confirm`));
         await page.goto(`/${electionId}/admin?checkout_session_id=cs_test_return`);
+        await askedStripe;
 
         await page.waitForURL(`**/${electionId}/admin/publish*`);
         const finalized = page.getByRole('dialog');
@@ -152,8 +158,52 @@ test.describe('Pay at finalize', () => {
         await expect(page.getByText('Checkout cancelled. You were not charged.')).toBeVisible();
         expect(postedCart).toEqual({
             line_items: [{ entitlement_type: 'voter_limit', quantity: 1, unit_entitlement: 100, unit_amount: 600 }],
+            entitlements: { voter_limit: 100 },
         });
         await expect(page.getByRole('button', { name: 'Finalize Election' })).toBeVisible();
+    });
+
+    test('voters added elsewhere: the cost is re-priced and shown before going on', async ({ page, context, request }) => {
+        const electionId = await createClosedDraft(context, request, 150);
+        let checkoutRequested = false;
+        await page.route(`**/API/Election/${electionId}/CheckoutSession`, async route => {
+            checkoutRequested = true;
+            await route.abort();
+        });
+        await page.goto(`/${electionId}/admin/publish`);
+        const table = page.getByRole('table', { name: 'Cost to Finalize Election' });
+        const costChanged = page.getByText('The cost to finalize has changed since this page loaded.', { exact: false });
+        await expect(table.getByRole('row', { name: /Total\s*\$6/ })).toBeVisible();
+
+        // Changed before clicking Finalize: the table updates instead of the dialog opening
+        await addVoters(request, electionId, 100, 'second');
+        await page.getByRole('button', { name: 'Finalize Election' }).click();
+        await expect(costChanged).toBeVisible();
+        await expect(table.getByRole('row', { name: /Total\s*\$12/ })).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+
+        // Changed while the dialog is open: back to the updated table instead of on to Stripe
+        await page.getByRole('button', { name: 'Finalize Election' }).click();
+        const proceed = page.getByRole('dialog').getByRole('button', { name: 'Proceed to payment ($12)' });
+        await expect(proceed).toBeVisible();
+        await addVoters(request, electionId, 100, 'third');
+        await proceed.click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(table.getByRole('row', { name: /Total\s*\$18/ })).toBeVisible();
+        expect(checkoutRequested).toBe(false);
+    });
+
+    test('finalized elsewhere: Finalize says so instead of opening the dialog', async ({ page, context, request }) => {
+        const electionId = await createClosedDraft(context, request, 5);
+        await page.goto(`/${electionId}/admin/publish`);
+        await expect(page.getByText('No cost to finalize', { exact: false })).toBeVisible();
+
+        await finalizeViaApi(request, electionId);
+        await page.getByRole('button', { name: 'Finalize Election' }).click();
+
+        await expect(page.getByText('This election has already been finalized.')).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Finalize Election' })).toHaveCount(0);
     });
 
     test('over-limit upload after finalize: priced before any voters are added', async ({ page, context, request }) => {
