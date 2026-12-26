@@ -19,7 +19,7 @@ export interface FollowUpAccess {
     hasQuotes: boolean; // whether that Account has any
 }
 
-async function findElection(election_id: Uid, ctx: ILoggingContext): Promise<Election | null> {
+export async function findElection(election_id: Uid, ctx: ILoggingContext): Promise<Election | null> {
     try {
         return await ServiceLocator.electionsDb().getElectionByID(election_id, ctx);
     } catch (err) {
