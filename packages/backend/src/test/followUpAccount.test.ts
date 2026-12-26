@@ -122,6 +122,17 @@ describe("The owner's Account on the follow-up form", () => {
         expect((await open(first.token)).answers.organization_name).toBe('Second');
     });
 
+    it('saves on a page that was open while staff approved the Account and set its sector', async () => {
+        const { token, owner_id } = await start();
+        await save(token, await open(token), { show_organization: true, organization_name: 'Co-op' });
+        const opened = await open(token);
+        const account = await ServiceLocator.accountsDb().getByUserId(owner_id, ctx);
+        await ServiceLocator.database().transaction().execute(trx =>
+            ServiceLocator.accountsDb().save(owner_id, account, { approval: 'approved', sector: 'club' }, { updated_by: 'staff-1' }, ctx, trx));
+        expect((await save(token, opened, { private_feedback: 'x' })).statusCode).toBe(200);
+        expect(rowsOf(owner_id).at(-1)).toMatchObject({ approval: 'approved', sector: 'club' });
+    });
+
     it('has no Account to save to if the owner has no login', async () => {
         const { token } = await start('v-bcdfghjkmpqrtvwx');
         expect((await save(token, await open(token), { private_feedback: 'x' })).statusCode).toBe(200);

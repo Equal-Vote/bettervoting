@@ -1,5 +1,6 @@
 import { Election } from '@equal-vote/star-vote-shared/domain_model/Election';
 import { FollowUp, FollowUpAnswers, FollowUpForm } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
+import { FollowUpChanges } from '../Models/IFollowUpStore';
 import ServiceLocator from '../ServiceLocator';
 import { createFollowUpLink } from '../Controllers/FollowUp';
 import { TestHelper } from './TestHelper';
@@ -103,6 +104,46 @@ describe('Follow-up form', () => {
         expect(late.statusCode).toBe(409);
         expect((await open(followUp.token!)).body.answers.private_feedback).toBe('Mine');
         expect(rowsOf(followUp)).toHaveLength(2);
+    });
+
+    // As the email job does when it records its send
+    const saveElsewhere = async (followUp: FollowUp, changes: FollowUpChanges) => ServiceLocator.database().transaction().execute(trx =>
+        ServiceLocator.followUpsDb().save(rowsOf(followUp).at(-1)!, changes, { updated_by: 'someone else' }, ctx, trx));
+
+    it('saves on a page that was open when its email was recorded as sent, and keeps that record', async () => {
+        const followUp = await addFollowUp();
+        const { version } = (await open(followUp.token!)).body as FollowUpForm;
+        await saveElsewhere(followUp, { email_sent_date: '2026-01-03T00:00:00.000Z', email_sent_to: OWNER });
+        expect((await save(followUp.token!, { private_feedback: 'Mine' }, version)).statusCode).toBe(200);
+        expect(rowsOf(followUp).at(-1)).toMatchObject({ private_feedback: 'Mine', email_sent_to: OWNER });
+    });
+
+    describe('when something else is saved between reading and writing', () => {
+        const saveWhile = async (changes: FollowUpChanges) => {
+            const followUp = await addFollowUp();
+            const { version } = (await open(followUp.token!)).body as FollowUpForm;
+            const database = ServiceLocator.database();
+            const transaction = database.transaction.bind(database);
+            jest.spyOn(database, 'transaction').mockImplementationOnce(() => ({
+                execute: async (callback: never) => {
+                    await saveElsewhere(followUp, changes);
+                    return transaction().execute(callback);
+                },
+            }) as never);
+            return { followUp, saved: await save(followUp.token!, { private_feedback: 'Mine' }, version) };
+        };
+
+        it('saves if it was only its email being recorded', async () => {
+            const { followUp, saved } = await saveWhile({ email_sent_to: OWNER });
+            expect(saved.statusCode).toBe(200);
+            expect(rowsOf(followUp).at(-1)).toMatchObject({ private_feedback: 'Mine', email_sent_to: OWNER });
+        });
+
+        it('refuses if it was an answer', async () => {
+            const { followUp, saved } = await saveWhile({ private_feedback: 'Theirs' });
+            expect(saved.statusCode).toBe(409);
+            expect(rowsOf(followUp).at(-1)).toMatchObject({ private_feedback: 'Theirs' });
+        });
     });
 
     it.each([

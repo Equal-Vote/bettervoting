@@ -75,6 +75,23 @@ describeWithPostgres('Follow-up API on Postgres', () => {
         expect(await rows()).toHaveLength(2);
     });
 
+    it('saves while its email is being recorded as sent, and keeps both', async () => {
+        const { url, save, rows } = await start('pg9');
+        const { version } = (await request(app).get(url)).body;
+        const [current] = await rows();
+        let saving: Promise<request.Response>;
+        // Not committed until the save has read the Follow-up and waits for this
+        await ServiceLocator.database().transaction().execute(async trx => {
+            await ServiceLocator.followUpsDb().save(current, { email_sent_to: OWNER }, { updated_by: 'follow-up email' }, ctx, trx);
+            saving = save('Mine', version).then(response => response);
+            const waiting = sql<{ count: string }>`select count(*) from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+            while ((await waiting.execute(ServiceLocator.database())).rows[0].count === '0') await new Promise(resolve => setTimeout(resolve, 20));
+        });
+        expect((await saving!).statusCode).toBe(200);
+        expect((await rows()).at(-1)).toMatchObject({ head: true, private_feedback: 'Mine', email_sent_to: OWNER });
+        expect((await save('Late', version)).statusCode).toBe(409);
+    });
+
     const accountRows = (user_id: string) =>
         ServiceLocator.database().selectFrom('accountsDB').where('user_id', '=', user_id).selectAll().orderBy('update_date').execute();
 

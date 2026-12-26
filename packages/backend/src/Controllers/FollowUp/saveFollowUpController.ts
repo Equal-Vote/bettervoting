@@ -1,7 +1,7 @@
 import { BadRequest, Conflict } from '@curveball/http-errors';
 import { NextFunction, Response } from 'express';
 import { Account } from '@equal-vote/star-vote-shared/domain_model/Account';
-import { followUpAnswersValidation, isBlankQuote, QuoteEdit, quoteEditsValidation, SaveFollowUpRequest } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
+import { FollowUpAnswers, followUpAnswersValidation, isBlankQuote, QuoteEdit, quoteEditsValidation, SaveFollowUpRequest } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
 import { Quote } from '@equal-vote/star-vote-shared/domain_model/Quote';
 import { UPDATED_BY_EMAIL_LINK } from '@equal-vote/star-vote-shared/domain_model/VersionInfo';
 import { IRequest } from '../../IRequest';
@@ -10,9 +10,13 @@ import { FollowUpChanges } from '../../Models/IFollowUpStore';
 import { QuoteChanges } from '../../Models/IQuoteStore';
 import { hasChanges } from '../../Models/versionedRecords';
 import ServiceLocator from '../../ServiceLocator';
+import { ILoggingContext } from '../../Services/Logging/ILogger';
 import Logger from '../../Services/Logging/Logger';
 import { isStoredImage } from './followUpImages';
-import { expectFollowUpAccess, formVersion, toForm } from './followUpUtils';
+import { expectFollowUpAccess, FollowUpAccess, formVersion, toForm } from './followUpUtils';
+
+// Each one after the first is for something the page doesn't show having been saved at the same moment
+const MAX_ATTEMPTS = 3;
 
 // Postgres can't store null characters in text
 const textOrNull = (text: string | null) => text?.replaceAll('\0', '').trim() || null;
@@ -43,14 +47,28 @@ export async function saveFollowUpController(req: IRequest, res: Response, _next
     Logger.info(req, 'Save Follow-up Controller');
     const { answers, quotes: quoteEdits = [], expected_version } = (req.body ?? {}) as SaveFollowUpRequest;
     const { token } = req.params;
-    const info = { updated_by: UPDATED_BY_EMAIL_LINK };
 
-    const access = await expectFollowUpAccess(token, req);
+    let access = await expectFollowUpAccess(token, req);
     const validationErr = followUpAnswersValidation(answers) ?? quoteEditsValidation(quoteEdits);
     if (validationErr) throw new BadRequest(`Invalid Follow-up: ${validationErr}`);
     if (typeof expected_version !== 'string' || !expected_version) throw new BadRequest('expected_version is required');
-    if (formVersion(access) !== expected_version) throw new Conflict('Someone else saved changes after this page was opened');
+    for (let attempt = 1; ; attempt++) {
+        if (formVersion(access) !== expected_version) throw new Conflict('Someone else saved changes after this page was opened');
+        try {
+            res.json(toForm(await saveForm(access, answers, quoteEdits, req)));
+            return;
+        } catch (err) {
+            // A record changed since it was read. Unless that was something the form edits, which the version shows,
+            // the save can go ahead with what's there now.
+            if (!(err instanceof Conflict) || attempt === MAX_ATTEMPTS) throw err;
+            access = await expectFollowUpAccess(token, req);
+        }
+    }
+}
 
+// Saves the page and returns what's stored after it. Throws Conflict if any of it changed since `access` was read.
+async function saveForm(access: FollowUpAccess, answers: FollowUpAnswers, quoteEdits: QuoteEdit[], ctx: ILoggingContext): Promise<FollowUpAccess> {
+    const info = { updated_by: UPDATED_BY_EMAIL_LINK };
     const { followUp, election, accountId, account } = access;
     const accountChanges: AccountChanges = {
         show_organization: answers.show_organization,
@@ -83,18 +101,18 @@ export async function saveFollowUpController(req: IRequest, res: Response, _next
     // One transaction for the whole page, so that either all of it is saved or none of it. Each save throws Conflict
     // if its record changed since it was read above, so nothing that was saved in between is overwritten.
     // Read everything before starting it: a query outside trx would wait for a second database connection.
-    const saved = await ServiceLocator.database().transaction().execute(async trx => {
+    return ServiceLocator.database().transaction().execute(async trx => {
         let savedAccount = account;
         // The owner may have changed since the election was read above, and then this is no longer the right Account
         if (accountId && (accountChanged || addsQuote)) {
-            const isOwner = await ServiceLocator.electionsDb().lockOwner(election.election_id, accountId, req, trx);
+            const isOwner = await ServiceLocator.electionsDb().lockOwner(election.election_id, accountId, ctx, trx);
             if (!isOwner) throw new Conflict('The election changed while saving');
-            if (accountChanged) savedAccount = await ServiceLocator.accountsDb().save(accountId, account, accountChanges, info, req, trx);
+            if (accountChanged) savedAccount = await ServiceLocator.accountsDb().save(accountId, account, accountChanges, info, ctx, trx);
         }
         const quotes = [...access.quotes];
         for (const { current, changes } of quoteChanges) {
             const links = current ? {} : { user_id: accountId, follow_up_id: followUp.follow_up_id };
-            const quote = await ServiceLocator.quotesDb().save(current, { ...changes, ...links }, info, req, trx);
+            const quote = await ServiceLocator.quotesDb().save(current, { ...changes, ...links }, info, ctx, trx);
             if (current) quotes[quotes.indexOf(current)] = quote;
             else quotes.push(quote);
         }
@@ -102,9 +120,8 @@ export async function saveFollowUpController(req: IRequest, res: Response, _next
             ...access,
             quotes,
             hasQuotes: access.hasQuotes || (accountId !== null && addsQuote),
-            followUp: await ServiceLocator.followUpsDb().save(followUp, changes, info, req, trx),
+            followUp: await ServiceLocator.followUpsDb().save(followUp, changes, info, ctx, trx),
             account: savedAccount,
         };
     });
-    res.json(toForm(saved));
 }

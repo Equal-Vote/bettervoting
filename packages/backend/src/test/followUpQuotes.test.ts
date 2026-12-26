@@ -98,6 +98,16 @@ describe('Quotes on the follow-up form', () => {
         expect(rowsOf(quote.quote_id)).toMatchObject([{ head: false, approval: 'approved' }, { head: true, approval: 'pending', quote_text: 'Edited' }]);
     });
 
+    it('saves on a page that was open while staff approved a quote', async () => {
+        const { token } = await start();
+        const { quote_id } = await addQuote(token);
+        const opened = await open(token);
+        await ServiceLocator.database().transaction().execute(trx =>
+            ServiceLocator.quotesDb().save(rowsOf(quote_id)[0], { approval: 'approved' }, { updated_by: 'staff-1' }, ctx, trx));
+        expect((await save(token, opened, [], { private_feedback: 'x' })).statusCode).toBe(200);
+        expect(rowsOf(quote_id).at(-1)).toMatchObject({ approval: 'approved' });
+    });
+
     it.each([
         ['a name', { author_name: 'Ada' }],
         ['a title', { author_title: 'Chair' }],

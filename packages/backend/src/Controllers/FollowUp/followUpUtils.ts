@@ -46,25 +46,29 @@ export async function expectFollowUpAccess(token: string, ctx: ILoggingContext):
     return { followUp, election, accountId, account, hasQuotes, quotes };
 }
 
-// Changes whenever anything the form edits was saved, by anyone, and when the election gets another owner, whose
-// Account is a different one. It must cover every record the form edits. Hashed because the owner's id isn't for
-// whoever has the link.
-export function formVersion({ followUp, election, account, quotes }: FollowUpAccess): string {
+// Everything the form edits. Fields are listed one by one, so that private ones can't get out.
+function editableContent({ followUp, account, quotes }: FollowUpAccess): Pick<FollowUpForm, 'answers' | 'quotes'> {
+    const { consent_basic_info, consent_ballots, case_study_interest, private_feedback } = followUp;
+    const { show_organization = null, organization_name = null, logo = null } = account ?? {};
+    return {
+        answers: { show_organization, organization_name, logo, consent_basic_info, consent_ballots, case_study_interest, private_feedback },
+        quotes: quotes.filter(quote => !quote.deleted).map(({ quote_id, quote_text, author_name, author_title, author_photo }) =>
+            ({ quote_id, quote_text, author_name, author_title, author_photo })),
+    };
+}
+
+// Changes whenever anything the form edits does, and when the election gets another owner, whose Account is a different
+// one. It leaves out the rest, like the email being recorded as sent or staff approving a quote, so that it doesn't
+// make an open page's save fail. Hashed because the owner's id isn't for whoever has the link.
+export function formVersion(access: FollowUpAccess): string {
     return createHash('sha256')
-        .update(JSON.stringify([
-            followUp.update_date, election.owner_id, account?.update_date ?? null,
-            quotes.map(({ quote_id, update_date }) => [quote_id, update_date]),
-        ]))
+        .update(JSON.stringify([access.election.owner_id, editableContent(access)]))
         .digest('hex');
 }
 
 export function toForm(access: FollowUpAccess): FollowUpForm {
-    const { consent_basic_info, consent_ballots, case_study_interest, private_feedback } = access.followUp;
-    const { show_organization = null, organization_name = null, logo = null } = access.account ?? {};
     return {
-        answers: { show_organization, organization_name, logo, consent_basic_info, consent_ballots, case_study_interest, private_feedback },
-        quotes: access.quotes.filter(quote => !quote.deleted).map(({ quote_id, quote_text, author_name, author_title, author_photo }) =>
-            ({ quote_id, quote_text, author_name, author_title, author_photo })),
+        ...editableContent(access),
         election_title: access.election.title,
         results_are_public: access.election.settings.public_results === true,
         has_quotes: access.hasQuotes,
