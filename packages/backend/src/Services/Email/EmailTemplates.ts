@@ -159,6 +159,41 @@ export function PaymentReceipt(transaction: Transaction, email: string, url: str
     }
 }
 
+// Asks an election's owner whether we may show their logo. formUrl is private, so nothing may track the links.
+export function FollowUpRequest(electionTitle: string, email: string, formUrl: string, unsubscribeGroupId: number): Imsg {
+    const congrats = 'Congrats on finishing your election! Running an election is no small task, and we hope that everything went smoothly.';
+    const why = 'BetterVoting is an open source project built by volunteers, and seeing groups like yours use it helps others trust it too.';
+    const question = 'May we display your logo, and say your organization trusts BetterVoting?';
+    const yes = { label: 'Yes, we trust BetterVoting', url: `${formUrl}/yes` };
+    const no = { label: 'No, thanks', url: `${formUrl}/no` };
+    const note = 'Either button opens a short form, and nothing is shared until you press Save.';
+
+    // Inline margins, because the template removes them from paragraphs on phones
+    const paragraph = (content: string) => `<p style="margin:16px 0">${content}</p>`;
+    const button = ({ label, url }: { label: string, url: string }) => `<div style="margin:12px 0">${makeButton(label, url, { capitalize: false })}</div>`;
+    // Owners write the title. It's plain text in the subject, so it needs no escaping, but it can't have line breaks.
+    const title = electionTitle.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
+    return {
+        mail_settings: emailSettings.mail_settings,
+        asm: { groupId: unsubscribeGroupId },
+        tracking_settings: { click_tracking: { enable: false, enable_text: false } },
+        to: email,
+        from: process.env.FROM_EMAIL_ADDRESS ?? '',
+        subject: `Following up on "${title}"`,
+        text: [congrats, why, question, `${yes.label}: ${yes.url}`, `${no.label}: ${no.url}`, note].join('\n\n'),
+        html: emailTemplate(`
+          <div>
+            ${paragraph(congrats)}
+            ${paragraph(why)}
+            ${paragraph(`<strong>${question}</strong>`)}
+            ${button(yes)}
+            ${button(no)}
+            ${paragraph(note)}
+          </div>
+        `),
+    }
+}
+
 function emailTemplate(content: string) {
   // How to generate this
   // 1. Edit template within the STAR Voting mailchimp account

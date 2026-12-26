@@ -13,7 +13,7 @@ export interface FollowUpAccess {
     election: Election;
 }
 
-async function findElection(election_id: Uid, ctx: ILoggingContext): Promise<Election | null> {
+export async function findElection(election_id: Uid, ctx: ILoggingContext): Promise<Election | null> {
     try {
         return await ServiceLocator.electionsDb().getElectionByID(election_id, ctx);
     } catch (err) {

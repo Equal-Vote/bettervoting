@@ -2,7 +2,7 @@ import PgBoss from 'pg-boss';
 import { Pool } from 'pg';
 import { ILoggingContext } from "../Logging/ILogger";
 import Logger from "../Logging/Logger";
-import { EventHandler, IEventQueue, JobInsert, PublishBatchOptions } from "./IEventQueue";
+import { EventHandler, IEventQueue, JobInsert, PublishBatchOptions, PublishOptions } from "./IEventQueue";
 import { QueueName } from "./QueueName";
 
 // Jobs per INSERT statement in publishBatch. Bounds the size of the single json
@@ -27,8 +27,10 @@ export default class PGBossEventQueue implements IEventQueue {
         return this;
     }
 
-    public async publish(queue: QueueName, data: object): Promise<string> {
-        const job = await this._boss.send(queue, data, { retryLimit: 3, expireInSeconds: 60 });
+    // A job can wait for months: send() keeps it until 14 days after its startAfter, and the time limit counts from
+    // when it starts. (insert(), which publishBatch uses, keeps jobs until 14 days after they were added.)
+    public async publish(queue: QueueName, data: object, opts: PublishOptions = {}): Promise<string> {
+        const job = await this._boss.send(queue, data, { retryLimit: 3, expireInSeconds: 60, ...opts });
         return job as string;
     }
 
