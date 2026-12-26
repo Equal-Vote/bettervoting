@@ -1,8 +1,13 @@
 import { Router } from 'express';
 import asyncHandler from 'express-async-handler';
 import { checkFollowUpAccess, getFollowUpController, readImage, saveFollowUpController, uploadFollowUpImageController } from '../Controllers/FollowUp';
+import { tokenRateLimit } from '../tokenRateLimit';
 
 export const followUpRouter = Router();
+
+// Covers every route under the token, so it has to stay above them. Someone filling in the form makes one request to
+// open it, one per save and one per image, which is nowhere near this.
+followUpRouter.use('/FollowUp/:token', tokenRateLimit({ limit: 60, windowMinutes: 10, maxTokens: 10_000 }));
 
 /**
  * @swagger
@@ -28,6 +33,8 @@ export const followUpRouter = Router();
  *         description: Link not found
  *       410:
  *         description: The election was deleted
+ *       429:
+ *         description: Too many requests with this token
  */
 followUpRouter.get('/FollowUp/:token', asyncHandler(getFollowUpController));
 
@@ -65,6 +72,8 @@ followUpRouter.get('/FollowUp/:token', asyncHandler(getFollowUpController));
  *         description: Someone else saved changes after these answers were read
  *       410:
  *         description: The election was deleted
+ *       429:
+ *         description: Too many requests with this token
  */
 followUpRouter.post('/FollowUp/:token', asyncHandler(saveFollowUpController));
 
@@ -108,5 +117,7 @@ followUpRouter.post('/FollowUp/:token', asyncHandler(saveFollowUpController));
  *         description: Link not found
  *       410:
  *         description: The election was deleted
+ *       429:
+ *         description: Too many requests with this token
  */
 followUpRouter.post('/FollowUp/:token/images', asyncHandler(checkFollowUpAccess), readImage, asyncHandler(uploadFollowUpImageController));

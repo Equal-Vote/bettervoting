@@ -24,6 +24,7 @@ import { FEEDBACK_URL } from './components/util'
 import PublicArchive from './components/Elections/PublicArchive'
 import NameMatchingTester from './components/NameMatchingTester'
 import StyleGuide from './components/StyleGuide'
+import FollowUpBoundary from './components/FollowUp/FollowUpBoundary'
 import FollowUpPage from './components/FollowUp/FollowUpPage'
 import ScrollToTop from './hooks/scrollToTop'
 
@@ -32,6 +33,7 @@ const App = () => {
     <Router>
       <ScrollToTop/>
       <ComposeContextProviders providers={[
+        FollowUpBoundary,
         FeatureFlagContextProvider,
         ThemeContextProvider,
         AuthSessionContextProvider,
