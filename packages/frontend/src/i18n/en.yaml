@@ -752,6 +752,10 @@ disabled_msgs:
 
 # Info bubbles
 tips:
+  anonymized_ballots:
+    title: Anonymized ballots
+    description: Ballot data redacted to protect voter identity. Candidate names are still included.
+
   nota:
     title: None of the Above
     description: This functions just like any other candidate, except that its guaranteed to be listed at the bottom of the ballot. Most methods will allow voters to support None of the Above (NOTA) in addition to the other candidates.
@@ -1367,6 +1371,86 @@ emails:
       __ELECTION_HOME_BUTTON__ ⬅️ Use this to share the election
 
       __VOTE_BUTTON__ ⬅️ Use this to provide voters their unique link to vote
+
+# The page behind the private link we send an election's owner (ex. https://bettervoting.com/follow_up/<token>)
+follow_up:
+  heading: Thanks for using BetterVoting!
+  heading_saved: Thank you!
+  intro: BetterVoting is an open source project built by volunteers. Sharing your experience for future users is the most powerful way to spread better voting methods, and support a more democratic future.
+  intro_saved: You can change or remove any of this later with the link in your email.
+  yes: 'Yes'
+  no: 'No'
+  logo:
+    title: Display your logo?
+    note: If yes, we may show your organization's name and logo, and say it trusts BetterVoting, on BetterVoting and Equal Vote Coalition websites, social media, presentations and case studies.
+    add: Add logo
+    replace: Replace logo
+    remove: Remove logo
+    alt: Your logo
+    organization_name: Organization name
+    coming_down: When you save, your organization's name and logo come off our pages.
+    coming_down_with_quotes: When you save, your organization's name and logo come off our pages, including from your quotes.
+  share:
+    title: Share your election
+    why: Real elections show other groups what's possible, and let researchers, including the [Institute for Mathematics and Democracy](https://mathematics-democracy-institute.org/), study how voting methods work in practice.
+    what: Whatever you leave on can be shared publicly for “{{title}}”.
+    private_results: Its results are private, so nothing here is shared unless you make them public.
+    basic_info: Basic information
+    basic_info_note: Title, number of voters and voting methods
+    ballots: Anonymized ballots
+    ballots_note: Researchers may access them from our public dataset !tip(anonymized_ballots)
+  quote:
+    title: Quote (optional)
+    question: What would you tell a group considering BetterVoting?
+    note: Your words carry more weight than ours. We may publish them with your name, title and photo on the same websites, social media, presentations and case studies.
+    text: Your quote
+    name: Your name
+    author_title: Your title
+    add_photo: Add photo
+    replace_photo: Replace photo
+    remove_photo: Remove photo
+    photo_alt: Your photo
+    lacks_text: Please write your quote, or clear the name, title and photo.
+    saved_lacks_text: Please write your quote, or delete it.
+    no_name: No name given
+    edit: Edit
+    delete: Delete
+    add_another: Add another quote
+    delete_title: Delete this quote?
+    delete_message: It comes off our pages right away, and we'll stop using it anywhere else.
+    delete_cancel: Keep it
+    delete_confirm: Delete quote
+    deleted: Quote deleted
+  remove: Remove
+  image_unreadable: This image couldn't be read. Please try another file.
+  image_upload_failed: The image could not be uploaded.
+  case_study:
+    title: Be a case study?
+    why: Your story could show a group like yours how to do this.
+    note: If yes, someone from our team will email you. See the stories of the [Python Steering Council](https://www.starvoting.org/python) and [Musicians Union Local 99](https://www.starvoting.org/afm99).
+  feedback:
+    title: What could we do better?
+    note: Private. Only the BetterVoting team sees this.
+  save: Save
+  saved: Everything is saved
+  saved_short: Saved
+  unsaved: You have unsaved changes
+  restored: We kept what you typed last time in this browser, but it isn't saved yet. Press Save at the end of the page to save it.
+  # Someone else saved after they left the page without saving
+  older:
+    notice: The saved answers have changed since you were last here, so we show those and haven't filled in what you typed but didn't save. You can fill it in now and check it before saving. If you save without it, it's gone.
+    left_over: "This can't be filled in, because the quote was deleted or you've written another one since. Copy it if you want to keep it:"
+    fill_in: Fill in what I typed
+    discard: Discard what I typed
+  not_found_title: Link not found
+  not_found: Please check that you opened the whole link from your email.
+  too_many_title: Too many requests
+  too_many: This link has been used too many times in the last few minutes. Please wait 10 minutes, then open it again.
+  too_many_save: Your answers weren't saved, because this link has been used too many times in the last few minutes. Keep this page open, wait 10 minutes, then save again.
+  deleted_title: This election was deleted
+  deleted: To change or remove something you shared with us, email [elections@equal.vote](mailto).
+  conflict: Someone else saved changes through this link after you opened this page, so yours weren't saved. Copy anything you want to keep, then reload the page.
+  conflict_kept: Someone else saved changes through this link after you opened this page, so yours weren't saved. Reload the page to see their changes. What you typed is kept in this browser, and you can fill it in again.
 
 # Upload Election Tool
 upload_elections:

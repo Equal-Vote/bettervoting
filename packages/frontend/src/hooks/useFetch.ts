@@ -11,11 +11,14 @@ import useSnackbar from "../components/SnackbarContext";
 //  data: ApiResponse | null, null by default until successful response
 //  isPending: boolean, true if waiting for request 
 //  error: any | null, null by default until request error 
+//  errorStatus: number | null, the HTTP status if the last request was refused by the server
 //  makeRequest: (MyRequest) => Promise<ApiResponse|false>, if request errors response with false
 // }
-const useFetch = <Message, Response>(url: string, method: 'get' | 'post' | 'put' | 'delete', successMessage: string | ((data: Response) => string) | null = null) => {
+// Pass handledStatuses if the caller shows its own message for some error statuses; those don't open the snackbar.
+const useFetch = <Message, Response>(url: string, method: 'get' | 'post' | 'put' | 'delete', successMessage: string | ((data: Response) => string) | null = null, handledStatuses: number[] = []) => {
     const [isPending, setIsPending] = useState(false)
     const [error, setError] = useState<string>(null)
+    const [errorStatus, setErrorStatus] = useState<number | null>(null)
     const [data, setData] = useState<Response | null>(null)
     const { setSnack } = useSnackbar()
 
@@ -29,6 +32,8 @@ const useFetch = <Message, Response>(url: string, method: 'get' | 'post' | 'put'
             body: JSON.stringify(data),
         };
         setIsPending(true);
+        setErrorStatus(null);
+        let status: number | null = null;
         try {
             const res = await fetch(url, options);
             const contentType = res.headers.get('content-type');
@@ -37,6 +42,8 @@ const useFetch = <Message, Response>(url: string, method: 'get' | 'post' | 'put'
                 data = await res.json();
             }
             if (!res.ok) {
+                status = res.status;
+                setErrorStatus(status);
                 const errorMsg = data?.error ? `: ${data.error}` : '';
                 throw Error(`Error making request: ${res.status.toString()}${errorMsg}`);
             }
@@ -53,18 +60,20 @@ const useFetch = <Message, Response>(url: string, method: 'get' | 'post' | 'put'
             }
             return data as Response;
         } catch (err) {
-            setSnack({
-                message: err.message ? err.message : 'Unknown error',
-                severity: "error",
-                open: true,
-                autoHideDuration: null
-            });
+            if (!handledStatuses.includes(status)) {
+                setSnack({
+                    message: err.message ? err.message : 'Unknown error',
+                    severity: "error",
+                    open: true,
+                    autoHideDuration: null
+                });
+            }
             setIsPending(false);
             setError(err.message ? err.message : 'Unknown error');
             return false;
         }
     }
-    return { data, isPending, error, makeRequest };
+    return { data, isPending, error, errorStatus, makeRequest };
 };
 
 export default useFetch;

@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { isFollowUpUrl } from './followUpUrl';
 import { reqIdSuffix } from './IRequest';
 import ServiceLocator from './ServiceLocator';
 import { Election } from '@equal-vote/star-vote-shared/domain_model/Election';
@@ -60,7 +61,7 @@ export async function getMetaTags(req: Request) : Promise<TagObject>  {
   let election:Election|null;
 
   // list copied from App.tsx
-  if(['', 'about', 'invitations', 'manage', 'vote_history', 'browse', 'sandbox'].includes(parts[1].split('?')[0])){
+  if(['', 'about', 'invitations', 'manage', 'vote_history', 'browse', 'sandbox'].includes(parts[1].split('?')[0]) || isFollowUpUrl(req.url)){
     election = null;
   }else{
     const electionID = (parts[1] == 'Election' ? parts[2] : parts[1])

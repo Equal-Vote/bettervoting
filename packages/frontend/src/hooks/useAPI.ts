@@ -8,6 +8,7 @@ import { VotingMethod } from "@equal-vote/star-vote-shared/domain_model/Race";
 import { ElectionResults } from "@equal-vote/star-vote-shared/domain_model/ITabulators";
 import { Ballot, NewBallot, AnonymizedBallot, NewBallotWithVoterID, BallotSubmitStatus } from "@equal-vote/star-vote-shared/domain_model/Ballot";
 import { email_request_data } from "@equal-vote/star-vote-backend/src/Controllers/Election/sendEmailController"
+import { DeleteFollowUpQuoteRequest, DeleteFollowUpQuoteResponse, FollowUpForm, SaveFollowUpRequest } from "@equal-vote/star-vote-shared/domain_model/FollowUp";
 import { WriteInCandidate, WriteInData } from "@equal-vote/star-vote-shared/domain_model/WriteIn";
 
 export const useGetElection = (electionID: string | undefined) => {
@@ -35,6 +36,19 @@ export type HistoryEvent =
 
 // Optional explanation for an action recorded in the public audit log
 export type AuditNoteBody = { audit_note?: string }
+
+// The follow-up page explains these itself: link not found, someone else saved first, election deleted, and too many requests
+export const useGetFollowUp = (token: string) => {
+    return useFetch<undefined, FollowUpForm>(`/API/FollowUp/${token}`, 'get', null, [404, 410, 429])
+}
+
+export const useSaveFollowUp = (token: string) => {
+    return useFetch<SaveFollowUpRequest, FollowUpForm>(`/API/FollowUp/${token}`, 'post', null, [404, 409, 410, 429])
+}
+
+export const useDeleteFollowUpQuote = (token: string, successMessage: string) => {
+    return useFetch<DeleteFollowUpQuoteRequest, DeleteFollowUpQuoteResponse>(`/API/FollowUp/${token}/quotes/delete`, 'post', successMessage)
+}
 
 export const useGetElectionHistory = (electionID: string | undefined) => {
     return useFetch<undefined, {
