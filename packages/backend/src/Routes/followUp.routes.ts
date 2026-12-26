@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import asyncHandler from 'express-async-handler';
-import { getFollowUpController, saveFollowUpController } from '../Controllers/FollowUp';
+import { checkFollowUpAccess, getFollowUpController, readImage, saveFollowUpController, uploadFollowUpImageController } from '../Controllers/FollowUp';
 import { tokenRateLimit } from '../tokenRateLimit';
 
 export const followUpRouter = Router();
@@ -76,3 +76,48 @@ followUpRouter.get('/FollowUp/:token', asyncHandler(getFollowUpController));
  *         description: Too many requests with this token
  */
 followUpRouter.post('/FollowUp/:token', asyncHandler(saveFollowUpController));
+
+/**
+ * @swagger
+ * /FollowUp/{token}/images:
+ *   post:
+ *     summary: Upload an image to use in the answers behind a private follow-up link
+ *     tags: [FollowUp]
+ *     parameters:
+ *       - in: path
+ *         name: token
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The secret token from the link. No login is needed.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               file:
+ *                 type: string
+ *                 format: binary
+ *                 description: A PNG or JPEG file, up to 5 MB
+ *     responses:
+ *       200:
+ *         description: The image is stored. Save its address with the answers to use it.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 url:
+ *                   type: string
+ *       400:
+ *         description: Not a PNG or JPEG file, or too large
+ *       404:
+ *         description: Link not found
+ *       410:
+ *         description: The election was deleted
+ *       429:
+ *         description: Too many requests with this token
+ */
+followUpRouter.post('/FollowUp/:token/images', asyncHandler(checkFollowUpAccess), readImage, asyncHandler(uploadFollowUpImageController));

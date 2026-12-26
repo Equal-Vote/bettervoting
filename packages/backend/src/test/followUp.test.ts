@@ -18,8 +18,17 @@ const addElection = async (owner_id: string | null = OWNER): Promise<string> => 
 const addFollowUp = async () => ServiceLocator.followUpsDb().findOrCreateForElection(await addElection(), 'script', ctx);
 
 const open = (token: string) => th.getRequest(`/API/FollowUp/${token}`, null);
-const save = (token: string, answers: Partial<FollowUpAnswers>, expected_version: string) =>
-    th.postRequest(`/API/FollowUp/${token}`, { answers: { case_study_interest: null, private_feedback: null, ...answers }, expected_version }, null);
+const blankAnswers: FollowUpAnswers = {
+    show_organization: null, organization_name: null, logo: null,
+    consent_basic_info: null, consent_ballots: null,
+    case_study_interest: null, private_feedback: null,
+};
+// Saves as someone who opened the link just now, unless given the version from when they opened it
+const save = async (token: string, answers: Partial<FollowUpAnswers>, expected_version?: string) =>
+    th.postRequest(`/API/FollowUp/${token}`, {
+        answers: { ...blankAnswers, ...answers },
+        expected_version: expected_version ?? (await open(token)).body.version ?? 'none',
+    }, null);
 // The mock store keeps every version, oldest first
 const rowsOf = (followUp: FollowUp) => (ServiceLocator.followUpsDb() as unknown as { _rows: FollowUp[] })._rows.filter(r => r.follow_up_id === followUp.follow_up_id);
 
@@ -33,13 +42,13 @@ describe('Follow-up form', () => {
         const followUp = await addFollowUp();
         const opened = await open(followUp.token!);
         expect(opened.statusCode).toBe(200);
-        expect(opened.body.answers).toEqual({ case_study_interest: null, private_feedback: null });
+        expect(opened.body.answers).toEqual(blankAnswers);
 
         const saved = await save(followUp.token!, { case_study_interest: true, private_feedback: 'More colors' }, opened.body.version);
         expect(saved.statusCode).toBe(200);
 
         const returned = await open(followUp.token!);
-        expect(returned.body.answers).toEqual({ case_study_interest: true, private_feedback: 'More colors' });
+        expect(returned.body.answers).toEqual({ ...blankAnswers, case_study_interest: true, private_feedback: 'More colors' });
         expect(returned.body).toEqual(saved.body);
 
         const [before, after] = rowsOf(followUp);
@@ -47,12 +56,12 @@ describe('Follow-up form', () => {
         expect(after).toMatchObject({ head: true, updated_by: 'email link' });
     });
 
-    it('returns only the answers and the version', async () => {
+    it('returns only the answers and what the form shows about the election', async () => {
         const followUp = await addFollowUp();
         await ServiceLocator.followUpsDb().save(followUp, { email_sent_to: OWNER }, { updated_by: 'staff-1', staff_note: 'Private note' }, ctx);
         const { body } = await open(followUp.token!);
-        expect(Object.keys(body).sort()).toEqual(['answers', 'version']);
-        expect(Object.keys(body.answers).sort()).toEqual(['case_study_interest', 'private_feedback']);
+        expect(Object.keys(body).sort()).toEqual(['answers', 'election_title', 'has_quotes', 'results_are_public', 'version']);
+        expect(Object.keys(body.answers).sort()).toEqual(Object.keys(blankAnswers).sort());
     });
 
     it('adds no row when opened or saved without changes', async () => {
@@ -68,7 +77,7 @@ describe('Follow-up form', () => {
 
     it('records when the form was first saved, once', async () => {
         const followUp = await addFollowUp();
-        const first = await save(followUp.token!, { case_study_interest: true }, followUp.update_date);
+        const first = await save(followUp.token!, { case_study_interest: true });
         await save(followUp.token!, { case_study_interest: false }, first.body.version);
         const [created, one, two] = rowsOf(followUp);
         expect(created.first_saved_date).toBeNull();
@@ -78,9 +87,9 @@ describe('Follow-up form', () => {
 
     it('marks changed feedback as unread, but not feedback that stayed the same', async () => {
         const followUp = await addFollowUp();
-        await save(followUp.token!, { private_feedback: 'One' }, followUp.update_date);
-        const read = await ServiceLocator.followUpsDb().save(rowsOf(followUp)[1], { feedback_read: true }, { updated_by: 'staff-1' }, ctx);
-        const other = await save(followUp.token!, { private_feedback: 'One', case_study_interest: true }, read.update_date);
+        await save(followUp.token!, { private_feedback: 'One' });
+        await ServiceLocator.followUpsDb().save(rowsOf(followUp)[1], { feedback_read: true }, { updated_by: 'staff-1' }, ctx);
+        const other = await save(followUp.token!, { private_feedback: 'One', case_study_interest: true });
         expect(rowsOf(followUp).at(-1)!.feedback_read).toBe(true);
         await save(followUp.token!, { private_feedback: 'Two', case_study_interest: true }, other.body.version);
         expect(rowsOf(followUp).at(-1)!.feedback_read).toBe(false);
@@ -99,8 +108,11 @@ describe('Follow-up form', () => {
     it.each([
         ['no answers', { expected_version: '1' }],
         ['a missing answer', { answers: { case_study_interest: true }, expected_version: '1' }],
-        ['a wrong type', { answers: { case_study_interest: 'yes', private_feedback: null }, expected_version: '1' }],
-        ['no version', { answers: { case_study_interest: true, private_feedback: null } }],
+        ['a wrong type', { answers: { ...blankAnswers, case_study_interest: 'yes' }, expected_version: '1' }],
+        ['a switch that is not on or off', { answers: { ...blankAnswers, consent_basic_info: 'yes' }, expected_version: '1' }],
+        ['a name that is not text', { answers: { ...blankAnswers, organization_name: {} }, expected_version: '1' }],
+        ['ballots shared without basic information', { answers: { ...blankAnswers, consent_basic_info: false, consent_ballots: true }, expected_version: '1' }],
+        ['no version', { answers: blankAnswers }],
     ])('refuses a save with %s', async (_name, body) => {
         const followUp = await addFollowUp();
         expect((await th.postRequest(`/API/FollowUp/${followUp.token}`, body, null)).statusCode).toBe(400);
@@ -114,14 +126,14 @@ describe('Follow-up form', () => {
             expect(opened.statusCode).toBe(404);
             expect(Object.keys(opened.body)).toEqual(['error']);
             expect(opened.body.error).toMatch(/^Link not found/);
-            expect((await save(token, { private_feedback: 'x' }, followUp.update_date)).statusCode).toBe(404);
+            expect((await save(token, { private_feedback: 'x' })).statusCode).toBe(404);
         }
         expect(rowsOf(followUp)).toHaveLength(1);
     });
 
     it('reaches only its own Follow-up', async () => {
         const [mine, other] = [await addFollowUp(), await addFollowUp()];
-        await save(mine.token!, { private_feedback: 'Mine' }, mine.update_date);
+        await save(mine.token!, { private_feedback: 'Mine' });
         expect((await open(other.token!)).body.answers.private_feedback).toBeNull();
         expect(rowsOf(other)).toHaveLength(1);
     });
@@ -130,13 +142,13 @@ describe('Follow-up form', () => {
         const followUp = await addFollowUp();
         await ServiceLocator.electionsDb().delete(followUp.election_id!, ctx, 'test');
         expect((await open(followUp.token!)).statusCode).toBe(410);
-        expect((await save(followUp.token!, { private_feedback: 'x' }, followUp.update_date)).statusCode).toBe(410);
+        expect((await save(followUp.token!, { private_feedback: 'x' })).statusCode).toBe(410);
         expect(rowsOf(followUp)).toHaveLength(1);
     });
 
     it('is never part of what the election API returns', async () => {
         const followUp = await addFollowUp();
-        await save(followUp.token!, { private_feedback: 'Private words' }, followUp.update_date);
+        await save(followUp.token!, { private_feedback: 'Private words' });
         const res = await th.getRequest(`/API/Election/${followUp.election_id}`, testInputs.user1token);
         expect(res.statusCode).toBe(200);
         expect(res.text).not.toContain('Private words');

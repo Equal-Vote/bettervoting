@@ -1,19 +1,25 @@
+import { createHash } from 'crypto';
 import { Gone, NotFound } from '@curveball/http-errors';
 import { NoResultError } from 'kysely';
+import { Account } from '@equal-vote/star-vote-shared/domain_model/Account';
 import { Election } from '@equal-vote/star-vote-shared/domain_model/Election';
 import { FollowUp, FollowUpForm } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
 import { Uid } from '@equal-vote/star-vote-shared/domain_model/Uid';
 import ServiceLocator from '../../ServiceLocator';
 import { ILoggingContext } from '../../Services/Logging/ILogger';
 
-// Everything a link's token gives access to. The Account isn't stored on the Follow-up: it's the one of
-// election.owner_id, which can change.
+// Everything a link's token gives access to
 export interface FollowUpAccess {
     followUp: FollowUp;
     election: Election;
+    // The user id of the election's current owner, or null if they have no login and so no Account.
+    // The Follow-up doesn't store it, because the owner can change.
+    accountId: Uid | null;
+    account: Account | null; // also null if nothing was saved for it yet
+    hasQuotes: boolean; // whether that Account has any
 }
 
-async function findElection(election_id: Uid, ctx: ILoggingContext): Promise<Election | null> {
+export async function findElection(election_id: Uid, ctx: ILoggingContext): Promise<Election | null> {
     try {
         return await ServiceLocator.electionsDb().getElectionByID(election_id, ctx);
     } catch (err) {
@@ -29,18 +35,32 @@ export async function expectFollowUpAccess(token: string, ctx: ILoggingContext):
     if (!followUp?.election_id) throw new NotFound('Link not found');
     const election = await findElection(followUp.election_id, ctx);
     if (!election) throw new Gone('This election was deleted');
-    return { followUp, election };
+    const accountId = ownerHasLogin(election) ? election.owner_id : null;
+    if (!accountId) return { followUp, election, accountId: null, account: null, hasQuotes: false };
+    const [account, hasQuotes] = await Promise.all([
+        ServiceLocator.accountsDb().getByUserId(accountId, ctx),
+        ServiceLocator.quotesDb().accountHasQuotes(accountId, ctx),
+    ]);
+    return { followUp, election, accountId, account, hasQuotes };
 }
 
-// Changes whenever anything the form shows was saved, by anyone. It must cover every record the form edits.
-export function formVersion({ followUp }: FollowUpAccess): string {
-    return followUp.update_date;
+// Changes whenever anything the form edits was saved, by anyone, and when the election gets another owner, whose
+// Account is a different one. It must cover every record the form edits. Hashed because the owner's id isn't for
+// whoever has the link.
+export function formVersion({ followUp, election, account }: FollowUpAccess): string {
+    return createHash('sha256')
+        .update(JSON.stringify([followUp.update_date, election.owner_id, account?.update_date ?? null]))
+        .digest('hex');
 }
 
 export function toForm(access: FollowUpAccess): FollowUpForm {
-    const { case_study_interest, private_feedback } = access.followUp;
+    const { consent_basic_info, consent_ballots, case_study_interest, private_feedback } = access.followUp;
+    const { show_organization = null, organization_name = null, logo = null } = access.account ?? {};
     return {
-        answers: { case_study_interest, private_feedback },
+        answers: { show_organization, organization_name, logo, consent_basic_info, consent_ballots, case_study_interest, private_feedback },
+        election_title: access.election.title,
+        results_are_public: access.election.settings.public_results === true,
+        has_quotes: access.hasQuotes,
         version: formVersion(access),
     };
 }

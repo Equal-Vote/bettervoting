@@ -45,7 +45,7 @@ describe('Follow-up token in the logs', () => {
         '/API/FollowUp/TOKEN?a=b',
         '/api/followup/TOKEN',
         '/API/FollowUp/TOKEN%zz',
-        '/API/FollowUp/TOKEN/upload',
+        '/API/FollowUp/TOKEN/images',
         '/API/%46ollowUp/TOKEN',
         '//API//FollowUp//TOKEN',
         '/follow_up/TOKEN',
@@ -80,7 +80,7 @@ describe('Follow-up token in the logs', () => {
     it('is never there after saving, or when the database fails', async () => {
         const token = await newToken();
         const opened = await get(`/API/FollowUp/${token}`);
-        const saved = await th.postRequest(`/API/FollowUp/${token}`, { answers: { case_study_interest: true, private_feedback: null }, expected_version: opened.body.version }, null);
+        const saved = await th.postRequest(`/API/FollowUp/${token}`, { answers: { ...opened.body.answers, case_study_interest: true }, expected_version: opened.body.version }, null);
         expect(saved.statusCode).toBe(200);
         jest.spyOn(ServiceLocator.followUpsDb(), 'getByToken').mockRejectedValueOnce(new Error('Connection lost'));
         expect((await get(`/API/FollowUp/${token}`)).statusCode).toBe(500);

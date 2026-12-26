@@ -1,6 +1,5 @@
 import { randomUUID } from "crypto";
-import { ILoggingContext } from "../Logging/ILogger";
-import { EventHandler, IEventQueue, JobInsert, PublishBatchOptions } from "./IEventQueue";
+import { EventHandler, IEventQueue, PublishBatchOptions, PublishOptions } from "./IEventQueue";
 import { QueueName } from "./QueueName";
 
 type Job = {
@@ -29,7 +28,8 @@ export class MockEventQueue implements IEventQueue {
         this._handlers.set(queue, handler);
     }
 
-    public async publish(queue:QueueName, data:object):Promise<string> {
+    // opts, including startAfter, are ignored like publishBatch's spacingMs
+    public async publish(queue:QueueName, data:object, _opts?:PublishOptions):Promise<string> {
         const j = {
             queue: queue,
             data: data,
@@ -54,7 +54,7 @@ export class MockEventQueue implements IEventQueue {
     }
 
     public async countUnstarted(queue:QueueName, electionId:string):Promise<number> {
-        return this._pendingJobs.filter(j => j.queue === queue && (j.data as any)?.election_id === electionId).length;
+        return this._pendingJobs.filter(j => j.queue === queue && (j.data as { election_id?: string }).election_id === electionId).length;
     }
 
     private async triggerJobs(){

@@ -44,12 +44,12 @@ describe('Follow-up rate limit', () => {
         for (let i = 0; i < 12; i++) {
             await open(token);
             await th.postRequest(`/API/FollowUp/${token}`, {}, null);
-            await th.postRequest(`/api/followup/${token}/upload`, {}, null);
+            await th.postRequest(`/api/followup/${token}/images`, {}, null);
             await open(`${token}/?a=${i}`);
             await open(encoded);
         }
         expect((await open(token)).statusCode).toBe(429);
-        expect((await th.postRequest(`/API/FollowUp/${token}/upload`, {}, null)).statusCode).toBe(429);
+        expect((await th.postRequest(`/API/FollowUp/${token}/images`, {}, null)).statusCode).toBe(429);
     });
 });
 
