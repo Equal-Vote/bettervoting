@@ -16,7 +16,7 @@ import { createTestDatabase, describeWithPostgres } from './PostgresTestDatabase
 import testInputs from './testInputs';
 
 const ctx = { contextId: 'test' };
-const OWNER = '7bdcad1b-55cd-4cfd-842f-6be3fa89f1c3';
+const OWNER = testInputs.keycloakUserId;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 describeWithPostgres('Follow-up email on Postgres', () => {
@@ -142,8 +142,10 @@ describeWithPostgres('Follow-up email on Postgres', () => {
     const run = (election_id: string) => handleFollowUpEmailEvent({ id: election_id, data: { election_id } });
     const followUps = ServiceLocator.followUpsDb;
     const findFollowUp = (election_id: string) => followUps().findOrCreateForElection(election_id, 'test', ctx);
-    const saveFollowUp = async (election_id: string, changes: Partial<FollowUp>, updated_by: string) =>
-        followUps().save(await findFollowUp(election_id), changes, { updated_by }, ctx);
+    const saveFollowUp = async (election_id: string, changes: Partial<FollowUp>, updated_by: string) => {
+        const current = await findFollowUp(election_id);
+        return ServiceLocator.database().transaction().execute(trx => followUps().save(current, changes, { updated_by }, ctx, trx));
+    };
     const changeOwner = async (election_id: string, owner_id: string) => {
         const election = (await ServiceLocator.electionsDb().getElectionByID(election_id, ctx))!;
         await ServiceLocator.electionsDb().updateElection({ ...election, owner_id }, ctx, 'test', election.update_date as string);

@@ -10,4 +10,5 @@ export interface VersionInfo {
 export const UPDATED_BY_EMAIL_LINK = 'email link';
 
 // Items that need approval are public only while their current row is approved
-export type Approval = 'pending' | 'approved' | 'denied';
+export const APPROVALS = ['pending', 'approved', 'denied'] as const;
+export type Approval = typeof APPROVALS[number];

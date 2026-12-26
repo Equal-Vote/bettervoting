@@ -35,7 +35,8 @@ export type AccountAnswers = Pick<Account, 'show_organization' | 'organization_n
 export type FollowUpAnswers = AccountAnswers
     & Pick<FollowUp, 'consent_basic_info' | 'consent_ballots' | 'case_study_interest' | 'private_feedback'>;
 
-export type QuoteAnswers = Pick<Quote, 'quote_text' | 'author_name' | 'author_title' | 'author_photo'>;
+export const QUOTE_FIELDS = ['quote_text', 'author_name', 'author_title', 'author_photo'] as const;
+export type QuoteAnswers = Pick<Quote, typeof QUOTE_FIELDS[number]>;
 export interface SavedQuote extends QuoteAnswers {
     quote_id: Uid;
 }
@@ -99,11 +100,19 @@ export function quoteEditsValidation(obj: QuoteEdit[]): string | null {
     for (const quote of obj) {
         if (!quote || typeof quote !== 'object') return "Invalid quote";
         if (typeof quote.quote_text !== 'string') return "Invalid quote_text";
-        for (const name of ['quote_id', 'author_name', 'author_title', 'author_photo'] as const) {
+        for (const name of ['quote_id', ...QUOTE_FIELDS] as const) {
             if (quote[name] !== null && typeof quote[name] !== 'string') return `Invalid ${name}`;
         }
         // Someone who gave only a name, title or photo has to hear that it isn't saved
         if (!quoteHasText(quote) && !(quote.quote_id === null && isBlankQuote(quote))) return "A quote needs its text";
+    }
+    return null;
+}
+
+export function deleteFollowUpQuoteRequestValidation(obj: DeleteFollowUpQuoteRequest): string | null {
+    if (!obj || typeof obj !== 'object') return "Request is missing";
+    for (const name of ['quote_id', 'expected_version'] as const) {
+        if (typeof obj[name] !== 'string' || !obj[name]) return `${name} is required`;
     }
     return null;
 }

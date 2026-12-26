@@ -1,5 +1,5 @@
 import { Kysely, Transaction } from 'kysely';
-import { Quote } from '@equal-vote/star-vote-shared/domain_model/Quote';
+import { Quote, quoteValidation } from '@equal-vote/star-vote-shared/domain_model/Quote';
 import { Uid } from '@equal-vote/star-vote-shared/domain_model/Uid';
 import { ID_LENGTHS, ID_PREFIXES, makeID } from '@equal-vote/star-vote-shared/utils/makeID';
 import { ILoggingContext } from '../Services/Logging/ILogger';
@@ -8,7 +8,7 @@ import { Database } from './Database';
 import { IQuoteStore, QuoteChanges } from './IQuoteStore';
 import { fromRow, saveVersion, SaveInfo } from './versionedRecords';
 
-const tableName = 'quotesDB';
+const TABLE_NAME = 'quotesDB';
 
 export const newQuote = () => ({
     quote_id: makeID(ID_PREFIXES.QUOTE, ID_LENGTHS.QUOTE),
@@ -33,9 +33,9 @@ export default class QuotesDB implements IQuoteStore {
     }
 
     async accountHasQuotes(user_id: Uid, ctx: ILoggingContext): Promise<boolean> {
-        Logger.debug(ctx, `${tableName}.accountHasQuotes ${user_id}`);
+        Logger.debug(ctx, `${TABLE_NAME}.accountHasQuotes ${user_id}`);
         const row = await this._postgresClient
-            .selectFrom(tableName)
+            .selectFrom(TABLE_NAME)
             .where('user_id', '=', user_id)
             .where('head', '=', true)
             .where('deleted', '=', false)
@@ -46,9 +46,9 @@ export default class QuotesDB implements IQuoteStore {
     }
 
     async getByFollowUpId(follow_up_id: Uid, ctx: ILoggingContext): Promise<Quote[]> {
-        Logger.debug(ctx, `${tableName}.getByFollowUpId ${follow_up_id}`);
+        Logger.debug(ctx, `${TABLE_NAME}.getByFollowUpId ${follow_up_id}`);
         const rows = await this._postgresClient
-            .selectFrom(tableName)
+            .selectFrom(TABLE_NAME)
             .where('follow_up_id', '=', follow_up_id)
             .where('head', '=', true)
             .selectAll()
@@ -62,7 +62,7 @@ export default class QuotesDB implements IQuoteStore {
     }
 
     save(current: Quote | null, changes: QuoteChanges, info: SaveInfo, ctx: ILoggingContext, trx: Transaction<Database>): Promise<Quote> {
-        Logger.debug(ctx, `${tableName}.save ${current?.quote_id ?? 'new'}`);
-        return saveVersion(trx, tableName, current, current ? changes : { ...newQuote(), ...changes }, info);
+        Logger.debug(ctx, `${TABLE_NAME}.save ${current?.quote_id ?? 'new'}`);
+        return saveVersion(trx, TABLE_NAME, current, current ? changes : { ...newQuote(), ...changes }, info, quoteValidation);
     }
 }

@@ -1,6 +1,8 @@
 // Runs against real Postgres; see PostgresTestDatabase for how to turn it on.
 jest.unmock('../ServiceLocator');
 import { Kysely, Migrator, sql } from 'kysely';
+import { Account } from '@equal-vote/star-vote-shared/domain_model/Account';
+import { Quote } from '@equal-vote/star-vote-shared/domain_model/Quote';
 import { Database } from './Database';
 import { createTestDatabase, describeWithPostgres } from '../test/PostgresTestDatabase';
 import { saveVersion } from './versionedRecords';
@@ -143,6 +145,26 @@ describeWithPostgres('Account, Follow-up and Quote tables', () => {
         });
     });
 
+    describe('invalid records', () => {
+        const accounts = () => ServiceLocator.accountsDb();
+        const quotes = () => ServiceLocator.quotesDb();
+        const saveAccount = (current: Account | null, changes: object) => db.transaction().execute(trx => accounts().save('v-1', current, changes, by, ctx, trx));
+        const saveQuote = (current: Quote | null, changes: object) => db.transaction().execute(trx => quotes().save(current, changes, by, ctx, trx));
+
+        it.each([{ sector: 'bank' }, { approval: null }, { show_organization: 'yes' }, { organization_name: 3 }])('refuses to save an Account with %j', async changes => {
+            const account = await accounts().getByUserId('v-1', ctx) ?? await saveAccount(null, { organization_name: 'Co-op' });
+            await expect(saveAccount(account, changes)).rejects.toMatchObject({ httpStatus: 400 });
+            expect(await rowsOf('accountsDB', 'user_id', 'v-1')).toHaveLength(1);
+        });
+
+        it.each([{ quote_text: ' ' }, { approval: 'maybe' }, { author_name: 3 }, { deleted: null }])('refuses to save a quote with %j', async changes => {
+            await expect(saveQuote(null, { quote_text: 'Hi', ...changes })).rejects.toMatchObject({ httpStatus: 400 });
+            const quote = await saveQuote(null, { quote_text: 'Hi' });
+            await expect(saveQuote(quote, changes)).rejects.toMatchObject({ httpStatus: 400 });
+            expect(await rowsOf('quotesDB', 'quote_id', quote.quote_id)).toHaveLength(1);
+        });
+    });
+
     describe('findOrCreateForElection', () => {
         it('makes one Follow-up, however many callers ask at once', async () => {
             const found = await Promise.all(Array.from({ length: 6 }, () => followUps.findOrCreateForElection('e-1', 'script', ctx)));
@@ -153,7 +175,7 @@ describeWithPostgres('Account, Follow-up and Quote tables', () => {
 
         it('returns the current row of a Follow-up that has been edited', async () => {
             const created = await followUps.findOrCreateForElection('e-2', 'script', ctx);
-            await followUps.save(created, { private_feedback: 'Nice' }, by, ctx);
+            await db.transaction().execute(trx => followUps.save(created, { private_feedback: 'Nice' }, by, ctx, trx));
             expect(await followUps.findOrCreateForElection('e-2', 'script', ctx)).toMatchObject({ token: created.token, private_feedback: 'Nice' });
         });
     });

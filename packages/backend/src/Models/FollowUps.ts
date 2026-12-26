@@ -9,7 +9,7 @@ import { Database } from './Database';
 import { EmailHistory, FollowUpChanges, IFollowUpStore } from './IFollowUpStore';
 import { fromRow, nextVersion, saveVersion, SaveInfo } from './versionedRecords';
 
-const tableName = 'followUpsDB';
+const TABLE_NAME = 'followUpsDB';
 
 export function newFollowUp(election_id: Uid, created_by: string): FollowUp {
     return nextVersion<FollowUp>(null, {
@@ -43,9 +43,9 @@ export default class FollowUpsDB implements IFollowUpStore {
     }
 
     async getByToken(token: string, ctx: ILoggingContext): Promise<FollowUp | null> {
-        Logger.debug(ctx, `${tableName}.getByToken`);
+        Logger.debug(ctx, `${TABLE_NAME}.getByToken`);
         const row = await this._postgresClient
-            .selectFrom(tableName)
+            .selectFrom(TABLE_NAME)
             .where('token', '=', token)
             .where('head', '=', true)
             .selectAll()
@@ -54,10 +54,10 @@ export default class FollowUpsDB implements IFollowUpStore {
     }
 
     async findOrCreateForElection(election_id: Uid, created_by: string, ctx: ILoggingContext, trx?: Transaction<Database>): Promise<FollowUp> {
-        Logger.debug(ctx, `${tableName}.findOrCreateForElection ${election_id}`);
+        Logger.debug(ctx, `${TABLE_NAME}.findOrCreateForElection ${election_id}`);
         const db = trx ?? this._postgresClient;
         const find = () => db
-            .selectFrom(tableName)
+            .selectFrom(TABLE_NAME)
             .where('election_id', '=', election_id)
             .where('head', '=', true)
             .selectAll()
@@ -67,7 +67,7 @@ export default class FollowUpsDB implements IFollowUpStore {
         if (existing) return fromRow(existing);
 
         const created = await db
-            .insertInto(tableName)
+            .insertInto(TABLE_NAME)
             .values(newFollowUp(election_id, created_by))
             .onConflict(conflict => conflict.column('election_id').where('head', '=', true).doNothing())
             .returningAll()
@@ -79,15 +79,15 @@ export default class FollowUpsDB implements IFollowUpStore {
     }
 
     async lockEmailsTo(user_id: Uid, ctx: ILoggingContext, trx: Transaction<Database>): Promise<void> {
-        Logger.debug(ctx, `${tableName}.lockEmailsTo ${user_id}`);
+        Logger.debug(ctx, `${TABLE_NAME}.lockEmailsTo ${user_id}`);
         await sql`select pg_advisory_xact_lock(hashtext(${`follow-up email:${user_id}`}))`.execute(trx);
     }
 
     async getEmailHistory(user_id: Uid, ctx: ILoggingContext, trx: Transaction<Database>): Promise<EmailHistory> {
-        Logger.debug(ctx, `${tableName}.getEmailHistory ${user_id}`);
+        Logger.debug(ctx, `${TABLE_NAME}.getEmailHistory ${user_id}`);
         // Every later version repeats these columns and an election is only emailed about once, so its current row is its one email
         const emails = await trx
-            .selectFrom(tableName)
+            .selectFrom(TABLE_NAME)
             .where('email_sent_to', '=', user_id)
             .where('email_sent_date', 'is not', null)
             .where('head', '=', true)
@@ -103,7 +103,7 @@ export default class FollowUpsDB implements IFollowUpStore {
             .executeTakeFirst();
         // The owner then is in the election version that was current.
         const savedForm = await trx
-            .selectFrom(`${tableName} as f`)
+            .selectFrom(`${TABLE_NAME} as f`)
             .where('f.updated_by', '=', UPDATED_BY_EMAIL_LINK)
             .where(eb => eb.or([
                 eb('f.email_sent_to', '=', user_id),
@@ -120,9 +120,8 @@ export default class FollowUpsDB implements IFollowUpStore {
         return { emails: emails.map(fromRow) as EmailHistory['emails'], saved_form: (savedAccount ?? savedForm) !== undefined };
     }
 
-    save(current: FollowUp, changes: FollowUpChanges, info: SaveInfo, ctx: ILoggingContext, trx?: Transaction<Database>): Promise<FollowUp> {
-        Logger.debug(ctx, `${tableName}.save ${current.follow_up_id}`);
-        const saveIn = (transaction: Transaction<Database>) => saveVersion(transaction, tableName, current, changes, info);
-        return trx ? saveIn(trx) : this._postgresClient.transaction().execute(saveIn);
+    save(current: FollowUp, changes: FollowUpChanges, info: SaveInfo, ctx: ILoggingContext, trx: Transaction<Database>): Promise<FollowUp> {
+        Logger.debug(ctx, `${TABLE_NAME}.save ${current.follow_up_id}`);
+        return saveVersion(trx, TABLE_NAME, current, changes, info);
     }
 }

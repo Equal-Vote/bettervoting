@@ -13,7 +13,7 @@ import testInputs from './testInputs';
 
 const th = new TestHelper();
 const ctx = { contextId: 'test' };
-const OWNER = '7bdcad1b-55cd-4cfd-842f-6be3fa89f1c3';
+const OWNER = testInputs.keycloakUserId;
 
 const keycloak = ServiceLocator.keycloakService() as unknown as {
     setUser(userId: string, user: KeycloakUserEmail): void;
@@ -21,6 +21,8 @@ const keycloak = ServiceLocator.keycloakService() as unknown as {
     clear(): void;
 };
 const followUps = ServiceLocator.followUpsDb();
+const saveFollowUp = (current: FollowUp, changes: Partial<FollowUp>, updated_by: string) =>
+    ServiceLocator.database().transaction().execute(trx => followUps.save(current, changes, { updated_by }, ctx, trx));
 const rows = () => (followUps as unknown as { _rows: FollowUp[] })._rows;
 let publish: jest.SpyInstance;
 let sendEmails: jest.SpyInstance;
@@ -264,8 +266,8 @@ describe('The follow-up email job', () => {
             await run(election_id);
             return sendEmails.mock.calls.length;
         };
-        const saveForm = async (election_id: string, answers: Partial<FollowUp>) => followUps.save(
-            await followUps.findOrCreateForElection(election_id, 'script', ctx), { first_saved_date: new Date().toISOString(), ...answers }, { updated_by: UPDATED_BY_EMAIL_LINK }, ctx);
+        const saveForm = async (election_id: string, answers: Partial<FollowUp>) => saveFollowUp(
+            await followUps.findOrCreateForElection(election_id, 'script', ctx), { first_saved_date: new Date().toISOString(), ...answers }, UPDATED_BY_EMAIL_LINK);
         const changeOwner = async (election_id: string, owner_id: string) => {
             const election = (await ServiceLocator.electionsDb().getElectionByID(election_id, ctx))!;
             await ServiceLocator.electionsDb().updateElection({ ...election, owner_id }, ctx, 'test', election.update_date as string);
@@ -295,7 +297,7 @@ describe('The follow-up email job', () => {
             const first = await addElection();
             expect(await runAt(START, first)).toBe(1);
             for (const private_feedback of ['a', 'b', 'c', 'd']) {
-                await followUps.save(headOf(first), { private_feedback }, { updated_by: 'staff-1' }, ctx);
+                await saveFollowUp(headOf(first), { private_feedback }, 'staff-1');
             }
             expect(await runAt(START + 27 * DAY_MS, await addElection())).toBe(1);
         });
@@ -333,7 +335,7 @@ describe('The follow-up email job', () => {
         });
 
         it('does not stop when only staff filled in the form', async () => {
-            await followUps.save(await followUps.findOrCreateForElection(await addElection(), 'staff-1', ctx), { case_study_interest: true }, { updated_by: 'staff-1' }, ctx);
+            await saveFollowUp(await followUps.findOrCreateForElection(await addElection(), 'staff-1', ctx), { case_study_interest: true }, 'staff-1');
             expect(await runAt(START, await addElection())).toBe(1);
         });
 
@@ -405,7 +407,7 @@ describe('The follow-up email job', () => {
         it('sends nothing if it stopped between recording and sending', async () => {
             const election_id = await addElection();
             const followUp = await followUps.findOrCreateForElection(election_id, 'test', ctx);
-            await followUps.save(followUp, { email_sent_date: new Date().toISOString(), email_sent_to: OWNER }, { updated_by: 'test' }, ctx);
+            await saveFollowUp(followUp, { email_sent_date: new Date().toISOString(), email_sent_to: OWNER }, 'test');
             await run(election_id);
             expect(sendEmails).not.toHaveBeenCalled();
         });

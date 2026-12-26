@@ -8,7 +8,7 @@ import testInputs from './testInputs';
 
 const th = new TestHelper();
 const ctx = { contextId: 'test' };
-const OWNER = '7bdcad1b-55cd-4cfd-842f-6be3fa89f1c3';
+const OWNER = testInputs.keycloakUserId;
 
 let count = 0;
 const addElection = async (owner_id: string | null = OWNER): Promise<string> => {
@@ -32,6 +32,9 @@ const save = async (token: string, answers: Partial<FollowUpAnswers>, expected_v
     }, null);
 // The mock store keeps every version, oldest first
 const rowsOf = (followUp: FollowUp) => (ServiceLocator.followUpsDb() as unknown as { _rows: FollowUp[] })._rows.filter(r => r.follow_up_id === followUp.follow_up_id);
+// Without the form, as staff and the email job do
+const saveElsewhere = (followUp: FollowUp, changes: FollowUpChanges, staff_note?: string) => ServiceLocator.database().transaction().execute(trx =>
+    ServiceLocator.followUpsDb().save(rowsOf(followUp).at(-1)!, changes, { updated_by: 'someone else', staff_note }, ctx, trx));
 
 afterEach(() => {
     jest.clearAllMocks();
@@ -59,7 +62,7 @@ describe('Follow-up form', () => {
 
     it('returns only the answers and what the form shows about the election', async () => {
         const followUp = await addFollowUp();
-        await ServiceLocator.followUpsDb().save(followUp, { email_sent_to: OWNER }, { updated_by: 'staff-1', staff_note: 'Private note' }, ctx);
+        await saveElsewhere(followUp, { email_sent_to: OWNER }, 'Private note');
         const { body } = await open(followUp.token!);
         expect(Object.keys(body).sort()).toEqual(['answers', 'election_title', 'has_quotes', 'quotes', 'results_are_public', 'version']);
         expect(Object.keys(body.answers).sort()).toEqual(Object.keys(blankAnswers).sort());
@@ -89,7 +92,7 @@ describe('Follow-up form', () => {
     it('marks changed feedback as unread, but not feedback that stayed the same', async () => {
         const followUp = await addFollowUp();
         await save(followUp.token!, { private_feedback: 'One' });
-        await ServiceLocator.followUpsDb().save(rowsOf(followUp)[1], { feedback_read: true }, { updated_by: 'staff-1' }, ctx);
+        await saveElsewhere(followUp, { feedback_read: true });
         const other = await save(followUp.token!, { private_feedback: 'One', case_study_interest: true });
         expect(rowsOf(followUp).at(-1)!.feedback_read).toBe(true);
         await save(followUp.token!, { private_feedback: 'Two', case_study_interest: true }, other.body.version);
@@ -105,10 +108,6 @@ describe('Follow-up form', () => {
         expect((await open(followUp.token!)).body.answers.private_feedback).toBe('Mine');
         expect(rowsOf(followUp)).toHaveLength(2);
     });
-
-    // As the email job does when it records its send
-    const saveElsewhere = async (followUp: FollowUp, changes: FollowUpChanges) => ServiceLocator.database().transaction().execute(trx =>
-        ServiceLocator.followUpsDb().save(rowsOf(followUp).at(-1)!, changes, { updated_by: 'someone else' }, ctx, trx));
 
     it('saves on a page that was open when its email was recorded as sent, and keeps that record', async () => {
         const followUp = await addFollowUp();
@@ -209,6 +208,7 @@ describe('createFollowUpLink', () => {
     it.each([
         ['a temporary owner', 'v-bcdfghjkmpqrtvwx'],
         ['no owner', null],
+        ['an id in uppercase, which Keycloak never uses', OWNER.toUpperCase()],
         ['the placeholder owner', '0'],
     ])('refuses an election with %s', async (_name, owner) => {
         await expect(createFollowUpLink(await addElection(owner), ctx)).rejects.toThrow('has no login');

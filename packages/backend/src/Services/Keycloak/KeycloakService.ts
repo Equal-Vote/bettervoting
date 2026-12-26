@@ -1,5 +1,6 @@
 import { ILoggingContext } from '../Logging/ILogger';
 import Logger from '../Logging/Logger';
+import { isKeycloakUserId } from './isKeycloakUserId';
 
 export interface KeycloakUserEmail {
     email: string | null;
@@ -21,9 +22,6 @@ interface CachedToken {
 const REQUEST_TIMEOUT_MS = 10_000;
 // Replace a token this long before it expires, so it can't expire on its way to Keycloak
 const TOKEN_EXPIRY_MARGIN_MS = 30_000;
-
-// Keycloak's user IDs are UUIDs. Anything else, like a temporary owner's v-abc123, never logged in.
-const KEYCLOAK_USER_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 // Callers log these errors, and pg-boss stores them with the failed job, so the message must
 // never include a response body, an email address or a credential.
@@ -81,7 +79,7 @@ export default class KeycloakService {
     // find out (Keycloak is unreachable, refused us or isn't configured), so it's worth a retry.
     async getUserEmail(userId: string, ctx: ILoggingContext): Promise<KeycloakUserEmail | null> {
         Logger.debug(ctx, `KeycloakService.getUserEmail ${userId}`);
-        if (!KEYCLOAK_USER_ID.test(userId)) return null;
+        if (!isKeycloakUserId(userId)) return null;
 
         const config = readConfig();
         const token = await this.accessToken(config);

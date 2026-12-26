@@ -13,8 +13,7 @@ const quoteRows = () => (ServiceLocator.quotesDb() as unknown as { _rows: Quote[
 const rowsOf = (quote_id: string) => quoteRows().filter(row => row.quote_id === quote_id);
 
 let count = 0;
-const newOwner = () => `7bdcad1b-55cd-4cfd-842f-${String(count++).padStart(12, '0')}`;
-const start = async (owner_id = newOwner()) => {
+const start = async (owner_id = testInputs.newKeycloakUserId()) => {
     const election_id = `quotes${count++}`;
     await ServiceLocator.electionsDb().createElection({ ...testInputs.Election1, election_id, owner_id, title: 'Board election' } as Election, ctx, 'test');
     const { token, follow_up_id } = await ServiceLocator.followUpsDb().findOrCreateForElection(election_id, 'script', ctx);
@@ -33,9 +32,8 @@ const addQuote = async (token: string, quote: Partial<QuoteEdit> = {}) =>
     (await save(token, await open(token), [{ ...blank, quote_text: 'Easy to use', ...quote }])).body.quotes.at(-1);
 const deleteQuote = (token: string, quote_id: unknown, expected_version: unknown) =>
     th.postRequest(`/API/FollowUp/${token}/quotes/delete`, { quote_id, expected_version }, null);
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const upload = async (token: string): Promise<string> =>
-    (await request(th.expressApp).post(`/API/FollowUp/${token}/images`).attach('file', PNG, { filename: 'image', contentType: 'image/png' })).body.url;
+    (await request(th.expressApp).post(`/API/FollowUp/${token}/images`).attach('file', testInputs.pngImage, { filename: 'image', contentType: 'image/png' })).body.url;
 
 afterEach(() => {
     jest.clearAllMocks();
@@ -174,7 +172,7 @@ describe('Quotes on the follow-up form', () => {
         const transaction = database.transaction.bind(database);
         jest.spyOn(database, 'transaction').mockImplementationOnce(() => ({
             execute: async (callback: never) => {
-                await changeOwner(election_id, newOwner());
+                await changeOwner(election_id, testInputs.newKeycloakUserId());
                 return transaction().execute(callback);
             },
         }) as never);

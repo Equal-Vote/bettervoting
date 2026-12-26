@@ -1,7 +1,7 @@
 import { BadRequest, Conflict } from '@curveball/http-errors';
 import { NextFunction, Response } from 'express';
 import { Account } from '@equal-vote/star-vote-shared/domain_model/Account';
-import { FollowUpAnswers, followUpAnswersValidation, isBlankQuote, QuoteEdit, quoteEditsValidation, SaveFollowUpRequest } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
+import { FollowUpAnswers, followUpAnswersValidation, isBlankQuote, QuoteAnswers, QuoteEdit, quoteEditsValidation, SaveFollowUpRequest } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
 import { Quote } from '@equal-vote/star-vote-shared/domain_model/Quote';
 import { UPDATED_BY_EMAIL_LINK } from '@equal-vote/star-vote-shared/domain_model/VersionInfo';
 import { IRequest } from '../../IRequest';
@@ -26,7 +26,7 @@ function findQuoteChanges(edits: QuoteEdit[], quotes: Quote[]): { current: Quote
     return edits.filter(edit => !isBlankQuote(edit)).flatMap(edit => {
         const current = quotes.find(quote => quote.quote_id === edit.quote_id && !quote.deleted) ?? null;
         if (edit.quote_id !== null && !current) throw new BadRequest("This quote doesn't exist");
-        const clean = (quote: Pick<QuoteEdit, 'quote_text' | 'author_name' | 'author_title' | 'author_photo'>) => ({
+        const clean = (quote: QuoteAnswers) => ({
             quote_text: textOrNull(quote.quote_text) ?? '',
             author_name: textOrNull(quote.author_name),
             author_title: textOrNull(quote.author_title),

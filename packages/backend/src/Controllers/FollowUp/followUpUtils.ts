@@ -7,6 +7,7 @@ import { FollowUp, FollowUpForm } from '@equal-vote/star-vote-shared/domain_mode
 import { Quote } from '@equal-vote/star-vote-shared/domain_model/Quote';
 import { Uid } from '@equal-vote/star-vote-shared/domain_model/Uid';
 import ServiceLocator from '../../ServiceLocator';
+import { isKeycloakUserId } from '../../Services/Keycloak/isKeycloakUserId';
 import { ILoggingContext } from '../../Services/Logging/ILogger';
 
 // Everything a link's token gives access to
@@ -37,7 +38,7 @@ export async function expectFollowUpAccess(token: string, ctx: ILoggingContext):
     if (!followUp?.election_id) throw new NotFound('Link not found');
     const election = await findElection(followUp.election_id, ctx);
     if (!election) throw new Gone('This election was deleted');
-    const accountId = ownerHasLogin(election) ? election.owner_id : null;
+    const accountId = isKeycloakUserId(election.owner_id) ? election.owner_id : null;
     const [account, hasQuotes, quotes] = await Promise.all([
         accountId ? ServiceLocator.accountsDb().getByUserId(accountId, ctx) : null,
         accountId ? ServiceLocator.quotesDb().accountHasQuotes(accountId, ctx) : false,
@@ -76,19 +77,6 @@ export function toForm(access: FollowUpAccess): FollowUpForm {
     };
 }
 
-// Keycloak user ids are UUIDs. Any other owner_id is a temporary visitor's ("v-..."), a placeholder or missing.
-export function ownerHasLogin(election: Pick<Election, 'owner_id'>): boolean {
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(election.owner_id ?? '');
-}
-
 export function followUpUrl(followUp: FollowUp): string {
     return `${ServiceLocator.globalData().mainUrl}/follow_up/${followUp.token}`;
-}
-
-// Creates the election's Follow-up if it doesn't have one yet, and returns its private link.
-export async function createFollowUpLink(election_id: Uid, ctx: ILoggingContext): Promise<string> {
-    const election = await findElection(election_id, ctx);
-    if (!election) throw new Error(`Election ${election_id} was not found`);
-    if (!ownerHasLogin(election)) throw new Error(`The owner of election ${election_id} has no login, so there would be no Account to edit`);
-    return followUpUrl(await ServiceLocator.followUpsDb().findOrCreateForElection(election_id, 'follow_up_link script', ctx));
 }

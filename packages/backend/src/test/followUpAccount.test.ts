@@ -15,8 +15,7 @@ const quoteRows = () => (ServiceLocator.quotesDb() as unknown as { _rows: Quote[
 const blobService = ServiceLocator.blobService() as unknown as { uploaded: { contentType?: string, buffer: Buffer }[], clear: () => void };
 
 let count = 0;
-const newOwner = () => `7bdcad1b-55cd-4cfd-842f-${String(count++).padStart(12, '0')}`;
-const start = async (owner_id = newOwner(), changes: Partial<Election> = {}) => {
+const start = async (owner_id = testInputs.newKeycloakUserId(), changes: Partial<Election> = {}) => {
     const election_id = `account${count++}`;
     await ServiceLocator.electionsDb().createElection({ ...testInputs.Election1, election_id, owner_id, title: 'Board election', ...changes } as Election, ctx, 'test');
     const { token } = await ServiceLocator.followUpsDb().findOrCreateForElection(election_id, 'script', ctx);
@@ -33,8 +32,7 @@ const save = (token: string, opened: FollowUpForm, answers: Partial<FollowUpAnsw
 const rowsOf = (user_id: string) => accountRows().filter(row => row.user_id === user_id);
 const setApproval = (user_id: string, approval: Account['approval']) => { rowsOf(user_id).at(-1)!.approval = approval; };
 
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
-const upload = (token: string, file: Buffer = PNG, contentType = 'image/png') =>
+const upload = (token: string, file: Buffer = testInputs.pngImage, contentType = 'image/png') =>
     request(th.expressApp).post(`/API/FollowUp/${token}/images`).attach('file', file, { filename: 'image', contentType });
 
 afterEach(() => {
@@ -86,7 +84,7 @@ describe("The owner's Account on the follow-up form", () => {
     it('refuses the save if the election got another owner after the page was opened', async () => {
         const { token, election_id, owner_id } = await start();
         const opened = await open(token);
-        const next = newOwner();
+        const next = testInputs.newKeycloakUserId();
         await changeOwner(election_id, next);
         expect((await save(token, opened, { show_organization: true, private_feedback: 'x' })).statusCode).toBe(409);
         expect([...rowsOf(owner_id), ...rowsOf(next)]).toHaveLength(0);
@@ -104,7 +102,7 @@ describe("The owner's Account on the follow-up form", () => {
         jest.spyOn(database, 'transaction').mockImplementationOnce(() => ({
             ...transaction(),
             execute: async (callback: never) => {
-                await changeOwner(election_id, newOwner());
+                await changeOwner(election_id, testInputs.newKeycloakUserId());
                 return transaction().execute(callback);
             },
         }) as never);
@@ -198,7 +196,7 @@ describe('Uploading an image through a follow-up link', () => {
         const jpeg = await upload(token, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0]), 'image/png');
         expect(jpeg.body.url).toMatch(/\.jpg$/);
         expect(blobService.uploaded.map(file => file.contentType)).toEqual(['image/png', 'image/jpeg']);
-        expect(blobService.uploaded[0].buffer.equals(PNG)).toBe(true);
+        expect(blobService.uploaded[0].buffer.equals(testInputs.pngImage)).toBe(true);
     });
 
     it('refuses a wrong token before reading the file', async () => {
@@ -213,7 +211,7 @@ describe('Uploading an image through a follow-up link', () => {
     it.each([
         ['an SVG', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/svg+xml'],
         ['an SVG that claims to be a PNG', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/png'],
-        ['a file over 5 MB', Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]), 'image/png'],
+        ['a file over 5 MB', Buffer.concat([testInputs.pngImage, Buffer.alloc(5 * 1024 * 1024)]), 'image/png'],
     ])('refuses %s', async (_name, file, contentType) => {
         const { token } = await start();
         expect((await upload(token, file, contentType)).statusCode).toBe(400);

@@ -4,8 +4,9 @@ import { inspect } from 'util';
 import KeycloakService from '../Services/Keycloak/KeycloakService';
 import Logger from '../Services/Logging/Logger';
 import { TestLoggerImpl } from '../Services/Logging/TestLoggerImpl';
+import testInputs from './testInputs';
 
-const USER_ID = '7bdcad1b-55cd-4cfd-842f-6be3fa89f1c3';
+const USER_ID = testInputs.keycloakUserId;
 const ctx = Logger.createContext('keycloakService.test');
 
 type Reply = { status: number; body: unknown };
@@ -76,7 +77,7 @@ describe('KeycloakService.getUserEmail', () => {
     });
 
     // 'count' and '..' would reach other admin endpoints
-    test.each(['v-abc123', 'count', '..', ''])('returns null without asking Keycloak for %p, which is not a Keycloak user ID', async (id) => {
+    test.each(['v-abc123', 'count', '..', '', USER_ID.toUpperCase()])('returns null without asking Keycloak for %p, which is not a Keycloak user ID', async (id) => {
         expect(await new KeycloakService().getUserEmail(id, ctx)).toBeNull();
         expect(requests).toEqual([]);
     });

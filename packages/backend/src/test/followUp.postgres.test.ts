@@ -15,7 +15,7 @@ import { createTestDatabase, describeWithPostgres } from './PostgresTestDatabase
 import testInputs from './testInputs';
 
 const ctx = { contextId: 'test' };
-const OWNER = '7bdcad1b-55cd-4cfd-842f-6be3fa89f1c3';
+const OWNER = testInputs.keycloakUserId;
 const blankAnswers: FollowUpAnswers = {
     show_organization: null, organization_name: null, logo: null,
     consent_basic_info: null, consent_ballots: null,
