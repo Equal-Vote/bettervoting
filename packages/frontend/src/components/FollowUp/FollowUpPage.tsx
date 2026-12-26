@@ -54,6 +54,7 @@ function FollowUpForm({ token }: { token: string }) {
 
     if (loadError === 404) return <Message title={t('follow_up.not_found_title')}>{t('follow_up.not_found')}</Message>;
     if (loadError === 410) return <Message title={t('follow_up.deleted_title')}>{t('follow_up.deleted')}</Message>;
+    if (loadError === 429) return <Message title={t('follow_up.too_many_title')}>{t('follow_up.too_many')}</Message>;
     if (!answers) return isLoading ? <CircularProgress /> : <></>;
 
     const update = (changes: Partial<FollowUpAnswers>) => setAnswers(current => ({ ...current, ...changes }));
@@ -90,6 +91,7 @@ function FollowUpForm({ token }: { token: string }) {
                 {saveError === 409 && <Alert severity='warning'>{t('follow_up.conflict')}</Alert>}
                 {saveError === 410 && <Alert severity='warning'>{t('follow_up.deleted_title')}. {t('follow_up.deleted')}</Alert>}
                 {saveError === 404 && <Alert severity='warning'>{t('follow_up.not_found_title')}. {t('follow_up.not_found')}</Alert>}
+                {saveError === 429 && <Alert severity='warning'>{t('follow_up.too_many_save')}</Alert>}
                 <PrimaryButton sx={{ px: 5 }} disabled={isSaving} onClick={save}>{t('follow_up.save')}</PrimaryButton>
             </Box>
         </Box>

@@ -1386,6 +1386,9 @@ follow_up:
   saved: Everything is saved
   not_found_title: Link not found
   not_found: Please check that you opened the whole link from your email.
+  too_many_title: Too many requests
+  too_many: This link has been used too many times in the last few minutes. Please wait 10 minutes, then open it again.
+  too_many_save: Your answers weren't saved, because this link has been used too many times in the last few minutes. Keep this page open, wait 10 minutes, then save again.
   deleted_title: This election was deleted
   deleted: To change or remove something you shared with us, email [elections@equal.vote](mailto).
   conflict: Someone else saved changes through this link after you opened this page, so yours weren't saved. Copy anything you want to keep, then reload the page.
