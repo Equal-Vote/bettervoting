@@ -4,13 +4,14 @@ import { QuoteEdit, SavedQuote } from '@equal-vote/star-vote-shared/domain_model
 import useConfirm from '../ConfirmationDialogProvider';
 import { useSubstitutedTranslation } from '../util';
 import ImageCircle from './ImageCircle';
-import Section, { Note } from './Section';
-import { blankQuote, findDraft, lacksText, QuoteDrafts, QuoteId, removeDraft, updateDraft } from './quoteDrafts';
+import Note from './Note';
+import Section from './Section';
+import { BLANK_QUOTE, findDraft, lacksText, QuoteDrafts, QuoteId, removeDraft, updateDraft } from './quoteDrafts';
 
 const textFieldId = (quote_id: QuoteId) => `quote-text-${quote_id ?? 'new'}`;
 export const focusQuote = (quote_id: QuoteId) => document.getElementById(textFieldId(quote_id))?.focus();
 
-const smallButton = { textTransform: 'none' };
+const SMALL_BUTTON = { textTransform: 'none' };
 
 interface CardProps {
     draft: QuoteEdit;
@@ -70,7 +71,7 @@ export default function QuoteSection({ saved, drafts, updateDrafts, showLacksTex
     const listed = saved.filter(({ quote_id }) => !findDraft(drafts, quote_id));
     const edited = saved.map(({ quote_id }) => findDraft(drafts, quote_id)).filter(draft => draft !== undefined);
     // The first quote's card is there from the start
-    const added = findDraft(drafts, null) ?? (saved.length === 0 ? blankQuote : undefined);
+    const added = findDraft(drafts, null) ?? (saved.length === 0 ? BLANK_QUOTE : undefined);
 
     const write = (draft: QuoteEdit) => {
         // Now rather than later, so that the card is there to focus
@@ -87,7 +88,7 @@ export default function QuoteSection({ saved, drafts, updateDrafts, showLacksTex
         if (confirmed) onDelete(quote_id);
     };
     const deleteButton = (quote_id: string, describedBy?: string) => (
-        <Button size='small' color='error' sx={smallButton} disabled={disabled} aria-describedby={describedBy} onClick={() => confirmDelete(quote_id)}>
+        <Button size='small' color='error' sx={SMALL_BUTTON} disabled={disabled} aria-describedby={describedBy} onClick={() => confirmDelete(quote_id)}>
             {t('follow_up.quote.delete')}
         </Button>
     );
@@ -109,7 +110,7 @@ export default function QuoteSection({ saved, drafts, updateDrafts, showLacksTex
                         <Box key={quote.quote_id} sx={{ py: 1.5, borderBottom: '1px solid #ddd' }}>
                             <Typography id={textId} sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>“{quote.quote_text}”</Typography>
                             <Note sx={{ overflowWrap: 'anywhere' }}>{[quote.author_name || t('follow_up.quote.no_name'), quote.author_title].filter(Boolean).join(', ')}</Note>
-                            <Button size='small' sx={{ ...smallButton, ml: -0.5 }} disabled={disabled} aria-describedby={textId} onClick={() => write(quote)}>
+                            <Button size='small' sx={{ ...SMALL_BUTTON, ml: -0.5 }} disabled={disabled} aria-describedby={textId} onClick={() => write(quote)}>
                                 {t('follow_up.quote.edit')}
                             </Button>
                             {deleteButton(quote.quote_id, textId)}
@@ -123,7 +124,7 @@ export default function QuoteSection({ saved, drafts, updateDrafts, showLacksTex
                     {card(draft)}
                     {/* Lines up with the fields: the 72px circle and the 16px gap */}
                     <Box sx={{ ml: '84px', mt: 0.5 }}>
-                        <Button size='small' sx={smallButton} disabled={disabled} onClick={() => updateDrafts(current => removeDraft(current, draft.quote_id))}>
+                        <Button size='small' sx={SMALL_BUTTON} disabled={disabled} onClick={() => updateDrafts(current => removeDraft(current, draft.quote_id))}>
                             {t('keyword.cancel')}
                         </Button>
                         {deleteButton(draft.quote_id)}
@@ -131,7 +132,7 @@ export default function QuoteSection({ saved, drafts, updateDrafts, showLacksTex
                 </Box>
             ))}
             {added ? card(added) : (
-                <Button variant='outlined' sx={{ textTransform: 'none', alignSelf: 'flex-start' }} disabled={disabled} onClick={() => write(blankQuote)}>
+                <Button variant='outlined' sx={{ textTransform: 'none', alignSelf: 'flex-start' }} disabled={disabled} onClick={() => write(BLANK_QUOTE)}>
                     {t('follow_up.quote.add_another')}
                 </Button>
             )}

@@ -1,4 +1,4 @@
-import { FollowUpAnswers, FollowUpForm, isBlankQuote, QuoteAnswers } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
+import { FollowUpAnswers, FollowUpForm, isBlankQuote, QUOTE_FIELDS, QuoteAnswers } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
 import { QuoteDrafts } from './quoteDrafts';
 
 // What's on the page. Plain data, so that it can be stored.
@@ -13,7 +13,7 @@ export interface Changes {
     quotes: QuoteDrafts;
 }
 
-export const noChanges: Changes = { answers: {}, quotes: [] };
+export const NO_CHANGES: Changes = { answers: {}, quotes: [] };
 
 export const hasChanges = ({ answers, quotes }: Changes) => Object.keys(answers).length > 0 || quotes.length > 0;
 
@@ -29,8 +29,7 @@ export const startingAnswers = (saved: FollowUpAnswers): FollowUpAnswers => {
 // The server trims text too, and saves empty text as null
 const comparable = (value: string | boolean | null) => typeof value === 'string' ? value.trim() || null : value;
 
-const quoteFields = ['quote_text', 'author_name', 'author_title', 'author_photo'] as const;
-const isSameQuote = (a: QuoteAnswers, b: QuoteAnswers) => quoteFields.every(field => comparable(a[field]) === comparable(b[field]));
+const isSameQuote = (a: QuoteAnswers, b: QuoteAnswers) => QUOTE_FIELDS.every(field => comparable(a[field]) === comparable(b[field]));
 
 export const findChanges = (form: FollowUpForm, { answers, quotes }: Draft): Changes => {
     const start = startingAnswers(form.answers);

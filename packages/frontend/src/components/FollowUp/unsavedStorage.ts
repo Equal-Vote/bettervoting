@@ -1,4 +1,4 @@
-import { FollowUpAnswers, QuoteEdit } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
+import { FollowUpAnswers, QUOTE_FIELDS, QuoteEdit } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
 import { Changes, hasChanges } from './followUpDraft';
 
 // Keeps unsaved answers in this browser. They include private feedback, and others may use the browser too, so they're
@@ -21,7 +21,7 @@ interface Stored extends Unsaved {
     expires: number;
 }
 
-const answerTypes: Record<keyof FollowUpAnswers, 'boolean' | 'string'> = {
+const ANSWER_TYPES: Record<keyof FollowUpAnswers, 'boolean' | 'string'> = {
     show_organization: 'boolean', organization_name: 'string', logo: 'string',
     consent_basic_info: 'boolean', consent_ballots: 'boolean',
     case_study_interest: 'boolean', private_feedback: 'string',
@@ -29,9 +29,9 @@ const answerTypes: Record<keyof FollowUpAnswers, 'boolean' | 'string'> = {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isTextOrNull = (value: unknown) => value === null || typeof value === 'string';
 const isQuote = (value: unknown): value is QuoteEdit => isObject(value) && typeof value.quote_text === 'string'
-    && [value.quote_id, value.author_name, value.author_title, value.author_photo].every(isTextOrNull);
+    && ['quote_id', ...QUOTE_FIELDS].every(field => isTextOrNull(value[field]));
 const isChanges = (value: unknown): value is Changes => isObject(value)
-    && isObject(value.answers) && Object.entries(value.answers).every(([name, answer]) => Object.hasOwn(answerTypes, name) && (answer === null || typeof answer === answerTypes[name as keyof FollowUpAnswers]))
+    && isObject(value.answers) && Object.entries(value.answers).every(([name, answer]) => Object.hasOwn(ANSWER_TYPES, name) && (answer === null || typeof answer === ANSWER_TYPES[name as keyof FollowUpAnswers]))
     && Array.isArray(value.quotes) && value.quotes.every(isQuote);
 
 const parse = (text: string | null): Stored | null => {
