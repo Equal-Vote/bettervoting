@@ -5,6 +5,7 @@ import ElectionRollDB from "./Models/ElectionRolls";
 import EmailEventsDB from "./Models/EmailEvents";
 import EntitlementsDB from "./Models/Entitlements";
 import TransactionsDB from "./Models/Transactions";
+import FollowUpsDB from "./Models/FollowUps";
 import CastVoteStore from "./Models/CastVoteStore";
 import EmailService from "./Services/Email/EmailService";
 import BlobService from "./Services/Blob/BlobService";
@@ -30,6 +31,7 @@ let _electionRollDb: ElectionRollDB;
 let _emailEventsDb: EmailEventsDB;
 let _entitlementsDb: EntitlementsDB;
 let _transactionsDb: TransactionsDB;
+let _followUpsDb: FollowUpsDB;
 let _castVoteStore: CastVoteStore;
 let _emailService: EmailService
 let _blobService: BlobService
@@ -154,6 +156,13 @@ function transactionsDb(): TransactionsDB {
     return _transactionsDb;
 }
 
+function followUpsDb(): FollowUpsDB {
+    if (_followUpsDb == null) {
+        _followUpsDb = new FollowUpsDB(database());
+    }
+    return _followUpsDb;
+}
+
 
 function castVoteStore(): CastVoteStore {
     if (_castVoteStore == null) {
@@ -206,4 +215,4 @@ function globalData(): GlobalData {
     return _globalData;
 }
 
-export default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, emailService, accountService, castVoteStore, globalData, eventQueue, database, blobService, stripeService };
+export default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, followUpsDb, emailService, accountService, castVoteStore, globalData, eventQueue, database, blobService, stripeService };

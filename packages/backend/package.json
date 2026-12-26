@@ -14,6 +14,7 @@
     "migrate:latest": "node ./build/src/Migrators/migrate-to-latest.js",
     "migrate:up": "node ./build/src/Migrators/migrate-up.js",
     "migrate:down": "node ./build/src/Migrators/migrate-down.js",
+    "follow_up_link": "node ./build/src/Scripts/createFollowUpLink.js",
     "db_sandbox": "npm run-script build && node ./build/src/test/database_sandbox.js",
     "generate:openapi": "ts-node ./src/OpenApi/generateSwaggerJSON.ts",
     "lint": "eslint . --fix"

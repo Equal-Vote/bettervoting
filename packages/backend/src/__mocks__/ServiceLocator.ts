@@ -4,6 +4,7 @@ import ElectionRollDB from "../Models/__mocks__/ElectionRolls";
 import EmailEventsDB from "../Models/__mocks__/EmailEvents";
 import EntitlementsDB from "../Models/__mocks__/Entitlements";
 import TransactionsDB from "../Models/__mocks__/Transactions";
+import FollowUpsDB from "../Models/__mocks__/FollowUps";
 import MockDatabase from "../Models/__mocks__/Database";
 import EmailService from "../Services/Email/__mocks__/EmailService";
 import BlobService from "../Services/Blob/__mocks__/BlobService";
@@ -21,6 +22,7 @@ let _electionRollDb:IElectionRollStore;
 let _emailEventsDb:EmailEventsDB;
 let _entitlementsDb:EntitlementsDB;
 let _transactionsDb:TransactionsDB;
+let _followUpsDb:FollowUpsDB;
 let _emailService:EmailService;
 let _blobService:BlobService;
 let _stripeService:MockStripeService;
@@ -72,10 +74,17 @@ function transactionsDb():TransactionsDB {
     return _transactionsDb;
 }
 
+function followUpsDb():FollowUpsDB {
+    if (_followUpsDb == null){
+        _followUpsDb = new FollowUpsDB();
+    }
+    return _followUpsDb;
+}
+
 // Only supports transaction(); see MockDatabase
 function database():MockDatabase {
     if (_database == null){
-        _database = new MockDatabase(transactionsDb(), entitlementsDb());
+        _database = new MockDatabase(transactionsDb(), entitlementsDb(), followUpsDb());
     }
     return _database;
 }
@@ -130,4 +139,4 @@ function globalData():GlobalData {
     return _globalData;
 }
 
-export  default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, emailService, blobService, stripeService, castVoteStore, accountService, globalData, eventQueue, database };
+export  default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, followUpsDb, emailService, blobService, stripeService, castVoteStore, accountService, globalData, eventQueue, database };

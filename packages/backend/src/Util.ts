@@ -60,7 +60,7 @@ export async function getMetaTags(req: Request) : Promise<TagObject>  {
   let election:Election|null;
 
   // list copied from App.tsx
-  if(['', 'about', 'invitations', 'manage', 'vote_history', 'browse', 'sandbox'].includes(parts[1].split('?')[0])){
+  if(['', 'about', 'invitations', 'manage', 'vote_history', 'browse', 'sandbox', 'follow_up'].includes(parts[1].split('?')[0])){
     election = null;
   }else{
     const electionID = (parts[1] == 'Election' ? parts[2] : parts[1])

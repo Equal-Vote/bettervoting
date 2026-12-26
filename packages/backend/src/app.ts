@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import {electionsRouter, ballotRouter, rollRouter} from './Routes';
+import {electionsRouter, ballotRouter, rollRouter, followUpRouter} from './Routes';
  
 // var debugRouter = require('./Routes/debug.routes')
 import cors from 'cors';
@@ -59,6 +59,8 @@ export default function makeApp() {
     // 500kb (up from the 100kb default) so bulk uploads of voters/ballots fit in a reasonably sized batch
     app.use(express.json({ limit: '500kb' }));
     //Routes
+    // Before getUser: the token in the link is all it takes, and whoever is signed in makes no difference
+    app.use('/API', followUpRouter)
     app.use('/API', getUser, electionsRouter)
     app.use('/API', getUser, ballotRouter)
     app.use('/API', getUser, rollRouter)

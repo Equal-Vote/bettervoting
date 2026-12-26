@@ -24,6 +24,7 @@ import { FEEDBACK_URL } from './components/util'
 import PublicArchive from './components/Elections/PublicArchive'
 import NameMatchingTester from './components/NameMatchingTester'
 import StyleGuide from './components/StyleGuide'
+import FollowUpPage from './components/FollowUp/FollowUpPage'
 import ScrollToTop from './hooks/scrollToTop'
 
 const App = () => {
@@ -63,6 +64,8 @@ const App = () => {
               <Route path='/upload_elections' element={<UploadElections />} />
                 <Route path='/upload-elections' element={<Redirect href='/upload_elections'/>} /> 
                 <Route path='/uploadelections' element={<Redirect href='/upload_elections'/>} /> 
+              {/* The email's buttons add /yes or /no */}
+              <Route path='/follow_up/:token/:answer?' element={<FollowUpPage />} />
               <Route path='/browse' element={<OpenElections />} />
               <Route path='/public_archive' element={<PublicArchive />} />
                 <Route path='/public-archive' element={<Redirect href='/public_archive'/>} /> 

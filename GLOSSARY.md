@@ -43,3 +43,15 @@ _Avoid_: Entitlement amount (reads as money)
 **Voter Block**:
 The unit a voter-limit increase is bought in: a fixed number of voters at a fixed Unit Price. A purchase's quantity counts Voter Blocks, never voters.
 _Avoid_: Additional voters (names the effect, not the unit), voter pack
+
+**Account**:
+A person's BetterVoting login, together with the organization it speaks for: the organization's name and logo, its sector, and whether we may say publicly that it trusts BetterVoting. Each Account stands for at most one organization. An organization that has only run elections elsewhere has no Account.
+_Avoid_: Organization (as a separate record), customer, profile
+
+**Follow-up**:
+What was gathered about one election after it ended: consent to show basic facts about it, consent to use its anonymized ballots for research, interest in a case study, and private feedback. There is at most one Follow-up per election, whether it came from the email sent to the election's owner or was entered by staff. It exists from the moment that email is sent, even if nobody replies. The election may have been run somewhere other than BetterVoting.
+_Avoid_: Feedback (only one part of a Follow-up), endorsement (reads as political), testimonial
+
+**Quote**:
+Something a person said about BetterVoting or a voting method that they agreed to have published, along with their name, title and photo if given. A Quote can belong to an Account, come from a Follow-up, both, or neither, as when staff find one elsewhere.
+_Avoid_: Testimonial, review

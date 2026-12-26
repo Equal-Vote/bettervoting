@@ -1369,6 +1369,27 @@ emails:
       __VOTE_BUTTON__ ⬅️ Use this to provide voters their unique link to vote
 
 # Upload Election Tool
+# The page behind the private link we send an election's owner (ex. https://bettervoting.com/follow_up/<token>)
+follow_up:
+  heading: Thanks for using BetterVoting!
+  intro: BetterVoting is an open source project built by volunteers. Sharing your experience for future users is the most powerful way to spread better voting methods, and support a more democratic future.
+  yes: 'Yes'
+  no: 'No'
+  case_study:
+    title: Be a case study?
+    why: Your story could show a group like yours how to do this.
+    note: If yes, someone from our team will email you. See the stories of the [Python Steering Council](https://www.starvoting.org/python) and [Musicians Union Local 99](https://www.starvoting.org/afm99).
+  feedback:
+    title: What could we do better?
+    note: Private. Only the BetterVoting team sees this.
+  save: Save
+  saved: Everything is saved
+  not_found_title: Link not found
+  not_found: Please check that you opened the whole link from your email.
+  deleted_title: This election was deleted
+  deleted: To change or remove something you shared with us, email [elections@equal.vote](mailto).
+  conflict: Someone else saved changes through this link after you opened this page, so yours weren't saved. Copy anything you want to keep, then reload the page.
+
 upload_elections:
   add_to_public_archive: Add to public archive !tip(public_archive)
 
