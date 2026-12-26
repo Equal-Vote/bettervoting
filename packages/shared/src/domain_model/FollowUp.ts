@@ -1,3 +1,4 @@
+import { Account } from "./Account";
 import { Uid } from "./Uid";
 import { VersionInfo } from "./VersionInfo";
 
@@ -28,13 +29,18 @@ export interface FollowUp extends VersionInfo {
     external_ballot_file: string | null; // where the file is stored
 }
 
-// What someone with the link can fill in
-export type FollowUpAnswers = Pick<FollowUp, 'case_study_interest' | 'private_feedback'>;
+// What someone with the link can fill in. The Account is the one of the election's current owner.
+export type AccountAnswers = Pick<Account, 'show_organization' | 'organization_name' | 'logo'>;
+export type FollowUpAnswers = AccountAnswers
+    & Pick<FollowUp, 'consent_basic_info' | 'consent_ballots' | 'case_study_interest' | 'private_feedback'>;
 
 // All that the link's API returns. List fields here one by one: a FollowUp row also holds things the
 // person with the link must not see.
 export interface FollowUpForm {
     answers: FollowUpAnswers;
+    election_title: string;
+    results_are_public: boolean;
+    has_quotes: boolean; // whether the owner's Account has any quotes
     version: string; // opaque: send it back as expected_version when saving
 }
 
@@ -47,11 +53,14 @@ export function followUpAnswersValidation(obj: FollowUpAnswers): string | null {
     if (!obj || typeof obj !== 'object') {
         return "Answers are missing";
     }
-    if (obj.case_study_interest !== null && typeof obj.case_study_interest !== 'boolean') {
-        return "Invalid case_study_interest";
+    for (const name of ['show_organization', 'consent_basic_info', 'consent_ballots', 'case_study_interest'] as const) {
+        if (obj[name] !== null && typeof obj[name] !== 'boolean') return `Invalid ${name}`;
     }
-    if (obj.private_feedback !== null && typeof obj.private_feedback !== 'string') {
-        return "Invalid private_feedback";
+    for (const name of ['organization_name', 'logo', 'private_feedback'] as const) {
+        if (obj[name] !== null && typeof obj[name] !== 'string') return `Invalid ${name}`;
+    }
+    if (obj.consent_ballots && !obj.consent_basic_info) {
+        return "Ballots can only be shared together with basic information";
     }
     return null;
 }
