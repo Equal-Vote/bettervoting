@@ -231,5 +231,15 @@ describeWithPostgres('Follow-up email on Postgres', () => {
         await saveFollowUp('saved1', { case_study_interest: true }, UPDATED_BY_EMAIL_LINK);
         expect([await savedForm(first), await savedForm(second), await savedForm(third)]).toEqual([true, true, true]);
         expect(await savedForm(randomUUID())).toBe(false);
+
+        // Saving only the organization adds no Follow-up version
+        const fourth = randomUUID();
+        const saveAccount = (updated_by: string, organization_name: string) => ServiceLocator.database().transaction().execute(async trx =>
+            ServiceLocator.accountsDb().save(fourth, await ServiceLocator.accountsDb().getByUserId(fourth, ctx), { organization_name }, { updated_by }, ctx, trx));
+        await saveAccount('staff-1', 'A');
+        expect(await savedForm(fourth)).toBe(false);
+        await saveAccount(UPDATED_BY_EMAIL_LINK, 'B');
+        await saveAccount('staff-1', 'C');
+        expect(await savedForm(fourth)).toBe(true);
     });
 });

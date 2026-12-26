@@ -93,7 +93,15 @@ export default class FollowUpsDB implements IFollowUpStore {
             .where('head', '=', true)
             .select(['election_id', 'email_sent_date as sent_date'])
             .execute();
-        // Any version, because each save adds one. The owner then is in the election version that was current.
+        // Any version, because each save adds one, to the owner's Account if only the organization changed
+        const savedAccount = await trx
+            .selectFrom('accountsDB')
+            .where('user_id', '=', user_id)
+            .where('updated_by', '=', UPDATED_BY_EMAIL_LINK)
+            .select('user_id')
+            .limit(1)
+            .executeTakeFirst();
+        // The owner then is in the election version that was current.
         const savedForm = await trx
             .selectFrom(`${tableName} as f`)
             .where('f.updated_by', '=', UPDATED_BY_EMAIL_LINK)
@@ -109,7 +117,7 @@ export default class FollowUpsDB implements IFollowUpStore {
             .select('f.follow_up_id')
             .limit(1)
             .executeTakeFirst();
-        return { emails: emails.map(fromRow) as EmailHistory['emails'], saved_form: savedForm !== undefined };
+        return { emails: emails.map(fromRow) as EmailHistory['emails'], saved_form: (savedAccount ?? savedForm) !== undefined };
     }
 
     save(current: FollowUp, changes: FollowUpChanges, info: SaveInfo, ctx: ILoggingContext, trx?: Transaction<Database>): Promise<FollowUp> {

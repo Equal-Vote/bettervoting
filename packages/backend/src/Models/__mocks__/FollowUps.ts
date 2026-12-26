@@ -8,13 +8,14 @@ import { Database } from '../Database';
 import { newFollowUp } from '../FollowUps';
 import { EmailHistory, FollowUpChanges, IFollowUpStore } from '../IFollowUpStore';
 import { nextVersion, SaveInfo } from '../versionedRecords';
+import AccountsDB from './Accounts';
 import ElectionsDB from './Elections';
 
 export default class FollowUpsDB implements IFollowUpStore {
 
     _rows: FollowUp[] = []; // every version, oldest first
 
-    constructor(private electionsDb: ElectionsDB) {}
+    constructor(private electionsDb: ElectionsDB, private accountsDb: AccountsDB) {}
 
     async getByToken(token: string, _ctx: ILoggingContext): Promise<FollowUp | null> {
         return structuredClone(this._rows.find(row => row.head && row.token === token) ?? null);
@@ -40,7 +41,8 @@ export default class FollowUpsDB implements IFollowUpStore {
             emails: this._rows
                 .filter(row => row.head && row.email_sent_to === user_id && row.email_sent_date)
                 .map(row => ({ election_id: row.election_id, sent_date: row.email_sent_date! })),
-            saved_form: this._rows.some(row => row.updated_by === UPDATED_BY_EMAIL_LINK && (row.email_sent_to === user_id || ownerAt(row) === user_id)),
+            saved_form: this.accountsDb._rows.some(row => row.updated_by === UPDATED_BY_EMAIL_LINK && row.user_id === user_id)
+                || this._rows.some(row => row.updated_by === UPDATED_BY_EMAIL_LINK && (row.email_sent_to === user_id || ownerAt(row) === user_id)),
         };
     }
 

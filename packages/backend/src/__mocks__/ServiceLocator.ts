@@ -96,7 +96,7 @@ function quotesDb():QuotesDB {
 
 function followUpsDb():FollowUpsDB {
     if (_followUpsDb == null){
-        _followUpsDb = new FollowUpsDB(electionsDb());
+        _followUpsDb = new FollowUpsDB(electionsDb(), accountsDb());
     }
     return _followUpsDb;
 }
