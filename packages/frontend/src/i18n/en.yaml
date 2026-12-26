@@ -1383,7 +1383,7 @@ follow_up:
     note: If yes, we may show your organization's name and logo, and say it trusts BetterVoting, on BetterVoting and Equal Vote Coalition websites, social media, presentations and case studies.
     add: Add logo
     replace: Replace logo
-    remove: Remove
+    remove: Remove logo
     alt: Your logo
     organization_name: Organization name
     coming_down: When you save, your organization's name and logo come off our pages.
@@ -1397,6 +1397,29 @@ follow_up:
     basic_info_note: Title, number of voters and voting methods
     ballots: Anonymized ballots
     ballots_note: Researchers may access them from our public dataset !tip(anonymized_ballots)
+  quote:
+    title: Quote (optional)
+    question: What would you tell a group considering BetterVoting?
+    note: Your words carry more weight than ours. We may publish them with your name, title and photo on the same websites, social media, presentations and case studies.
+    text: Your quote
+    name: Your name
+    author_title: Your title
+    add_photo: Add photo
+    replace_photo: Replace photo
+    remove_photo: Remove photo
+    photo_alt: Your photo
+    lacks_text: Please write your quote, or clear the name, title and photo.
+    saved_lacks_text: Please write your quote, or delete it.
+    no_name: No name given
+    edit: Edit
+    delete: Delete
+    add_another: Add another quote
+    delete_title: Delete this quote?
+    delete_message: It comes off our pages right away, and we'll stop using it anywhere else.
+    delete_cancel: Keep it
+    delete_confirm: Delete quote
+    deleted: Quote deleted
+  remove: Remove
   image_unreadable: This image couldn't be read. Please try another file.
   image_upload_failed: The image could not be uploaded.
   case_study:

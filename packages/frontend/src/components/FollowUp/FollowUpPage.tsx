@@ -2,22 +2,17 @@ import { ReactNode, useEffect, useState } from 'react';
 import { Alert, Box, CircularProgress, FormControlLabel, Radio, RadioGroup, TextField, Typography } from '@mui/material';
 import { useParams } from 'react-router';
 import { FollowUpAnswers, FollowUpForm as FollowUpFormData } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
-import { useGetFollowUp, useSaveFollowUp } from '~/hooks/useAPI';
+import { useDeleteFollowUpQuote, useGetFollowUp, useSaveFollowUp } from '~/hooks/useAPI';
 import { PrimaryButton } from '../styles';
 import useSnackbar from '../SnackbarContext';
 import { SECONDARY_INDENT, SwitchSetting, useSubstitutedTranslation } from '../util';
 import { convertLogo } from './convertLogo';
+import { convertPhoto } from './convertPhoto';
 import ImageCircle from './ImageCircle';
+import { lacksText, QuoteDrafts, QuoteId, removeDraft, updateDraft } from './quoteDrafts';
+import QuoteSection, { focusQuote } from './QuoteSection';
+import Section, { Note } from './Section';
 import { uploadFollowUpImage } from './uploadFollowUpImage';
-
-const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-    <Box component='section' sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <Typography component='h2' sx={{ fontSize: 20, fontWeight: 700, lineHeight: 1.3 }}>{title}</Typography>
-        {children}
-    </Box>
-);
-
-const Note = ({ children, sx = {} }: { children: ReactNode; sx?: object }) => <Typography sx={{ fontSize: 15, color: 'text.secondary', ...sx }}>{children}</Typography>;
 
 const YesNo = ({ label, value, onChange }: { label: string; value: boolean | null; onChange: (value: boolean) => void }) => {
     const { t } = useSubstitutedTranslation();
@@ -60,7 +55,8 @@ const LogoSection = ({ form, answers, update, isUploading, onPickLogo }: LogoSec
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                     <ImageCircle
                         value={answers.logo} isUploading={isUploading}
-                        addLabel={t('follow_up.logo.add')} replaceLabel={t('follow_up.logo.replace')} alt={t('follow_up.logo.alt')}
+                        addLabel={t('follow_up.logo.add')} replaceLabel={t('follow_up.logo.replace')}
+                        removeLabel={t('follow_up.logo.remove')} alt={t('follow_up.logo.alt')}
                         onPick={onPickLogo} onRemove={() => update({ logo: null })}
                     />
                     <TextField
@@ -120,20 +116,30 @@ const startingAnswers = (saved: FollowUpAnswers, linkAnswer?: string): FollowUpA
     };
 };
 
+type ImageId = 'logo' | QuoteId; // a quote's id stands for its photo
+
+// Everything on the page that isn't saved yet. Plain data, so that all of it can be stored.
+interface Draft {
+    answers: FollowUpAnswers;
+    quotes: QuoteDrafts;
+}
+
 function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: string }) {
     const { t } = useSubstitutedTranslation();
     const { setSnack } = useSnackbar();
     const { errorStatus: loadError, isPending: isLoading, makeRequest: fetchFollowUp } = useGetFollowUp(token);
     const { errorStatus: saveError, isPending: isSaving, makeRequest: saveFollowUp } = useSaveFollowUp(token, t('follow_up.saved'));
-    const [answers, setAnswers] = useState<FollowUpAnswers | null>(null);
+    const { isPending: isDeleting, makeRequest: deleteFollowUpQuote } = useDeleteFollowUpQuote(token, t('follow_up.quote.deleted'));
+    const [draft, setDraft] = useState<Draft | null>(null);
     const [form, setForm] = useState<FollowUpFormData | null>(null); // as last saved
-    const [isUploading, setIsUploading] = useState(false);
+    const [uploads, setUploads] = useState<ImageId[]>([]); // in progress
+    const [showLacksText, setShowLacksText] = useState(false); // since they tried to save a quote without its text
 
     useEffect(() => {
         const load = async () => {
             const loaded = await fetchFollowUp();
             if (!loaded) return;
-            setAnswers(startingAnswers(loaded.answers, linkAnswer));
+            setDraft({ answers: startingAnswers(loaded.answers, linkAnswer), quotes: [] });
             setForm(loaded);
         };
         load();
@@ -141,29 +147,48 @@ function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: strin
 
     if (loadError === 404) return <Message title={t('follow_up.not_found_title')}>{t('follow_up.not_found')}</Message>;
     if (loadError === 410) return <Message title={t('follow_up.deleted_title')}>{t('follow_up.deleted')}</Message>;
-    if (!answers || !form) return isLoading ? <CircularProgress /> : <></>;
+    if (!draft || !form) return isLoading ? <CircularProgress /> : <></>;
 
-    const update = (changes: Partial<FollowUpAnswers>) => setAnswers(current => ({ ...current, ...changes }));
+    const { answers, quotes } = draft;
+    const update = (changes: Partial<FollowUpAnswers>) => setDraft(current => ({ ...current, answers: { ...current.answers, ...changes } }));
+    const updateQuotes = (change: (current: QuoteDrafts) => QuoteDrafts) => setDraft(current => ({ ...current, quotes: change(current.quotes) }));
     const save = async () => {
-        const saved = await saveFollowUp({ answers, expected_version: form.version });
-        // Whatever happens, what's on screen stays as they typed it
-        if (saved) setForm(saved);
+        const quoteLackingText = quotes.find(lacksText);
+        setShowLacksText(quoteLackingText !== undefined);
+        if (quoteLackingText) return focusQuote(quoteLackingText.quote_id);
+
+        const saved = await saveFollowUp({ answers, quotes, expected_version: form.version });
+        // If it fails, what's on screen stays as they typed it
+        if (!saved) return;
+        setForm(saved);
+        // They're in the list of saved quotes now. Nothing can have been typed in them meanwhile: they're disabled.
+        updateQuotes(() => []);
     };
-    const uploadLogo = async (file: File) => {
+    // Saves nothing else on the page, and leaves it as it is
+    const deleteQuote = async (quote_id: string) => {
+        const deleted = await deleteFollowUpQuote({ quote_id, expected_version: form.version });
+        if (!deleted) return;
+        setForm(current => ({ ...current, ...deleted, quotes: current.quotes.filter(quote => quote.quote_id !== quote_id) }));
+        updateQuotes(current => removeDraft(current, quote_id));
+    };
+    const uploadImage = async (id: ImageId, file: File, convert: (file: File) => Promise<Blob>, onUploaded: (url: string) => void) => {
         const showError = (message: string) => setSnack({ message, severity: 'error', open: true, autoHideDuration: null });
-        setIsUploading(true);
-        const image = await convertLogo(file).catch(() => null);
+        setUploads(current => [...current, id]);
+        const image = await convert(file).catch(() => null);
         if (image) {
             try {
-                update({ logo: await uploadFollowUpImage(token, image) });
+                onUploaded(await uploadFollowUpImage(token, image));
             } catch (err) {
                 showError(err.message || t('follow_up.image_upload_failed'));
             }
         } else {
             showError(t('follow_up.image_unreadable'));
         }
-        setIsUploading(false);
+        setUploads(current => current.filter(upload => upload !== id));
     };
+    const uploadLogo = (file: File) => uploadImage('logo', file, convertLogo, logo => update({ logo }));
+    const uploadPhoto = (quote_id: QuoteId, file: File) =>
+        uploadImage(quote_id, file, convertPhoto, author_photo => updateQuotes(current => updateDraft(current, quote_id, { author_photo })));
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -172,8 +197,13 @@ function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: strin
                 <Typography>{t('follow_up.intro')}</Typography>
             </Box>
 
-            <LogoSection form={form} answers={answers} update={update} isUploading={isUploading} onPickLogo={uploadLogo} />
+            <LogoSection form={form} answers={answers} update={update} isUploading={uploads.includes('logo')} onPickLogo={uploadLogo} />
             <ShareSection form={form} answers={answers} update={update} />
+            <QuoteSection
+                saved={form.quotes} drafts={quotes} updateDrafts={updateQuotes} showLacksText={showLacksText}
+                isUploading={quote_id => uploads.includes(quote_id)} onPickPhoto={uploadPhoto}
+                onDelete={deleteQuote} disabled={isSaving || isDeleting}
+            />
 
             <Section title={t('follow_up.case_study.title')}>
                 <Typography>{t('follow_up.case_study.why')}</Typography>
@@ -195,7 +225,7 @@ function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: strin
                 {saveError === 409 && <Alert severity='warning'>{t('follow_up.conflict')}</Alert>}
                 {saveError === 410 && <Alert severity='warning'>{t('follow_up.deleted_title')}. {t('follow_up.deleted')}</Alert>}
                 {saveError === 404 && <Alert severity='warning'>{t('follow_up.not_found_title')}. {t('follow_up.not_found')}</Alert>}
-                <PrimaryButton sx={{ px: 5 }} disabled={isSaving || isUploading} onClick={save}>{t('follow_up.save')}</PrimaryButton>
+                <PrimaryButton sx={{ px: 5 }} disabled={isSaving || isDeleting || uploads.length > 0} onClick={save}>{t('follow_up.save')}</PrimaryButton>
             </Box>
         </Box>
     );

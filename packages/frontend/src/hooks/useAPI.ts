@@ -8,7 +8,7 @@ import { VotingMethod } from "@equal-vote/star-vote-shared/domain_model/Race";
 import { ElectionResults } from "@equal-vote/star-vote-shared/domain_model/ITabulators";
 import { Ballot, NewBallot, AnonymizedBallot, NewBallotWithVoterID, BallotSubmitStatus } from "@equal-vote/star-vote-shared/domain_model/Ballot";
 import { email_request_data } from "@equal-vote/star-vote-backend/src/Controllers/Election/sendEmailController"
-import { FollowUpForm, SaveFollowUpRequest } from "@equal-vote/star-vote-shared/domain_model/FollowUp";
+import { DeleteFollowUpQuoteRequest, DeleteFollowUpQuoteResponse, FollowUpForm, SaveFollowUpRequest } from "@equal-vote/star-vote-shared/domain_model/FollowUp";
 import { WriteInCandidate, WriteInData } from "@equal-vote/star-vote-shared/domain_model/WriteIn";
 
 export const useGetElection = (electionID: string | undefined) => {
@@ -44,6 +44,10 @@ export const useGetFollowUp = (token: string) => {
 
 export const useSaveFollowUp = (token: string, successMessage: string) => {
     return useFetch<SaveFollowUpRequest, FollowUpForm>(`/API/FollowUp/${token}`, 'post', successMessage, [404, 409, 410])
+}
+
+export const useDeleteFollowUpQuote = (token: string, successMessage: string) => {
+    return useFetch<DeleteFollowUpQuoteRequest, DeleteFollowUpQuoteResponse>(`/API/FollowUp/${token}/quotes/delete`, 'post', successMessage)
 }
 
 export const useGetElectionHistory = (electionID: string | undefined) => {
