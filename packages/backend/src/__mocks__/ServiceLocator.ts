@@ -13,6 +13,7 @@ import { IBallotStore } from "../Models/IBallotStore";
 import { IElectionRollStore } from "../Models/IElectionRollStore";
 import { MockEventQueue } from "../Services/EventQueue/MockEventQueue";
 import AccountService from "../Services/Account/__mocks__/AccountService"
+import KeycloakService from "../Services/Keycloak/__mocks__/KeycloakService";
 import GlobalData from "../Services/GlobalData";
 
 let _ballotsDb:IBallotStore;
@@ -27,6 +28,7 @@ let _stripeService:MockStripeService;
 let _castVoteStore:CastVoteStore;
 let _eventQueue:MockEventQueue;
 let _accountService:AccountService;
+let _keycloakService:KeycloakService;
 let _globalData:GlobalData;
 let _database:MockDatabase;
 
@@ -123,6 +125,13 @@ function accountService():AccountService {
     return _accountService;
 }
 
+function keycloakService():KeycloakService {
+    if (_keycloakService == null){
+        _keycloakService = new KeycloakService();
+    }
+    return _keycloakService;
+}
+
 function globalData():GlobalData {
     if (_globalData == null){
         _globalData = new GlobalData();
@@ -130,4 +139,4 @@ function globalData():GlobalData {
     return _globalData;
 }
 
-export  default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, emailService, blobService, stripeService, castVoteStore, accountService, globalData, eventQueue, database };
+export  default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, emailService, blobService, stripeService, castVoteStore, accountService, keycloakService, globalData, eventQueue, database };

@@ -19,6 +19,8 @@ services:
         - DEV_DATABASE=FALSE
         - KEYCLOAK_SECRET=DefaultKeycloakSecret
         - KEYCLOAK_URL=http://keycloak:8080/realms/Dev/protocol/openid-connect
+        - KEYCLOAK_USER_LOOKUP_CLIENT_ID=user-lookup
+        - KEYCLOAK_USER_LOOKUP_CLIENT_SECRET=DefaultUserLookupSecret
         - CLASSIC_ELECTION_COUNT=0
         - CLASSIC_VOTE_COUNT=0
         - SENDGRID_API_KEY='SG.<insert api key>' 
