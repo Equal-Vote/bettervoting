@@ -4,6 +4,7 @@ import { NoResultError } from 'kysely';
 import { Account } from '@equal-vote/star-vote-shared/domain_model/Account';
 import { Election } from '@equal-vote/star-vote-shared/domain_model/Election';
 import { FollowUp, FollowUpForm } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
+import { Quote } from '@equal-vote/star-vote-shared/domain_model/Quote';
 import { Uid } from '@equal-vote/star-vote-shared/domain_model/Uid';
 import ServiceLocator from '../../ServiceLocator';
 import { ILoggingContext } from '../../Services/Logging/ILogger';
@@ -16,7 +17,8 @@ export interface FollowUpAccess {
     // The Follow-up doesn't store it, because the owner can change.
     accountId: Uid | null;
     account: Account | null; // also null if nothing was saved for it yet
-    hasQuotes: boolean; // whether that Account has any
+    hasQuotes: boolean; // whether that Account has any, from this Follow-up or not
+    quotes: Quote[]; // the ones from this Follow-up, including deleted ones
 }
 
 export async function findElection(election_id: Uid, ctx: ILoggingContext): Promise<Election | null> {
@@ -36,20 +38,23 @@ export async function expectFollowUpAccess(token: string, ctx: ILoggingContext):
     const election = await findElection(followUp.election_id, ctx);
     if (!election) throw new Gone('This election was deleted');
     const accountId = ownerHasLogin(election) ? election.owner_id : null;
-    if (!accountId) return { followUp, election, accountId: null, account: null, hasQuotes: false };
-    const [account, hasQuotes] = await Promise.all([
-        ServiceLocator.accountsDb().getByUserId(accountId, ctx),
-        ServiceLocator.quotesDb().accountHasQuotes(accountId, ctx),
+    const [account, hasQuotes, quotes] = await Promise.all([
+        accountId ? ServiceLocator.accountsDb().getByUserId(accountId, ctx) : null,
+        accountId ? ServiceLocator.quotesDb().accountHasQuotes(accountId, ctx) : false,
+        ServiceLocator.quotesDb().getByFollowUpId(followUp.follow_up_id, ctx),
     ]);
-    return { followUp, election, accountId, account, hasQuotes };
+    return { followUp, election, accountId, account, hasQuotes, quotes };
 }
 
 // Changes whenever anything the form edits was saved, by anyone, and when the election gets another owner, whose
 // Account is a different one. It must cover every record the form edits. Hashed because the owner's id isn't for
 // whoever has the link.
-export function formVersion({ followUp, election, account }: FollowUpAccess): string {
+export function formVersion({ followUp, election, account, quotes }: FollowUpAccess): string {
     return createHash('sha256')
-        .update(JSON.stringify([followUp.update_date, election.owner_id, account?.update_date ?? null]))
+        .update(JSON.stringify([
+            followUp.update_date, election.owner_id, account?.update_date ?? null,
+            quotes.map(({ quote_id, update_date }) => [quote_id, update_date]),
+        ]))
         .digest('hex');
 }
 
@@ -58,6 +63,8 @@ export function toForm(access: FollowUpAccess): FollowUpForm {
     const { show_organization = null, organization_name = null, logo = null } = access.account ?? {};
     return {
         answers: { show_organization, organization_name, logo, consent_basic_info, consent_ballots, case_study_interest, private_feedback },
+        quotes: access.quotes.filter(quote => !quote.deleted).map(({ quote_id, quote_text, author_name, author_title, author_photo }) =>
+            ({ quote_id, quote_text, author_name, author_title, author_photo })),
         election_title: access.election.title,
         results_are_public: access.election.settings.public_results === true,
         has_quotes: access.hasQuotes,

@@ -9,6 +9,7 @@ export const ID_LENGTHS = {
   RACE: 3,       // r-123
   ELECTION: 6,   // e-123456
   FOLLOW_UP: 12, // f-123456781234
+  QUOTE: 12,     // q-123456781234
   // Whoever holds a Follow-up's token can edit its answers, and it never expires.
   FOLLOW_UP_TOKEN: 32,
 } as const;
@@ -19,6 +20,7 @@ export const ID_PREFIXES = {
   CANDIDATE: 'c',
   CANDIDATE_WRITE_IN: 'cwi',
   FOLLOW_UP: 'f',
+  QUOTE: 'q',
   RACE: 'r',
   VOTER: 'v',
   VOTER_DISCORD: 'vd',

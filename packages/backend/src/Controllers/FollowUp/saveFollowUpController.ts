@@ -1,11 +1,13 @@
 import { BadRequest, Conflict } from '@curveball/http-errors';
 import { NextFunction, Response } from 'express';
 import { Account } from '@equal-vote/star-vote-shared/domain_model/Account';
-import { followUpAnswersValidation, SaveFollowUpRequest } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
+import { followUpAnswersValidation, isBlankQuote, QuoteEdit, quoteEditsValidation, SaveFollowUpRequest } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
+import { Quote } from '@equal-vote/star-vote-shared/domain_model/Quote';
 import { UPDATED_BY_EMAIL_LINK } from '@equal-vote/star-vote-shared/domain_model/VersionInfo';
 import { IRequest } from '../../IRequest';
 import { AccountChanges } from '../../Models/IAccountStore';
 import { FollowUpChanges } from '../../Models/IFollowUpStore';
+import { QuoteChanges } from '../../Models/IQuoteStore';
 import { hasChanges } from '../../Models/versionedRecords';
 import ServiceLocator from '../../ServiceLocator';
 import Logger from '../../Services/Logging/Logger';
@@ -15,14 +17,36 @@ import { expectFollowUpAccess, formVersion, toForm } from './followUpUtils';
 // Postgres can't store null characters in text
 const textOrNull = (text: string | null) => text?.replaceAll('\0', '').trim() || null;
 
+// What the edits change. An edit that changes nothing is left out, or saving it would send the quote back to pending.
+function findQuoteChanges(edits: QuoteEdit[], quotes: Quote[]): { current: Quote | null, changes: QuoteChanges }[] {
+    return edits.filter(edit => !isBlankQuote(edit)).flatMap(edit => {
+        const current = quotes.find(quote => quote.quote_id === edit.quote_id && !quote.deleted) ?? null;
+        if (edit.quote_id !== null && !current) throw new BadRequest("This quote doesn't exist");
+        const clean = (quote: Pick<QuoteEdit, 'quote_text' | 'author_name' | 'author_title' | 'author_photo'>) => ({
+            quote_text: textOrNull(quote.quote_text) ?? '',
+            author_name: textOrNull(quote.author_name),
+            author_title: textOrNull(quote.author_title),
+            author_photo: quote.author_photo || null,
+        });
+        const changes = clean(edit);
+        if (!changes.quote_text) throw new BadRequest('A quote needs its text');
+        // Both cleaned, so that spaces staff left around a quote don't count as a change by whoever has the link
+        if (current && !hasChanges({ ...current, ...clean(current) }, changes)) return [];
+        if (changes.author_photo && changes.author_photo !== current?.author_photo && !isStoredImage(changes.author_photo)) {
+            throw new BadRequest('The photo has to be uploaded through this page');
+        }
+        return [{ current, changes: { ...changes, approval: 'pending' as const } }];
+    });
+}
+
 export async function saveFollowUpController(req: IRequest, res: Response, _next: NextFunction) {
     Logger.info(req, 'Save Follow-up Controller');
-    const { answers, expected_version } = (req.body ?? {}) as SaveFollowUpRequest;
+    const { answers, quotes: quoteEdits = [], expected_version } = (req.body ?? {}) as SaveFollowUpRequest;
     const { token } = req.params;
     const info = { updated_by: UPDATED_BY_EMAIL_LINK };
 
     const access = await expectFollowUpAccess(token, req);
-    const validationErr = followUpAnswersValidation(answers);
+    const validationErr = followUpAnswersValidation(answers) ?? quoteEditsValidation(quoteEdits);
     if (validationErr) throw new BadRequest(`Invalid Follow-up: ${validationErr}`);
     if (typeof expected_version !== 'string' || !expected_version) throw new BadRequest('expected_version is required');
     if (formVersion(access) !== expected_version) throw new Conflict('Someone else saved changes after this page was opened');
@@ -42,13 +66,16 @@ export async function saveFollowUpController(req: IRequest, res: Response, _next
         accountChanges.approval = 'pending';
     }
 
+    const quoteChanges = findQuoteChanges(quoteEdits, access.quotes);
+    const addsQuote = quoteChanges.some(({ current }) => !current);
+
     const changes: FollowUpChanges = {
         consent_basic_info: answers.consent_basic_info,
         consent_ballots: answers.consent_ballots,
         case_study_interest: answers.case_study_interest,
         private_feedback: textOrNull(answers.private_feedback),
     };
-    if (accountChanged || hasChanges(followUp, changes)) {
+    if (accountChanged || quoteChanges.length > 0 || hasChanges(followUp, changes)) {
         if (!followUp.first_saved_date) changes.first_saved_date = new Date().toISOString();
         if (changes.private_feedback !== followUp.private_feedback) changes.feedback_read = false;
     }
@@ -59,13 +86,22 @@ export async function saveFollowUpController(req: IRequest, res: Response, _next
     const saved = await ServiceLocator.database().transaction().execute(async trx => {
         let savedAccount = account;
         // The owner may have changed since the election was read above, and then this is no longer the right Account
-        if (accountId && accountChanged) {
+        if (accountId && (accountChanged || addsQuote)) {
             const isOwner = await ServiceLocator.electionsDb().lockOwner(election.election_id, accountId, req, trx);
             if (!isOwner) throw new Conflict('The election changed while saving');
-            savedAccount = await ServiceLocator.accountsDb().save(accountId, account, accountChanges, info, req, trx);
+            if (accountChanged) savedAccount = await ServiceLocator.accountsDb().save(accountId, account, accountChanges, info, req, trx);
+        }
+        const quotes = [...access.quotes];
+        for (const { current, changes } of quoteChanges) {
+            const links = current ? {} : { user_id: accountId, follow_up_id: followUp.follow_up_id };
+            const quote = await ServiceLocator.quotesDb().save(current, { ...changes, ...links }, info, req, trx);
+            if (current) quotes[quotes.indexOf(current)] = quote;
+            else quotes.push(quote);
         }
         return {
             ...access,
+            quotes,
+            hasQuotes: access.hasQuotes || (accountId !== null && addsQuote),
             followUp: await ServiceLocator.followUpsDb().save(followUp, changes, info, req, trx),
             account: savedAccount,
         };

@@ -118,6 +118,59 @@ describeWithPostgres('Follow-up API on Postgres', () => {
         expect(await rows()).toHaveLength(1);
     });
 
+    describe('quotes', () => {
+        const blank = { quote_id: null, quote_text: '', author_name: null, author_title: null, author_photo: null };
+        const startQuotes = async (election_id: string, owner_id: string) => {
+            const { url } = await start(election_id, owner_id);
+            const open = async () => (await request(app).get(url)).body;
+            const saveQuotes = async (quotes: object[], expected_version?: string) =>
+                request(app).post(url).send({ answers: blankAnswers, quotes, expected_version: expected_version ?? (await open()).version });
+            const deleteQuote = (quote_id: string, expected_version: string) => request(app).post(`${url}/quotes/delete`).send({ quote_id, expected_version });
+            const quoteRows = (quote_id: string) =>
+                ServiceLocator.database().selectFrom('quotesDB').where('quote_id', '=', quote_id).selectAll().orderBy('update_date').execute();
+            return { open, saveQuotes, deleteQuote, quoteRows };
+        };
+
+        it('are added, listed in order, edited and deleted, and keep their history', async () => {
+            const owner = '7bdcad1b-55cd-4cfd-842f-000000000011';
+            const { open, saveQuotes, deleteQuote, quoteRows } = await startQuotes('pgq1', owner);
+            for (const quote_text of ['One', 'Two', 'Three', 'Four']) expect((await saveQuotes([{ ...blank, quote_text }])).statusCode).toBe(200);
+            const [one] = (await open()).quotes;
+            const edited = await saveQuotes([{ ...one, quote_text: 'One, edited' }]);
+            expect(edited.body.quotes.map((q: typeof blank) => q.quote_text)).toEqual(['One, edited', 'Two', 'Three', 'Four']);
+            expect(await open()).toEqual(edited.body);
+            expect((await saveQuotes(edited.body.quotes)).body).toEqual(edited.body); // no changes
+
+            const { statusCode, body } = await deleteQuote(one.quote_id, edited.body.version);
+            expect(statusCode).toBe(200);
+            const after = await open();
+            expect(after).toMatchObject(body);
+            expect(after.quotes).toHaveLength(3);
+            expect((await saveQuotes([{ ...blank, quote_text: 'Five' }], body.version)).statusCode).toBe(200);
+            expect(await quoteRows(one.quote_id)).toMatchObject([
+                { head: false, user_id: owner, quote_text: 'One', approval: 'pending', deleted: false },
+                { head: false, quote_text: 'One, edited', deleted: false },
+                { head: true, quote_text: 'One, edited', deleted: true, updated_by: 'email link' },
+            ]);
+        });
+
+        it('never lose a delete that happens at the same moment as an edit', async () => {
+            const { open, saveQuotes, deleteQuote, quoteRows } = await startQuotes('pgq2', '7bdcad1b-55cd-4cfd-842f-000000000012');
+            for (let i = 0; i < 10; i++) {
+                await saveQuotes([{ ...blank, quote_text: `Quote ${i}` }]);
+                const { quotes, version } = await open();
+                const quote = quotes.at(-1);
+                const [edited, deleted] = await Promise.all([saveQuotes([{ ...quote, quote_text: 'Edited' }], version), deleteQuote(quote.quote_id, version)]);
+                expect([200, 409]).toContain(edited.statusCode);
+                expect([200, 409]).toContain(deleted.statusCode);
+                expect([edited.statusCode, deleted.statusCode]).toContain(200);
+                const rows = await quoteRows(quote.quote_id);
+                expect(rows.filter(row => row.head)).toHaveLength(1);
+                expect(rows.at(-1)!.deleted).toBe(deleted.statusCode === 200);
+            }
+        });
+    });
+
     it('says whether the owner has quotes', async () => {
         const owner = '7bdcad1b-55cd-4cfd-842f-000000000005';
         const { url } = await start('pg8', owner);

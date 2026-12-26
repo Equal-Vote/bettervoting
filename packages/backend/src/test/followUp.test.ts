@@ -60,7 +60,7 @@ describe('Follow-up form', () => {
         const followUp = await addFollowUp();
         await ServiceLocator.followUpsDb().save(followUp, { email_sent_to: OWNER }, { updated_by: 'staff-1', staff_note: 'Private note' }, ctx);
         const { body } = await open(followUp.token!);
-        expect(Object.keys(body).sort()).toEqual(['answers', 'election_title', 'has_quotes', 'results_are_public', 'version']);
+        expect(Object.keys(body).sort()).toEqual(['answers', 'election_title', 'has_quotes', 'quotes', 'results_are_public', 'version']);
         expect(Object.keys(body.answers).sort()).toEqual(Object.keys(blankAnswers).sort());
     });
 

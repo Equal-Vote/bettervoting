@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import asyncHandler from 'express-async-handler';
-import { checkFollowUpAccess, getFollowUpController, readImage, saveFollowUpController, uploadFollowUpImageController } from '../Controllers/FollowUp';
+import { checkFollowUpAccess, deleteFollowUpQuoteController, getFollowUpController, readImage, saveFollowUpController, uploadFollowUpImageController } from '../Controllers/FollowUp';
 
 export const followUpRouter = Router();
 
@@ -110,3 +110,41 @@ followUpRouter.post('/FollowUp/:token', asyncHandler(saveFollowUpController));
  *         description: The election was deleted
  */
 followUpRouter.post('/FollowUp/:token/images', asyncHandler(checkFollowUpAccess), readImage, asyncHandler(uploadFollowUpImageController));
+
+/**
+ * @swagger
+ * /FollowUp/{token}/quotes/delete:
+ *   post:
+ *     summary: Delete a quote that was given through a private follow-up link
+ *     description: Applies right away, even if someone else saved changes after the page was opened.
+ *     tags: [FollowUp]
+ *     parameters:
+ *       - in: path
+ *         name: token
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The secret token from the link. No login is needed.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/DeleteFollowUpQuoteRequest'
+ *     responses:
+ *       200:
+ *         description: The quote is deleted. Send the version with the page's next save.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/DeleteFollowUpQuoteResponse'
+ *       400:
+ *         description: Invalid request
+ *       404:
+ *         description: Link not found, or it has no such quote
+ *       409:
+ *         description: Someone else changed the quote at the same moment. Try again.
+ *       410:
+ *         description: The election was deleted
+ */
+followUpRouter.post('/FollowUp/:token/quotes/delete', asyncHandler(deleteFollowUpQuoteController));

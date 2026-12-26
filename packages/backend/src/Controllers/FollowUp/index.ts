@@ -1,3 +1,4 @@
+export * from './deleteFollowUpQuoteController';
 export * from './followUpEmail';
 export * from './followUpUtils';
 export * from './getFollowUpController';

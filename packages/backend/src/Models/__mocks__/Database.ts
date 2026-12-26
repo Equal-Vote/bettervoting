@@ -4,12 +4,13 @@ import TransactionsDB from './Transactions';
 import EntitlementsDB from './Entitlements';
 import FollowUpsDB from './FollowUps';
 import AccountsDB from './Accounts';
+import QuotesDB from './Quotes';
 
 // Stands in for Kysely's db.transaction().execute() over the in-memory mock stores:
 // if the callback throws, the stores are restored to their state before it ran.
 // Only the stores a DB transaction currently spans are snapshotted.
 export default class MockDatabase {
-    constructor(private transactionsDb: TransactionsDB, private entitlementsDb: EntitlementsDB, private followUpsDb: FollowUpsDB, private accountsDb: AccountsDB) {}
+    constructor(private transactionsDb: TransactionsDB, private entitlementsDb: EntitlementsDB, private followUpsDb: FollowUpsDB, private accountsDb: AccountsDB, private quotesDb: QuotesDB) {}
 
     transaction() {
         return {
@@ -18,6 +19,7 @@ export default class MockDatabase {
                 const entitlements = structuredClone(this.entitlementsDb._entitlements);
                 const followUps = structuredClone(this.followUpsDb._rows);
                 const accounts = structuredClone(this.accountsDb._rows);
+                const quotes = structuredClone(this.quotesDb._rows);
                 try {
                     return await callback({} as KyselyTransaction<Database>);
                 } catch (err) {
@@ -25,6 +27,7 @@ export default class MockDatabase {
                     this.entitlementsDb._entitlements = entitlements;
                     this.followUpsDb._rows = followUps;
                     this.accountsDb._rows = accounts;
+                    this.quotesDb._rows = quotes;
                     throw err;
                 }
             },

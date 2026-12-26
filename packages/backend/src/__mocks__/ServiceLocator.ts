@@ -104,7 +104,7 @@ function followUpsDb():FollowUpsDB {
 // Only supports transaction(); see MockDatabase
 function database():MockDatabase {
     if (_database == null){
-        _database = new MockDatabase(transactionsDb(), entitlementsDb(), followUpsDb(), accountsDb());
+        _database = new MockDatabase(transactionsDb(), entitlementsDb(), followUpsDb(), accountsDb(), quotesDb());
     }
     return _database;
 }
