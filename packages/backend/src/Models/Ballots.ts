@@ -154,6 +154,18 @@ export default class BallotsDB implements IBallotStore {
             .stream(500) as AsyncIterableIterator<Ballot>;
     }
 
+    async countSubmittedBallots(election_id: string, ctx: ILoggingContext): Promise<number> {
+        Logger.debug(ctx, `${tableName}.countSubmittedBallots ${election_id}`);
+        const { count } = await this._postgresClient
+            .selectFrom(tableName)
+            .select(eb => eb.fn.countAll().as('count'))
+            .where('election_id', '=', election_id)
+            .where('head', '=', true)
+            .where('status', '=', 'submitted')
+            .executeTakeFirstOrThrow();
+        return Number(count);
+    }
+
     // Tabulation only reads the marks, so select just the `votes` column and
     // stream it from a cursor. Skipping ballot_id/history/timestamps and never
     // holding the full result set is what keeps a large election's tabulation

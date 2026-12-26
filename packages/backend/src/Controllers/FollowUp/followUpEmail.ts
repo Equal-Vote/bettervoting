@@ -3,14 +3,20 @@ import { Uid } from '@equal-vote/star-vote-shared/domain_model/Uid';
 import { getErrorMessage } from '../../errorUtils';
 import ServiceLocator from '../../ServiceLocator';
 import { FollowUpRequest } from '../../Services/Email/EmailTemplates';
+import { Imsg } from '../../Services/Email/IEmail';
 import { ILoggingContext } from '../../Services/Logging/ILogger';
 import Logger from '../../Services/Logging/Logger';
 import { findElection, followUpUrl } from './followUpUtils';
 
 export const FOLLOW_UP_EMAIL_QUEUE = 'followUpEmailEvent';
 
-const DELAY_AFTER_END_MS = 2 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DELAY_AFTER_END_MS = 2 * DAY_MS;
+const MIN_BALLOTS = 10;
+const MIN_DAYS_BETWEEN_EMAILS = 27;
+const MAX_EMAILS_WITHOUT_FORM = 3;
 const UPDATED_BY = 'follow-up email';
+const ALREADY_SENT = 'it was already sent';
 
 export interface FollowUpEmailEvent {
     election_id: Uid;
@@ -48,15 +54,62 @@ interface Recipient {
     email: string;
 }
 
+// Why this election is skipped, or null if it isn't.
+// Don't require the state to be 'closed': it's only updated when someone opens the election, so one that ended can
+// still be stored as 'open' or 'finalized'.
+function electionSkipReason(election: Election): string | null {
+    if (election.state === 'draft') return 'it is a draft';
+    if (election.state === 'archived') return 'it is archived';
+    if (election.ballot_source === 'prior_election') return 'it was imported';
+    if (election.public_archive_id != null) return 'it is a public archive copy';
+    if (!election.end_time) return 'it has no end date';
+    return null;
+}
+
 // Who to email about this election, or the reason to skip it. A skipped election isn't recorded or tried again.
-// The rules for who gets the email and how often (#1906) belong here: it's checked when the job runs, before anything
-// is stored. The reason is logged, so it must not contain an email address.
+// How often an owner is emailed is checked later, in recordEmail. Both run when the job does, not when it's scheduled.
+// The reason is logged, so it must not contain an email address.
 // Throws if we couldn't find out, e.g. because Keycloak is unreachable, so that the job is retried.
 async function chooseRecipient(election: Election, ctx: ILoggingContext): Promise<Recipient | { skip: string }> {
+    const electionReason = electionSkipReason(election);
+    if (electionReason) return { skip: electionReason };
+    if (await ServiceLocator.ballotsDb().countSubmittedBallots(election.election_id, ctx) < MIN_BALLOTS) {
+        return { skip: `it has fewer than ${MIN_BALLOTS} ballots` };
+    }
+
     const user_id = election.owner_id;
     const user = user_id ? await ServiceLocator.keycloakService().getUserEmail(user_id, ctx) : null;
     if (!user_id || !user?.email) return { skip: 'its owner has no account or no email address' };
+    // The link can edit the owner's Account, so it only goes to an address that is known to be theirs
+    if (!user.emailVerified) return { skip: "its owner's email is unverified" };
     return { user_id, email: user.email };
+}
+
+// Records the email as sent and returns it for sending, or the reason to skip it, in which case nothing is stored.
+// Jobs for the same owner take turns here, so a second one always sees the first one's email. Inside the transaction,
+// only use trx, and never call another service: it holds a database connection, and other jobs may be waiting for it.
+async function recordEmail(election: Election, { user_id, email }: Recipient, groupId: number, ctx: ILoggingContext) {
+    const followUpsDb = ServiceLocator.followUpsDb();
+    return ServiceLocator.database().transaction().execute(async (trx): Promise<{ message: Imsg } | { skip: string }> => {
+        await followUpsDb.lockEmailsTo(user_id, ctx, trx);
+        const { emails, saved_form } = await followUpsDb.getEmailHistory(user_id, ctx, trx);
+        const now = Date.now();
+        // First, so that a retry gives the right reason
+        if (emails.some(({ election_id }) => election_id === election.election_id)) return { skip: ALREADY_SENT };
+        if (saved_form) return { skip: 'its owner already saved a form' };
+        if (emails.length >= MAX_EMAILS_WITHOUT_FORM) return { skip: `its owner got ${emails.length} emails and never saved a form` };
+        if (emails.some(({ sent_date }) => now - Date.parse(sent_date) < MIN_DAYS_BETWEEN_EMAILS * DAY_MS)) {
+            return { skip: `its owner was emailed less than ${MIN_DAYS_BETWEEN_EMAILS} days ago` };
+        }
+
+        const followUp = await followUpsDb.findOrCreateForElection(election.election_id, UPDATED_BY, ctx, trx);
+        // To an earlier owner
+        if (followUp.email_sent_date) return { skip: ALREADY_SENT };
+        const message = FollowUpRequest(election.title, email, followUpUrl(followUp), groupId);
+        // Throws if the Follow-up changed since it was read, and the job is retried
+        await followUpsDb.save(followUp, { email_sent_date: new Date(now).toISOString(), email_sent_to: user_id }, { updated_by: UPDATED_BY }, ctx, trx);
+        return { message };
+    });
 }
 
 // Until the send is recorded, every failure throws and the job is retried. After that nothing does: a retry would
@@ -71,17 +124,11 @@ async function sendFollowUpEmail(election_id: Uid, ctx: ILoggingContext): Promis
     const recipient = await chooseRecipient(election, ctx);
     if ('skip' in recipient) return skip(recipient.skip);
 
-    const followUp = await ServiceLocator.followUpsDb().findOrCreateForElection(election_id, UPDATED_BY, ctx);
-    if (followUp.email_sent_date) return skip('it was already sent');
-    const message = FollowUpRequest(election.title, recipient.email, followUpUrl(followUp), groupId);
-    // If two runs get here at once, this throws for one of them
-    await ServiceLocator.followUpsDb().save(followUp, {
-        email_sent_date: new Date().toISOString(),
-        email_sent_to: recipient.user_id,
-    }, { updated_by: UPDATED_BY }, ctx);
+    const recorded = await recordEmail(election, recipient, groupId, ctx);
+    if ('skip' in recorded) return skip(recorded.skip);
 
     try {
-        await ServiceLocator.emailService().sendEmails([message]);
+        await ServiceLocator.emailService().sendEmails([recorded.message]);
         Logger.info(ctx, `Sent the follow-up email for election ${election_id}`);
         // No 'sent' row in emailEventsDB: its events are shown to election admins as a voter's email history.
         // Without one, the SendGrid webhook ignores this email's events.

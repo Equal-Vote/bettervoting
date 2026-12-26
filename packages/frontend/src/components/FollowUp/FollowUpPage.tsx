@@ -147,6 +147,7 @@ function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: strin
 
     if (loadError === 404) return <Message title={t('follow_up.not_found_title')}>{t('follow_up.not_found')}</Message>;
     if (loadError === 410) return <Message title={t('follow_up.deleted_title')}>{t('follow_up.deleted')}</Message>;
+    if (loadError === 429) return <Message title={t('follow_up.too_many_title')}>{t('follow_up.too_many')}</Message>;
     if (!draft || !form) return isLoading ? <CircularProgress /> : <></>;
 
     const { answers, quotes } = draft;
@@ -225,6 +226,7 @@ function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: strin
                 {saveError === 409 && <Alert severity='warning'>{t('follow_up.conflict')}</Alert>}
                 {saveError === 410 && <Alert severity='warning'>{t('follow_up.deleted_title')}. {t('follow_up.deleted')}</Alert>}
                 {saveError === 404 && <Alert severity='warning'>{t('follow_up.not_found_title')}. {t('follow_up.not_found')}</Alert>}
+                {saveError === 429 && <Alert severity='warning'>{t('follow_up.too_many_save')}</Alert>}
                 <PrimaryButton sx={{ px: 5 }} disabled={isSaving || isDeleting || uploads.length > 0} onClick={save}>{t('follow_up.save')}</PrimaryButton>
             </Box>
         </Box>

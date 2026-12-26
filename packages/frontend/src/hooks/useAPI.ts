@@ -37,13 +37,13 @@ export type HistoryEvent =
 // Optional explanation for an action recorded in the public audit log
 export type AuditNoteBody = { audit_note?: string }
 
-// The follow-up page explains these itself: link not found, someone else saved first, and election deleted
+// The follow-up page explains these itself: link not found, someone else saved first, election deleted, and too many requests
 export const useGetFollowUp = (token: string) => {
-    return useFetch<undefined, FollowUpForm>(`/API/FollowUp/${token}`, 'get', null, [404, 410])
+    return useFetch<undefined, FollowUpForm>(`/API/FollowUp/${token}`, 'get', null, [404, 410, 429])
 }
 
 export const useSaveFollowUp = (token: string, successMessage: string) => {
-    return useFetch<SaveFollowUpRequest, FollowUpForm>(`/API/FollowUp/${token}`, 'post', successMessage, [404, 409, 410])
+    return useFetch<SaveFollowUpRequest, FollowUpForm>(`/API/FollowUp/${token}`, 'post', successMessage, [404, 409, 410, 429])
 }
 
 export const useDeleteFollowUpQuote = (token: string, successMessage: string) => {
