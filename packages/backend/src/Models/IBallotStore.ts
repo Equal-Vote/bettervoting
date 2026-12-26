@@ -24,6 +24,8 @@ export interface IBallotStore {
     getBallotsByElectionID: (election_id: string, ctx: ILoggingContext, db?: Kysely<Database> | Transaction<Database>) => Promise<Ballot[]>;
     // Streams head, submitted ballots in random order (see Ballots.ts for the anonymity rationale)
     streamSubmittedBallotsByElectionID: (election_id: string, ctx: ILoggingContext, db?: Kysely<Database> | Transaction<Database>) => AsyncIterableIterator<Ballot>;
+    // Counts the same ballots as streamSubmittedBallotsByElectionID
+    countSubmittedBallots: (election_id: string, ctx: ILoggingContext) => Promise<number>;
     // Streams just the votes column of every head ballot, for tabulation
     streamVotesByElectionID: (election_id: string, ctx: ILoggingContext, db?: Kysely<Database> | Transaction<Database>) => AsyncIterableIterator<BallotVotes>;
     getBallotByVoterID: (voter_id: string, election_id: string, ctx: ILoggingContext, db?: Kysely<Database> | Transaction<Database>) => Promise<Ballot | undefined>;

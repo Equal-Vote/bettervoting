@@ -78,7 +78,7 @@ function transactionsDb():TransactionsDB {
 
 function followUpsDb():FollowUpsDB {
     if (_followUpsDb == null){
-        _followUpsDb = new FollowUpsDB();
+        _followUpsDb = new FollowUpsDB(electionsDb());
     }
     return _followUpsDb;
 }

@@ -67,6 +67,10 @@ export default class BallotsDB implements IBallotStore {
         }
     }
 
+    async countSubmittedBallots(election_id: string, _ctx: ILoggingContext): Promise<number> {
+        return this.ballots.filter(ballot => ballot.election_id === election_id && ballot.head && ballot.status === 'submitted').length;
+    }
+
     // mirrors getBallotsByElectionID's filter (see Ballots.ts) so tabulation
     // sees exactly the same ballots as the old non-streaming path
     async *streamVotesByElectionID(election_id: string, _ctx:ILoggingContext): AsyncIterableIterator<BallotVotes> {
