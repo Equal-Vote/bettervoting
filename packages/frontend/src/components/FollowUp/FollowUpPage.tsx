@@ -182,8 +182,10 @@ function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: strin
 
     const isReturning = form !== null && isSaved(form);
     const changes = form && draft ? findChanges(form, draft) : noChanges;
-    // On a first visit, having come from the email's Yes or No isn't worth a reminder by itself
-    const isUnsaved = hasChanges(changes) && (isReturning || !isUntouched);
+    // The logo answer is the owner's, so it can also have been saved through the link of another of their elections
+    const hasSavedAnswer = isReturning || (form !== null && form.answers.show_organization !== null);
+    // With nothing saved to differ from, having come from the email's Yes or No isn't worth a reminder by itself
+    const isUnsaved = hasChanges(changes) && (hasSavedAnswer || !isUntouched);
 
     useEffect(() => {
         if (!form) return;
@@ -191,7 +193,7 @@ function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: strin
         setIsKept(isKept);
         // The link's answer has done its work. Without it in the address, a reload shows what was saved or kept, even
         // if that's another answer by now. Following the link again does answer again.
-        const isSettled = isUnsaved ? isKept : isReturning;
+        const isSettled = isUnsaved ? isKept : hasSavedAnswer;
         if (isSettled && window.location.pathname.startsWith(`/follow_up/${token}/`)) {
             window.history.replaceState(window.history.state, '', `/follow_up/${token}`);
         }

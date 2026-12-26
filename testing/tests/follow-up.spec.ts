@@ -457,6 +457,24 @@ test.describe('What is saved', () => {
         await expect(everythingSaved(page)).toBeVisible();
     });
 
+    // The answer belongs to the owner, so it can be saved through the link of another of their elections
+    test('a link with another answer than the one saved through another election is an unsaved change, and is kept', async ({ page }) => {
+        const answers = { show_organization: true, organization_name: 'Co-op' };
+        const { open, saves } = await openForm(page, { path: '/no', answers });
+        await expect(logoQuestion(page, 'No')).toBeChecked();
+        await expect(unsavedChanges(page)).toBeVisible();
+        await open();
+        await expect(logoQuestion(page, 'No')).toBeChecked();
+        await expect(unsavedChanges(page)).toBeVisible();
+
+        await open('/yes');
+        await expect(logoQuestion(page, 'Yes')).toBeChecked();
+        await expect(unsavedChanges(page)).toBeHidden();
+        await open('/no');
+        await save(page);
+        expect(saves).toMatchObject([{ show_organization: false }]);
+    });
+
     test('an error from a failed save goes away once it is saved', async ({ page }) => {
         await openForm(page);
         await page.route(`**/API/FollowUp/${TOKEN}`, route => route.fulfill({ status: 500, json: { error: 'broken' } }), { times: 1 });
