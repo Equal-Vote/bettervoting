@@ -59,9 +59,16 @@ const openForm = async (page: Page, { path = '', answers = {}, ...changes }: { p
         deletes.push(quote_id);
         form = { ...form, quotes: form.quotes.filter(quote => quote.quote_id !== quote_id), version: nextVersion() };
     };
-    await page.goto(`/follow_up/${TOKEN}${path}`);
-    await expect(page.getByRole('heading', { name: 'Display your logo?' })).toBeVisible();
-    return { saves, savedQuotes, deletes, deleteElsewhere, uploads };
+    const saveElsewhere = (answers: Form['answers'], quotes = form.quotes) => {
+        form = { ...form, quotes, answers: { ...form.answers, ...answers }, version: `${form.version}-elsewhere` };
+    };
+    // As by following the link again
+    const open = async (path = '') => {
+        await page.goto(`/follow_up/${TOKEN}${path}`);
+        await expect(page.getByRole('heading', { name: 'Display your logo?' })).toBeVisible();
+    };
+    await open(path);
+    return { saves, savedQuotes, deletes, deleteElsewhere, saveElsewhere, uploads, open };
 };
 const save = async (page: Page) => {
     await page.getByRole('button', { name: 'Save' }).click();
@@ -368,5 +375,370 @@ test.describe('Quote', () => {
         await expect(page.getByText('Someone else saved changes through this link')).toBeVisible();
         await expect(quoteText(page)).toHaveValue('Edited');
         expect(saves).toHaveLength(0);
+    });
+});
+
+const savedAnswers = { show_organization: true, organization_name: 'Co-op', consent_basic_info: true, consent_ballots: true };
+const feedback = (page: Page) => page.getByLabel('What could we do better?');
+const thankYou = (page: Page) => page.getByRole('heading', { name: 'Thank you!' });
+const everythingSaved = (page: Page) => page.getByText('Everything is saved');
+const unsavedChanges = (page: Page) => page.getByText('You have unsaved changes');
+const canChange = (page: Page) => page.getByText('You can change or remove any of this later with the link in your email.');
+
+test.describe('What is saved', () => {
+    test('a first visit thanks them, and says nothing about saving until they change something', async ({ page }) => {
+        await openForm(page, { path: '/yes' });
+        await expect(page.getByRole('heading', { name: 'Thanks for using BetterVoting!' })).toBeVisible();
+        await expect(unsavedChanges(page)).toBeHidden();
+        await expect(everythingSaved(page)).toBeHidden();
+        await feedback(page).fill('More colors');
+        await expect(unsavedChanges(page)).toBeVisible();
+        await feedback(page).fill('');
+        await expect(page.getByRole('heading', { name: 'Thanks for using BetterVoting!' })).toBeVisible();
+    });
+
+    test('saving says so at the top of the page, to a screen reader too, and so does every later visit', async ({ page }) => {
+        const { open } = await openForm(page);
+        await save(page);
+        await expect(thankYou(page)).toBeFocused();
+        await expect(thankYou(page)).toBeInViewport();
+        await expect(page.getByRole('status').filter({ hasText: 'Everything is saved' })).toBeVisible();
+        await expect(canChange(page)).toBeVisible();
+        await open();
+        await expect(thankYou(page)).toBeVisible();
+        await expect(everythingSaved(page)).toBeVisible();
+        await expect(canChange(page)).toBeVisible();
+        await expect(unsavedChanges(page)).toBeHidden();
+    });
+
+    test('every kind of change is unsaved until it is saved or undone', async ({ page }) => {
+        const quote = { ...blankQuote, quote_id: 'q-one', quote_text: 'Easy to use' };
+        await openForm(page, { answers: savedAnswers, quotes: [quote] });
+        const changes: [change: () => Promise<void>, undo: () => Promise<void>][] = [
+            [() => logoQuestion(page, 'No').check(), () => logoQuestion(page, 'Yes').check()],
+            [() => page.getByLabel('Organization name').fill('Club'), () => page.getByLabel('Organization name').fill('Co-op')],
+            [() => ballots(page).click(), () => ballots(page).click()],
+            [() => feedback(page).fill('More colors'), () => feedback(page).fill('')],
+        ];
+        for (const [change, undo] of changes) {
+            await expect(everythingSaved(page)).toBeVisible();
+            await change();
+            await expect(unsavedChanges(page)).toBeVisible();
+            await expect(everythingSaved(page)).toBeHidden();
+            await expect(thankYou(page)).toBeVisible();
+            await undo();
+            await expect(unsavedChanges(page)).toBeHidden();
+        }
+        // Opening a card changes nothing yet
+        await page.getByRole('button', { name: 'Edit' }).click();
+        await expect(everythingSaved(page)).toBeVisible();
+        await page.getByLabel('Your quote').fill('Very easy');
+        await expect(unsavedChanges(page)).toBeVisible();
+        await save(page);
+        await expect(unsavedChanges(page)).toBeHidden();
+    });
+
+    test('a link with another answer than the saved one is an unsaved change, and saving it settles it', async ({ page }) => {
+        const { open, saves } = await openForm(page, { path: '/no', answers: savedAnswers });
+        await expect(logoQuestion(page, 'No')).toBeChecked();
+        await expect(unsavedChanges(page)).toBeVisible();
+        await logoQuestion(page, 'Yes').check();
+        await expect(everythingSaved(page)).toBeVisible();
+        await open('/yes');
+        await expect(everythingSaved(page)).toBeVisible();
+        await open('/no');
+        await save(page);
+        expect(saves).toMatchObject([{ show_organization: false }]);
+        // The address they came from said No. After changing their mind and saving that, a reload keeps it.
+        await logoQuestion(page, 'Yes').check();
+        await save(page);
+        await page.reload();
+        await expect(logoQuestion(page, 'Yes')).toBeChecked();
+        await expect(everythingSaved(page)).toBeVisible();
+    });
+
+    test('an error from a failed save goes away once it is saved', async ({ page }) => {
+        await openForm(page);
+        await page.route(`**/API/FollowUp/${TOKEN}`, route => route.fulfill({ status: 500, json: { error: 'broken' } }), { times: 1 });
+        await page.getByRole('button', { name: 'Save' }).click();
+        await expect(page.getByText('Error making request')).toBeVisible();
+        await expect(everythingSaved(page)).toBeHidden();
+        await save(page);
+        await expect(page.getByText('Error making request')).toBeHidden();
+    });
+});
+
+test.describe('Unsaved answers', () => {
+    const quoteText = (page: Page) => page.getByLabel('Your quote');
+    const restored = (page: Page) => page.getByText("We kept what you typed last time in this browser, but it isn't saved yet. Press Save at the end of the page to save it.");
+    const outdated = (page: Page) => page.getByText('The saved answers have changed since you were last here');
+    const fillIn = (page: Page) => page.getByRole('button', { name: 'Fill in what I typed' });
+    const discard = (page: Page) => page.getByRole('button', { name: 'Discard what I typed' });
+    // Everything this site stored in the browser about follow-ups
+    const stored = (page: Page) => page.evaluate(() => Object.entries(localStorage).filter(([key]) => /follow/i.test(key)));
+    const one = { ...blankQuote, quote_id: 'q-one', quote_text: 'Easy to use', author_name: 'Ada' };
+    const two = { ...blankQuote, quote_id: 'q-two', quote_text: 'Clear results' };
+
+    test('come back with a notice, and are gone after saving', async ({ page }) => {
+        const { open, saves, savedQuotes } = await openForm(page, { path: '/yes', quotes: [one] });
+        await page.getByLabel('Organization name').fill('Riverside Co-op');
+        await ballots(page).click();
+        await feedback(page).fill('More colors');
+        await page.getByRole('button', { name: 'Edit' }).click();
+        await quoteText(page).fill('Very easy');
+        await page.getByRole('button', { name: 'Add another quote' }).click();
+        await page.getByLabel('Your name').last().fill('Grace');
+
+        for (const reopen of [() => page.reload(), () => open(), () => open('/yes')]) {
+            await reopen();
+            await expect(restored(page)).toBeVisible();
+            await expect(unsavedChanges(page)).toBeVisible();
+            await expect(logoQuestion(page, 'Yes')).toBeChecked();
+            await expect(page.getByLabel('Organization name')).toHaveValue('Riverside Co-op');
+            await expect(basicInfo(page)).toBeChecked();
+            await expect(ballots(page)).not.toBeChecked();
+            await expect(feedback(page)).toHaveValue('More colors');
+            await expect(quoteText(page).first()).toHaveValue('Very easy');
+            await expect(page.getByLabel('Your name').last()).toHaveValue('Grace');
+        }
+        await quoteText(page).last().fill('Mine');
+        await save(page);
+        expect(saves).toMatchObject([{ show_organization: true, organization_name: 'Riverside Co-op', consent_ballots: false, private_feedback: 'More colors' }]);
+        expect(savedQuotes).toMatchObject([[{ quote_id: 'q-one', quote_text: 'Very easy' }, { quote_id: null, quote_text: 'Mine' }]]);
+        await expect(restored(page)).toBeHidden();
+        expect(await stored(page)).toEqual([]);
+        await feedback(page).fill('Another');
+        await expect(restored(page)).toBeHidden();
+        await feedback(page).fill('More colors');
+        await open();
+        await expect(everythingSaved(page)).toBeVisible();
+    });
+
+    test('opening the page stores nothing, and undoing every change removes what was stored', async ({ page }) => {
+        await openForm(page, { path: '/yes' });
+        await expect(logoQuestion(page, 'Yes')).toBeChecked();
+        expect(await stored(page)).toEqual([]);
+        await page.unrouteAll();
+        await openForm(page, { answers: savedAnswers });
+        await feedback(page).fill('More colors');
+        await expect(unsavedChanges(page)).toBeVisible();
+        expect(await stored(page)).toHaveLength(1);
+        await feedback(page).fill('');
+        await expect(everythingSaved(page)).toBeVisible();
+        expect(await stored(page)).toEqual([]);
+    });
+
+    test('an answer changed from the link stays after a reload, but following the link again answers again', async ({ page }) => {
+        const { open } = await openForm(page, { path: '/yes' });
+        await logoQuestion(page, 'No').check();
+        await page.reload();
+        await expect(restored(page)).toBeVisible();
+        await expect(logoQuestion(page, 'No')).toBeChecked();
+        await open('/yes');
+        await expect(logoQuestion(page, 'Yes')).toBeChecked();
+    });
+
+    test('never show on another link, and the token is not in the browser storage', async ({ page }) => {
+        await openForm(page);
+        await feedback(page).fill('Only for this election');
+        await expect(unsavedChanges(page)).toBeVisible();
+        expect(await stored(page)).toHaveLength(1);
+        expect(JSON.stringify(await stored(page))).not.toContain(TOKEN);
+        await page.route('**/API/FollowUp/othertoken', route => route.fulfill({
+            json: { answers: unanswered, quotes: [], election_title: 'Other', results_are_public: true, has_quotes: false, version: '1' },
+        }));
+        await page.goto('/follow_up/othertoken');
+        await expect(page.getByText('“Other”')).toBeVisible();
+        await expect(feedback(page)).toHaveValue('');
+        await expect(restored(page)).toBeHidden();
+    });
+
+    test('are kept when moving to another page of the site and back', async ({ page }) => {
+        await openForm(page);
+        await feedback(page).fill('More colors');
+        await page.locator('header a[href="/"]').click();
+        // That loads the other page again (see FollowUpBoundary.tsx)
+        await page.waitForFunction(() => (window as { loadedOnFollowUp?: boolean }).loadedOnFollowUp === false);
+        await page.goBack();
+        await expect(feedback(page)).toHaveValue('More colors');
+        await expect(restored(page)).toBeVisible();
+    });
+
+    test('are removed after 30 days, whichever page of the site is opened', async ({ page }) => {
+        await page.clock.install({ time: new Date('2027-01-01T12:00:00Z') });
+        const { open } = await openForm(page);
+        await feedback(page).fill('More colors');
+        await expect(unsavedChanges(page)).toBeVisible();
+        await page.clock.setSystemTime(new Date('2027-01-30T12:00:00Z'));
+        await page.goto('/about');
+        expect(await stored(page)).toHaveLength(1);
+        await page.clock.setSystemTime(new Date('2027-02-01T12:00:00Z'));
+        await page.goto('/about');
+        await expect.poll(() => stored(page)).toEqual([]);
+        await open();
+        await expect(feedback(page)).toHaveValue('');
+    });
+
+    test('never replace newer saved answers unless asked to', async ({ page }) => {
+        const { open, saves, saveElsewhere } = await openForm(page, { answers: { ...savedAnswers, organization_name: 'Co-op' } });
+        await feedback(page).fill('More colors');
+        await page.getByLabel('Organization name').fill('My name for it');
+        await expect(unsavedChanges(page)).toBeVisible();
+        saveElsewhere({ organization_name: 'Their name for it', consent_ballots: false });
+
+        // Told every time, until they decide
+        for (let i = 0; i < 2; i++) {
+            await open();
+            await expect(outdated(page)).toBeVisible();
+            await expect(restored(page)).toBeHidden();
+            await expect(everythingSaved(page)).toBeHidden();
+            await expect(feedback(page)).toHaveValue('');
+            await expect(page.getByLabel('Organization name')).toHaveValue('Their name for it');
+        }
+        await fillIn(page).click();
+        await expect(outdated(page)).toBeHidden();
+        await expect(restored(page)).toBeVisible();
+        await expect(unsavedChanges(page)).toBeVisible();
+        await expect(feedback(page)).toHaveValue('More colors');
+        await expect(page.getByLabel('Organization name')).toHaveValue('My name for it');
+        await save(page);
+        // What they hadn't touched stays as the other person saved it
+        expect(saves).toMatchObject([{ private_feedback: 'More colors', organization_name: 'My name for it', consent_ballots: false }]);
+        expect(await stored(page)).toEqual([]);
+    });
+
+    test('older ones can be discarded, and typing something else first loses neither', async ({ page }) => {
+        const { open, saveElsewhere } = await openForm(page, { answers: savedAnswers });
+        await feedback(page).fill('Older');
+        await expect(unsavedChanges(page)).toBeVisible();
+        saveElsewhere({ consent_ballots: false });
+        await open();
+        await page.getByLabel('Organization name').fill('Newer');
+        await open();
+        await expect(page.getByLabel('Organization name')).toHaveValue('Newer');
+        await expect(feedback(page)).toHaveValue('');
+        await expect(outdated(page)).toBeVisible();
+        // A second round: both are now older than what's saved
+        saveElsewhere({ case_study_interest: true });
+        await open();
+        await fillIn(page).click();
+        await expect(page.getByLabel('Organization name')).toHaveValue('Newer');
+        await expect(feedback(page)).toHaveValue('Older');
+
+        saveElsewhere({ case_study_interest: false });
+        await open();
+        await discard(page).click();
+        await expect(outdated(page)).toBeHidden();
+        await expect(thankYou(page)).toBeFocused();
+        await expect(everythingSaved(page)).toBeVisible();
+        expect(await stored(page)).toEqual([]);
+        await open();
+        await expect(outdated(page)).toBeHidden();
+    });
+
+    test('after a refused save, what they typed can be filled in again', async ({ page }) => {
+        const { saves, saveElsewhere } = await openForm(page, { answers: savedAnswers });
+        await feedback(page).fill('More colors');
+        saveElsewhere({ consent_ballots: false });
+        await page.getByRole('button', { name: 'Save' }).click();
+        await expect(page.getByText("so yours weren't saved. Reload the page to see their changes. What you typed is kept in this browser, and you can fill it in again.")).toBeVisible();
+        await expect(feedback(page)).toHaveValue('More colors');
+        await page.reload();
+        await fillIn(page).click();
+        await save(page);
+        expect(saves).toMatchObject([{ private_feedback: 'More colors', consent_ballots: false }]);
+    });
+
+    test('that turn out to be saved are not mentioned', async ({ page }) => {
+        const { open, saveElsewhere } = await openForm(page, { answers: savedAnswers });
+        await feedback(page).fill('More colors');
+        await quoteText(page).fill('Mine');
+        // Saved, but the response never reached the page
+        await page.route(`**/API/FollowUp/${TOKEN}`, route => {
+            saveElsewhere({ private_feedback: 'More colors' }, [{ ...blankQuote, quote_id: 'q-new', quote_text: 'Mine' }]);
+            return route.abort();
+        }, { times: 1 });
+        await page.getByRole('button', { name: 'Save' }).click();
+        await expect(page.getByRole('alert')).toBeVisible();
+        await open();
+        await expect(everythingSaved(page)).toBeVisible();
+        await expect(outdated(page)).toBeHidden();
+        expect(await stored(page)).toEqual([]);
+    });
+
+    test('an edit of a quote that someone else deleted is shown, not filled in', async ({ page }) => {
+        const { open, deleteElsewhere, savedQuotes } = await openForm(page, { answers: savedAnswers, quotes: [one, two] });
+        await page.getByRole('button', { name: 'Edit' }).first().click();
+        await quoteText(page).fill('My better wording');
+        await feedback(page).fill('More colors');
+        deleteElsewhere('q-one');
+        await open();
+        await expect(page.getByText('“My better wording” Ada')).toBeVisible();
+        await fillIn(page).click();
+        await expect(feedback(page)).toHaveValue('More colors');
+        await expect(fillIn(page)).toBeHidden();
+        await expect(page.getByText('“My better wording” Ada')).toBeVisible();
+        await save(page);
+        expect(savedQuotes).toEqual([[]]);
+        await expect(page.getByText('My better wording')).toBeHidden();
+    });
+
+    test('deleting a quote does not make the rest look outdated', async ({ page }) => {
+        const { open } = await openForm(page, { answers: savedAnswers, quotes: [one, two] });
+        await feedback(page).fill('More colors');
+        await page.getByRole('button', { name: 'Delete' }).first().click();
+        await page.getByRole('button', { name: 'Delete quote' }).click();
+        await expect(page.getByText('Quote deleted')).toBeVisible();
+        await open();
+        await expect(restored(page)).toBeVisible();
+        await expect(feedback(page)).toHaveValue('More colors');
+    });
+
+    for (const [problem, breakStorage] of [
+        ['blocked', () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } })],
+        ['missing', () => Object.defineProperty(window, 'localStorage', { value: undefined })],
+        ['full', () => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); }; }],
+        ['without a way to hide the token', () => Object.defineProperty(crypto, 'subtle', { value: undefined })],
+    ] as const) {
+        test(`with storage ${problem} the form still works, and a refused save says to copy`, async ({ page }) => {
+            // Only on this page: the rest of the site has its own uses of storage
+            await page.addInitScript(breakStorage);
+            const { saves, saveElsewhere } = await openForm(page, { path: '/yes' });
+            await feedback(page).fill('More colors');
+            saveElsewhere({});
+            await page.getByRole('button', { name: 'Save' }).click();
+            await expect(page.getByText('Copy anything you want to keep, then reload the page.')).toBeVisible();
+            await page.reload();
+            await expect(logoQuestion(page, 'Yes')).toBeChecked();
+            await feedback(page).fill('More colors');
+            await save(page);
+            expect(saves).toMatchObject([{ private_feedback: 'More colors', show_organization: true }]);
+        });
+    }
+
+    test('data from another version of the page, or no data at all, is ignored', async ({ page }) => {
+        const { open } = await openForm(page, { answers: savedAnswers });
+        await feedback(page).fill('More colors');
+        await expect(unsavedChanges(page)).toBeVisible();
+        const [[key, value]] = await stored(page);
+        const valid = JSON.parse(value);
+        const others = [
+            'not json', 'null', '[]', '{}', '3',
+            JSON.stringify({ ...valid, format: 0 }),
+            JSON.stringify({ ...valid, current: { ...valid.current, answers: { private_feedback: 3 } } }),
+            JSON.stringify({ ...valid, current: { ...valid.current, answers: null } }),
+            JSON.stringify({ ...valid, current: { ...valid.current, quotes: [{ quote_id: null }] } }),
+        ];
+        for (const other of others) {
+            await page.goto('about:blank');
+            await page.goto('/about');
+            await page.evaluate(([key, other]) => localStorage.setItem(key, other), [key, other]);
+            await open();
+            await expect(everythingSaved(page), other).toBeVisible();
+            await expect(feedback(page)).toHaveValue('');
+        }
+        await feedback(page).fill('Still works');
+        await open();
+        await expect(feedback(page)).toHaveValue('Still works');
     });
 });

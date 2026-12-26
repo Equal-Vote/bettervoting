@@ -108,6 +108,8 @@ services:
     environment:
       - FRONTEND_URL=https://proxy
       - OPEN_REPORT=never
+      # Only for getting a follow-up link's token, which no API gives out
+      - DATABASE_URL=postgresql://postgres:ChangeMeOrDontTest2020@my-db:5432/postgres
       - CI=true
 
     

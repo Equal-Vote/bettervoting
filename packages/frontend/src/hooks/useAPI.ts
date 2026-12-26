@@ -42,8 +42,8 @@ export const useGetFollowUp = (token: string) => {
     return useFetch<undefined, FollowUpForm>(`/API/FollowUp/${token}`, 'get', null, [404, 410, 429])
 }
 
-export const useSaveFollowUp = (token: string, successMessage: string) => {
-    return useFetch<SaveFollowUpRequest, FollowUpForm>(`/API/FollowUp/${token}`, 'post', successMessage, [404, 409, 410, 429])
+export const useSaveFollowUp = (token: string) => {
+    return useFetch<SaveFollowUpRequest, FollowUpForm>(`/API/FollowUp/${token}`, 'post', null, [404, 409, 410, 429])
 }
 
 export const useDeleteFollowUpQuote = (token: string, successMessage: string) => {

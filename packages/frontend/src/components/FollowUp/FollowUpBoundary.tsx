@@ -1,5 +1,6 @@
 import { ReactNode, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { removeExpired } from './unsavedStorage';
 
 declare global {
     interface Window {
@@ -21,6 +22,9 @@ export default function FollowUpBoundary({ children }: { children: ReactNode }) 
     useEffect(() => {
         if (needsReload) window.location.reload();
     }, [needsReload]);
+
+    // Here because this is on every page: whoever left answers unsaved may never open their link again
+    useEffect(removeExpired, []);
 
     return needsReload ? null : children;
 }

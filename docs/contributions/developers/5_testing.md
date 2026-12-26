@@ -35,6 +35,7 @@ Before running or adding tests locally double check the following:
 
 * Navigate to the testing directory in your command line.
 * Have the full stack running locally from the [local setup guide](https://docs.bettervoting.com/contributions/developers/1_local_setup.html)
+* Your `testing/.env` has everything in `testing/sample.env`. Without `DATABASE_URL`, the test of the follow-up form with the real backend is skipped.
 
 ### Running the tests
 

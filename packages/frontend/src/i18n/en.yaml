@@ -1375,7 +1375,9 @@ emails:
 # The page behind the private link we send an election's owner (ex. https://bettervoting.com/follow_up/<token>)
 follow_up:
   heading: Thanks for using BetterVoting!
+  heading_saved: Thank you!
   intro: BetterVoting is an open source project built by volunteers. Sharing your experience for future users is the most powerful way to spread better voting methods, and support a more democratic future.
+  intro_saved: You can change or remove any of this later with the link in your email.
   yes: 'Yes'
   no: 'No'
   logo:
@@ -1431,6 +1433,15 @@ follow_up:
     note: Private. Only the BetterVoting team sees this.
   save: Save
   saved: Everything is saved
+  saved_short: Saved
+  unsaved: You have unsaved changes
+  restored: We kept what you typed last time in this browser, but it isn't saved yet. Press Save at the end of the page to save it.
+  # Someone else saved after they left the page without saving
+  older:
+    notice: The saved answers have changed since you were last here, so we show those and haven't filled in what you typed but didn't save. You can fill it in now and check it before saving. If you save without it, it's gone.
+    left_over: "This can't be filled in, because the quote was deleted or you've written another one since. Copy it if you want to keep it:"
+    fill_in: Fill in what I typed
+    discard: Discard what I typed
   not_found_title: Link not found
   not_found: Please check that you opened the whole link from your email.
   too_many_title: Too many requests
@@ -1439,6 +1450,7 @@ follow_up:
   deleted_title: This election was deleted
   deleted: To change or remove something you shared with us, email [elections@equal.vote](mailto).
   conflict: Someone else saved changes through this link after you opened this page, so yours weren't saved. Copy anything you want to keep, then reload the page.
+  conflict_kept: Someone else saved changes through this link after you opened this page, so yours weren't saved. Reload the page to see their changes. What you typed is kept in this browser, and you can fill it in again.
 
 # Upload Election Tool
 upload_elections:

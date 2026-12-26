@@ -1,5 +1,6 @@
-import { ReactNode, useEffect, useState } from 'react';
-import { Alert, Box, CircularProgress, FormControlLabel, Radio, RadioGroup, TextField, Typography } from '@mui/material';
+import { ReactNode, useEffect, useRef, useState } from 'react';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import { Alert, Box, Button, CircularProgress, FormControlLabel, Radio, RadioGroup, TextField, Typography } from '@mui/material';
 import { useParams } from 'react-router';
 import { FollowUpAnswers, FollowUpForm as FollowUpFormData } from '@equal-vote/star-vote-shared/domain_model/FollowUp';
 import { useDeleteFollowUpQuote, useGetFollowUp, useSaveFollowUp } from '~/hooks/useAPI';
@@ -9,9 +10,11 @@ import { SECONDARY_INDENT, SwitchSetting, useSubstitutedTranslation } from '../u
 import { convertLogo } from './convertLogo';
 import { convertPhoto } from './convertPhoto';
 import ImageCircle from './ImageCircle';
+import { Changes, combineChanges, Draft, dropSaved, fillIn, findChanges, hasChanges, isSaved, noChanges, startingAnswers } from './followUpDraft';
 import { lacksText, QuoteDrafts, QuoteId, removeDraft, updateDraft } from './quoteDrafts';
 import QuoteSection, { focusQuote } from './QuoteSection';
 import Section, { Note } from './Section';
+import { getStorageKey, keepUnsaved, readUnsaved } from './unsavedStorage';
 import { uploadFollowUpImage } from './uploadFollowUpImage';
 
 const YesNo = ({ label, value, onChange }: { label: string; value: boolean | null; onChange: (value: boolean) => void }) => {
@@ -28,6 +31,12 @@ const Message = ({ title, children }: { title: string; children: ReactNode }) =>
     <Box>
         <Typography variant='h4' component='h1' gutterBottom>{title}</Typography>
         <Typography>{children}</Typography>
+    </Box>
+);
+
+const SavedMark = ({ children }: { children: ReactNode }) => (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: '#2e6b1f', fontSize: 15, fontWeight: 600 }}>
+        <CheckCircleIcon sx={{ fontSize: 19 }} />{children}
     </Box>
 );
 
@@ -104,46 +113,89 @@ const ShareSection = ({ form, answers, update }: SectionProps) => {
     );
 };
 
-// What the page starts with: the saved answers, except that the sharing switches start on until they're saved
-// either way, and the link itself can answer the first question.
-const startingAnswers = (saved: FollowUpAnswers, linkAnswer?: string): FollowUpAnswers => {
-    const consent_basic_info = saved.consent_basic_info ?? true;
-    return {
-        ...saved,
-        consent_basic_info,
-        consent_ballots: consent_basic_info && (saved.consent_ballots ?? true),
-        show_organization: linkAnswer === 'yes' ? true : linkAnswer === 'no' ? false : saved.show_organization,
-    };
+interface OlderChangesProps {
+    canFillIn: boolean;
+    leftOver: QuoteDrafts;
+    onFillIn: () => void;
+    onDiscard: () => void;
+}
+
+// What they hadn't saved when someone else did
+const OlderChanges = ({ canFillIn, leftOver, onFillIn, onDiscard }: OlderChangesProps) => {
+    const { t } = useSubstitutedTranslation();
+    return (
+        <Alert severity='warning'>
+            {canFillIn && <Box>{t('follow_up.older.notice')}</Box>}
+            {leftOver.length > 0 && <Box sx={{ mt: canFillIn ? 1 : 0 }}>
+                {t('follow_up.older.left_over')}
+                {leftOver.map((quote, i) => (
+                    <Box key={i} sx={{ mt: 0.5, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+                        “{quote.quote_text}” {[quote.author_name, quote.author_title].filter(Boolean).join(', ')}
+                    </Box>
+                ))}
+            </Box>}
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
+                {canFillIn && <Button size='small' variant='outlined' color='inherit' sx={{ textTransform: 'none' }} onClick={onFillIn}>{t('follow_up.older.fill_in')}</Button>}
+                <Button size='small' color='inherit' sx={{ textTransform: 'none' }} onClick={onDiscard}>{t('follow_up.older.discard')}</Button>
+            </Box>
+        </Alert>
+    );
 };
 
 type ImageId = 'logo' | QuoteId; // a quote's id stands for its photo
-
-// Everything on the page that isn't saved yet. Plain data, so that all of it can be stored.
-interface Draft {
-    answers: FollowUpAnswers;
-    quotes: QuoteDrafts;
-}
 
 function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: string }) {
     const { t } = useSubstitutedTranslation();
     const { setSnack } = useSnackbar();
     const { errorStatus: loadError, isPending: isLoading, makeRequest: fetchFollowUp } = useGetFollowUp(token);
-    const { errorStatus: saveError, isPending: isSaving, makeRequest: saveFollowUp } = useSaveFollowUp(token, t('follow_up.saved'));
+    const { errorStatus: saveError, isPending: isSaving, makeRequest: saveFollowUp } = useSaveFollowUp(token);
     const { isPending: isDeleting, makeRequest: deleteFollowUpQuote } = useDeleteFollowUpQuote(token, t('follow_up.quote.deleted'));
     const [draft, setDraft] = useState<Draft | null>(null);
     const [form, setForm] = useState<FollowUpFormData | null>(null); // as last saved
     const [uploads, setUploads] = useState<ImageId[]>([]); // in progress
+    const [isUntouched, setIsUntouched] = useState(true); // the page shows only what's saved and the link's answer
+    const [isRestored, setIsRestored] = useState(false); // it shows unsaved changes from an earlier visit
+    const [older, setOlder] = useState<Changes>(noChanges); // unsaved changes to answers that someone else has since changed
+    const [storageKey, setStorageKey] = useState<string | null>(null);
+    const [isKept, setIsKept] = useState(false); // whether the browser stored the unsaved changes
+    const headingRef = useRef<HTMLHeadingElement>(null);
     const [showLacksText, setShowLacksText] = useState(false); // since they tried to save a quote without its text
 
     useEffect(() => {
         const load = async () => {
-            const loaded = await fetchFollowUp();
+            const [loaded, key] = await Promise.all([fetchFollowUp(), getStorageKey(token)]);
             if (!loaded) return;
-            setDraft({ answers: startingAnswers(loaded.answers, linkAnswer), quotes: [] });
+            const unsaved = readUnsaved(key);
+            const isCurrent = unsaved?.version === loaded.version;
+            const current = isCurrent ? unsaved.current : noChanges;
+            const { draft } = fillIn(loaded, { answers: startingAnswers(loaded.answers), quotes: [] }, current);
+            if (linkAnswer === 'yes' || linkAnswer === 'no') draft.answers.show_organization = linkAnswer === 'yes';
+            setDraft(draft);
             setForm(loaded);
+            setStorageKey(key);
+            setIsUntouched(!hasChanges(current));
+            setIsRestored(hasChanges(current));
+            if (unsaved) setOlder(dropSaved(loaded, isCurrent ? unsaved.older : combineChanges(unsaved.older, unsaved.current)));
         };
         load();
     }, []);
+
+    const isReturning = form !== null && isSaved(form);
+    const changes = form && draft ? findChanges(form, draft) : noChanges;
+    // On a first visit, having come from the email's Yes or No isn't worth a reminder by itself
+    const isUnsaved = hasChanges(changes) && (isReturning || !isUntouched);
+
+    useEffect(() => {
+        if (!form) return;
+        const isKept = keepUnsaved(storageKey, { version: form.version, current: isUnsaved ? changes : noChanges, older });
+        setIsKept(isKept);
+        // The link's answer has done its work. Without it in the address, a reload shows what was saved or kept, even
+        // if that's another answer by now. Following the link again does answer again.
+        const isSettled = isUnsaved ? isKept : isReturning;
+        if (isSettled && window.location.pathname.startsWith(`/follow_up/${token}/`)) {
+            window.history.replaceState(window.history.state, '', `/follow_up/${token}`);
+        }
+    }, [form, draft, older, isUnsaved, storageKey]);
 
     if (loadError === 404) return <Message title={t('follow_up.not_found_title')}>{t('follow_up.not_found')}</Message>;
     if (loadError === 410) return <Message title={t('follow_up.deleted_title')}>{t('follow_up.deleted')}</Message>;
@@ -151,8 +203,18 @@ function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: strin
     if (!draft || !form) return isLoading ? <CircularProgress /> : <></>;
 
     const { answers, quotes } = draft;
-    const update = (changes: Partial<FollowUpAnswers>) => setDraft(current => ({ ...current, answers: { ...current.answers, ...changes } }));
-    const updateQuotes = (change: (current: QuoteDrafts) => QuoteDrafts) => setDraft(current => ({ ...current, quotes: change(current.quotes) }));
+    const isUpToDate = isReturning && !isUnsaved && !hasChanges(older) && uploads.length === 0;
+
+    const change = (changeDraft: (current: Draft) => Draft) => {
+        setIsUntouched(false);
+        setDraft(changeDraft);
+    };
+    const update = (changes: Partial<FollowUpAnswers>) => change(current => ({ ...current, answers: { ...current.answers, ...changes } }));
+    const updateQuotes = (changeQuotes: (current: QuoteDrafts) => QuoteDrafts) => change(current => ({ ...current, quotes: changeQuotes(current.quotes) }));
+    const goToTop = () => {
+        headingRef.current.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+    };
     const save = async () => {
         const quoteLackingText = quotes.find(lacksText);
         setShowLacksText(quoteLackingText !== undefined);
@@ -162,8 +224,27 @@ function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: strin
         // If it fails, what's on screen stays as they typed it
         if (!saved) return;
         setForm(saved);
-        // They're in the list of saved quotes now. Nothing can have been typed in them meanwhile: they're disabled.
-        updateQuotes(() => []);
+        setDraft(current => ({
+            // Anything they changed while it was saving stays, and is unsaved
+            answers: { ...startingAnswers(saved.answers), ...findChanges({ ...form, answers }, current).answers },
+            // They're in the list of saved quotes now. Nothing can have been typed in them meanwhile: they're disabled.
+            quotes: [],
+        }));
+        setSnack(current => ({ ...current, open: false })); // It may still show an error from an earlier try
+        setOlder(noChanges);
+        setIsRestored(false);
+        goToTop();
+    };
+    const filledIn = fillIn(form, draft, older);
+    const addOlder = () => {
+        change(() => filledIn.draft);
+        setOlder({ answers: {}, quotes: filledIn.leftOver });
+        setIsRestored(true);
+        goToTop();
+    };
+    const discardOlder = () => {
+        setOlder(noChanges);
+        goToTop();
     };
     // Saves nothing else on the page, and leaves it as it is
     const deleteQuote = async (quote_id: string) => {
@@ -194,8 +275,18 @@ function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: strin
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <Typography variant='h4' component='h1'>{t('follow_up.heading')}</Typography>
-                <Typography>{t('follow_up.intro')}</Typography>
+                {/* Focused after saving, so that a screen reader and the keyboard continue from the top too */}
+                <Typography variant='h4' component='h1' ref={headingRef} tabIndex={-1} sx={{ outline: 'none' }}>
+                    {t(isReturning ? 'follow_up.heading_saved' : 'follow_up.heading')}
+                </Typography>
+                {/* Always there, because a screen reader only announces what changes inside it. Empty, it only takes back the gap. */}
+                <Box role='status' sx={{ '&:empty': { mt: -1 } }}>{isUpToDate && <SavedMark>{t('follow_up.saved')}</SavedMark>}</Box>
+                <Typography>{t(isReturning ? 'follow_up.intro_saved' : 'follow_up.intro')}</Typography>
+                {isRestored && isUnsaved && <Alert severity='warning'>{t('follow_up.restored')}</Alert>}
+                {hasChanges(older) && <OlderChanges
+                    canFillIn={Object.keys(older.answers).length > 0 || older.quotes.length > filledIn.leftOver.length}
+                    leftOver={filledIn.leftOver} onFillIn={addOlder} onDiscard={discardOlder}
+                />}
             </Box>
 
             <LogoSection form={form} answers={answers} update={update} isUploading={uploads.includes('logo')} onPickLogo={uploadLogo} />
@@ -223,11 +314,15 @@ function FollowUpForm({ token, linkAnswer }: { token: string; linkAnswer?: strin
             </Section>
 
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
-                {saveError === 409 && <Alert severity='warning'>{t('follow_up.conflict')}</Alert>}
+                {saveError === 409 && <Alert severity='warning'>{t(isKept ? 'follow_up.conflict_kept' : 'follow_up.conflict')}</Alert>}
                 {saveError === 410 && <Alert severity='warning'>{t('follow_up.deleted_title')}. {t('follow_up.deleted')}</Alert>}
                 {saveError === 404 && <Alert severity='warning'>{t('follow_up.not_found_title')}. {t('follow_up.not_found')}</Alert>}
                 {saveError === 429 && <Alert severity='warning'>{t('follow_up.too_many_save')}</Alert>}
-                <PrimaryButton sx={{ px: 5 }} disabled={isSaving || isDeleting || uploads.length > 0} onClick={save}>{t('follow_up.save')}</PrimaryButton>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                    <PrimaryButton sx={{ px: 5 }} disabled={isSaving || isDeleting || uploads.length > 0} onClick={save}>{t('follow_up.save')}</PrimaryButton>
+                    <Typography role='status' sx={{ color: '#8a4b00', fontWeight: 600, '&:empty': { ml: -2 } }}>{isUnsaved && t('follow_up.unsaved')}</Typography>
+                    {isUpToDate && <SavedMark>{t('follow_up.saved_short')}</SavedMark>}
+                </Box>
             </Box>
         </Box>
     );

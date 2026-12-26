@@ -1,5 +1,21 @@
 import { useState, useEffect } from "react";
 
+// Storage can be missing, blocked or full. The value then lasts only as long as the page.
+const readStorage = (key: string) => {
+    try {
+        return localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+};
+const writeStorage = (key: string, value: string) => {
+    try {
+        localStorage.setItem(key, value);
+    } catch {
+        // see above
+    }
+};
+
 export const useLocalStorage = <data>(key: string, defaultValue: data|null, updateRate: number|null = null): [data|null,(newValue:data|null)=>void] => {
     // This hook behaves similarly to useState however the state is also stored in local storage
     // If the value in local storage doesn't exist it is set to defaultValue
@@ -7,7 +23,7 @@ export const useLocalStorage = <data>(key: string, defaultValue: data|null, upda
     // to allow multiple components using the same key to be updated
     const getStoredValue = (key: string, defaultValue: data|null) => {
         // getting stored value
-        const saved = localStorage.getItem(key);
+        const saved = readStorage(key);
         let initial: data|null;
         try {
             initial = JSON.parse(saved);
@@ -15,7 +31,7 @@ export const useLocalStorage = <data>(key: string, defaultValue: data|null, upda
             initial = null;
         }
         if (!initial) {
-            localStorage.setItem(key, JSON.stringify(defaultValue));
+            writeStorage(key, JSON.stringify(defaultValue));
             return defaultValue
         }
         return initial;
@@ -25,7 +41,7 @@ export const useLocalStorage = <data>(key: string, defaultValue: data|null, upda
     });
 
     const setValue = (newValue: data|null) => {
-        localStorage.setItem(key, JSON.stringify(newValue));
+        writeStorage(key, JSON.stringify(newValue));
         setStoredValue(newValue)
     }
 
