@@ -10,7 +10,7 @@ import { blankQuote, findDraft, lacksText, QuoteDrafts, QuoteId, removeDraft, up
 const textFieldId = (quote_id: QuoteId) => `quote-text-${quote_id ?? 'new'}`;
 export const focusQuote = (quote_id: QuoteId) => document.getElementById(textFieldId(quote_id))?.focus();
 
-const smallButton = { textTransform: 'none', minWidth: 0 };
+const smallButton = { textTransform: 'none' };
 
 interface CardProps {
     draft: QuoteEdit;
@@ -109,7 +109,7 @@ export default function QuoteSection({ saved, drafts, updateDrafts, showLacksTex
                         <Box key={quote.quote_id} sx={{ py: 1.5, borderBottom: '1px solid #ddd' }}>
                             <Typography id={textId} sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>“{quote.quote_text}”</Typography>
                             <Note sx={{ overflowWrap: 'anywhere' }}>{[quote.author_name || t('follow_up.quote.no_name'), quote.author_title].filter(Boolean).join(', ')}</Note>
-                            <Button size='small' sx={{ ...smallButton, ml: -0.5, mr: 1 }} disabled={disabled} aria-describedby={textId} onClick={() => write(quote)}>
+                            <Button size='small' sx={{ ...smallButton, ml: -0.5 }} disabled={disabled} aria-describedby={textId} onClick={() => write(quote)}>
                                 {t('follow_up.quote.edit')}
                             </Button>
                             {deleteButton(quote.quote_id, textId)}
@@ -123,7 +123,7 @@ export default function QuoteSection({ saved, drafts, updateDrafts, showLacksTex
                     {card(draft)}
                     {/* Lines up with the fields: the 72px circle and the 16px gap */}
                     <Box sx={{ ml: '84px', mt: 0.5 }}>
-                        <Button size='small' sx={{ ...smallButton, mr: 1 }} disabled={disabled} onClick={() => updateDrafts(current => removeDraft(current, draft.quote_id))}>
+                        <Button size='small' sx={smallButton} disabled={disabled} onClick={() => updateDrafts(current => removeDraft(current, draft.quote_id))}>
                             {t('keyword.cancel')}
                         </Button>
                         {deleteButton(draft.quote_id)}

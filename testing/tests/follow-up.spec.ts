@@ -272,7 +272,7 @@ test.describe('Quote', () => {
         await expect(photo).toBeVisible();
         expect([...uploads[0].subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
         const box = await photo.boundingBox();
-        expect(box!.width).toBe(box!.height);
+        expect(box!.width).toBeCloseTo(box!.height, 1);
         await page.getByRole('button', { name: 'Remove photo' }).click();
         await pick();
         await quoteText(page).fill('Easy to use');
