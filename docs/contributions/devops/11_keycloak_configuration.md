@@ -19,7 +19,8 @@ Here's how we copy the prod configuration to be used as the development configur
 3. Clear the identityProviders and identityProviderMappers (removes google)
 4. Add "secret": "DefaultKeycloakSecret", under web client
 5. Set verifyEmail to false
-6. Upload to Arend's Software directory on google drive
+6. Set up the "user-lookup" client with the secret "DefaultUserLookupSecret" (see [User lookup service account](#user-lookup-service-account)), because the production secret must not be in the file
+7. Upload to Arend's Software directory on google drive
 
 Production runs with `verifyEmail` **on**, and the backend depends on it: it only trusts an
 email address when the id token carries `email_verified: true` (the "email verified" mapper
@@ -27,6 +28,60 @@ in the `email` client scope). An account without a verified email can't send ele
 vote in "one vote per user" elections, or use roles granted to its address.
 In a dev realm with `verifyEmail` off, mark your test user's email as verified in the Keycloak
 admin console (Users → the user → Email verified) to exercise those features.
+
+## User lookup service account
+
+The backend looks up an election owner's email address, and whether it's verified, from their
+Keycloak user ID. It calls `GET /admin/realms/{realm}/users/{user-id}` as a service account that
+holds the `view-users` role and nothing more. Nobody logs in with it.
+
+| Backend variable | Value |
+|---|---|
+| `KEYCLOAK_USER_LOOKUP_CLIENT_ID` | The client ID, `user-lookup` |
+| `KEYCLOAK_USER_LOOKUP_CLIENT_SECRET` | That client's secret |
+
+The server address and realm come from `KEYCLOAK_URL`. Without these variables the server still
+starts, and only the lookup fails.
+
+### Local setup
+
+`dev-realm.json` already has the client, and `packages/backend/sample.env` has matching values.
+
+If you set up your environment before the client was added:
+
+1. Copy the two variables from `packages/backend/sample.env` to `packages/backend/.env`
+2. Recreate the Keycloak container, because it only imports the realm the first time it starts.
+   This deletes any users you added to it yourself.
+
+```bash
+docker compose up -d --force-recreate keycloak
+```
+
+### Production setup
+
+In the Keycloak admin console, with the production realm selected:
+
+1. Go to "Clients" > "Create client". Set the type to OpenID Connect and the client ID to `user-lookup`
+2. On the next page, turn **on** "Client authentication" and "Service accounts roles", and turn **off**
+   "Standard flow" and "Direct access grants". Save.
+3. On the client's "Service accounts roles" tab, choose "Assign role", filter by clients, and assign
+   `realm-management` `view-users`. The other roles it shows as inherited (`query-users` and
+   `query-groups`) are part of `view-users`.
+4. On the same tab, unassign the `default-roles-...` role that Keycloak adds to every new account.
+   `view-users` should be the only role assigned directly.
+5. Copy the secret from the "Credentials" tab, and set both variables on the backend deployment.
+   Treat the secret like `KEYCLOAK_SECRET`: it can read every user's email address.
+
+Check that it works from wherever the backend runs, since a proxy in front of Keycloak may block `/admin`:
+
+```bash
+TOKEN=$(curl -s "$KEYCLOAK_URL/token" -d grant_type=client_credentials \
+  -d client_id="$KEYCLOAK_USER_LOOKUP_CLIENT_ID" \
+  --data-urlencode client_secret="$KEYCLOAK_USER_LOOKUP_CLIENT_SECRET" | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
+curl -i -H "Authorization: Bearer $TOKEN" https://<keycloak host>/admin/realms/<realm>/users/<your user ID>
+```
+
+This should return your user. A 403 means the role is missing, and a 401 means the token was refused.
 
 The remainder of the article is pretty stale
 

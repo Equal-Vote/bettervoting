@@ -15,6 +15,7 @@ import { IEventQueue } from "./Services/EventQueue/IEventQueue";
 import PGBossEventQueue from "./Services/EventQueue/PGBossEventQueue";
 
 import AccountService from "./Services/Account/AccountService"
+import KeycloakService from "./Services/Keycloak/KeycloakService";
 import GlobalData from "./Services/GlobalData";
 import { Kysely, PostgresDialect } from 'kysely'
 import Cursor from 'pg-cursor';
@@ -38,6 +39,7 @@ let _blobService: BlobService
 let _stripeService: StripeService;
 let _eventQueue: IEventQueue;
 let _accountService: AccountService;
+let _keycloakService: KeycloakService;
 let _globalData: GlobalData;
 
 
@@ -208,6 +210,13 @@ function accountService(): AccountService {
     return _accountService;
 }
 
+function keycloakService(): KeycloakService {
+    if (_keycloakService == null) {
+        _keycloakService = new KeycloakService();
+    }
+    return _keycloakService;
+}
+
 function globalData(): GlobalData {
     if (_globalData == null) {
         _globalData = new GlobalData();
@@ -215,4 +224,4 @@ function globalData(): GlobalData {
     return _globalData;
 }
 
-export default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, followUpsDb, emailService, accountService, castVoteStore, globalData, eventQueue, database, blobService, stripeService };
+export default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, followUpsDb, emailService, accountService, keycloakService, castVoteStore, globalData, eventQueue, database, blobService, stripeService };
