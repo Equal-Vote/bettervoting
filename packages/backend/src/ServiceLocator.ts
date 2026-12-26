@@ -6,6 +6,8 @@ import EmailEventsDB from "./Models/EmailEvents";
 import EntitlementsDB from "./Models/Entitlements";
 import TransactionsDB from "./Models/Transactions";
 import FollowUpsDB from "./Models/FollowUps";
+import AccountsDB from "./Models/Accounts";
+import QuotesDB from "./Models/Quotes";
 import CastVoteStore from "./Models/CastVoteStore";
 import EmailService from "./Services/Email/EmailService";
 import BlobService from "./Services/Blob/BlobService";
@@ -33,6 +35,8 @@ let _emailEventsDb: EmailEventsDB;
 let _entitlementsDb: EntitlementsDB;
 let _transactionsDb: TransactionsDB;
 let _followUpsDb: FollowUpsDB;
+let _accountsDb: AccountsDB;
+let _quotesDb: QuotesDB;
 let _castVoteStore: CastVoteStore;
 let _emailService: EmailService
 let _blobService: BlobService
@@ -158,6 +162,20 @@ function transactionsDb(): TransactionsDB {
     return _transactionsDb;
 }
 
+function accountsDb(): AccountsDB {
+    if (_accountsDb == null) {
+        _accountsDb = new AccountsDB(database());
+    }
+    return _accountsDb;
+}
+
+function quotesDb(): QuotesDB {
+    if (_quotesDb == null) {
+        _quotesDb = new QuotesDB(database());
+    }
+    return _quotesDb;
+}
+
 function followUpsDb(): FollowUpsDB {
     if (_followUpsDb == null) {
         _followUpsDb = new FollowUpsDB(database());
@@ -224,4 +242,4 @@ function globalData(): GlobalData {
     return _globalData;
 }
 
-export default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, followUpsDb, emailService, accountService, keycloakService, castVoteStore, globalData, eventQueue, database, blobService, stripeService };
+export default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, followUpsDb, accountsDb, quotesDb, emailService, accountService, keycloakService, castVoteStore, globalData, eventQueue, database, blobService, stripeService };

@@ -7,6 +7,8 @@ export default class BlobService {
     this.uploaded = [];
   }
 
+  getBlobUrl = (containerName: string, blobName: string): string => `https://mock.blob/${containerName}/${blobName}`;
+
   uploadBufferToBlob = async (
     containerName: string,
     blobName: string,
@@ -15,7 +17,7 @@ export default class BlobService {
     _onProgress?: (progress: TransferProgressEvent) => void,
   ) => {
     this.uploaded.push({ containerName, blobName, contentType, buffer });
-    return `https://mock.blob/${containerName}/${blobName}`;
+    return this.getBlobUrl(containerName, blobName);
   }
 
   clear = () => {

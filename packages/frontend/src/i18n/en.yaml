@@ -752,6 +752,10 @@ disabled_msgs:
 
 # Info bubbles
 tips:
+  anonymized_ballots:
+    title: Anonymized ballots
+    description: Ballot data redacted to protect voter identity. Candidate names are still included.
+
   nota:
     title: None of the Above
     description: This functions just like any other candidate, except that its guaranteed to be listed at the bottom of the ballot. Most methods will allow voters to support None of the Above (NOTA) in addition to the other candidates.
@@ -1368,13 +1372,33 @@ emails:
 
       __VOTE_BUTTON__ ⬅️ Use this to provide voters their unique link to vote
 
-# Upload Election Tool
 # The page behind the private link we send an election's owner (ex. https://bettervoting.com/follow_up/<token>)
 follow_up:
   heading: Thanks for using BetterVoting!
   intro: BetterVoting is an open source project built by volunteers. Sharing your experience for future users is the most powerful way to spread better voting methods, and support a more democratic future.
   yes: 'Yes'
   no: 'No'
+  logo:
+    title: Display your logo?
+    note: If yes, we may show your organization's name and logo, and say it trusts BetterVoting, on BetterVoting and Equal Vote Coalition websites, social media, presentations and case studies.
+    add: Add logo
+    replace: Replace logo
+    remove: Remove
+    alt: Your logo
+    organization_name: Organization name
+    coming_down: When you save, your organization's name and logo come off our pages.
+    coming_down_with_quotes: When you save, your organization's name and logo come off our pages, including from your quotes.
+  share:
+    title: Share your election
+    why: Real elections show other groups what's possible, and let researchers, including the [Institute for Mathematics and Democracy](https://mathematics-democracy-institute.org/), study how voting methods work in practice.
+    what: Whatever you leave on can be shared publicly for “{{title}}”.
+    private_results: Its results are private, so nothing here is shared unless you make them public.
+    basic_info: Basic information
+    basic_info_note: Title, number of voters and voting methods
+    ballots: Anonymized ballots
+    ballots_note: Researchers may access them from our public dataset !tip(anonymized_ballots)
+  image_unreadable: This image couldn't be read. Please try another file.
+  image_upload_failed: The image could not be uploaded.
   case_study:
     title: Be a case study?
     why: Your story could show a group like yours how to do this.
@@ -1390,6 +1414,7 @@ follow_up:
   deleted: To change or remove something you shared with us, email [elections@equal.vote](mailto).
   conflict: Someone else saved changes through this link after you opened this page, so yours weren't saved. Copy anything you want to keep, then reload the page.
 
+# Upload Election Tool
 upload_elections:
   add_to_public_archive: Add to public archive !tip(public_archive)
 
