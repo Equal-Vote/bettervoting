@@ -141,6 +141,15 @@ describe('POST /API/StripeWebhook', () => {
         }
     });
 
+    test('the receipt is transactional, so it has no unsubscribe link', async () => {
+        await postEvent(makeEvent('checkout.session.completed'));
+
+        const [email] = emails().sentEmails;
+        expect(email.html).not.toContain('unsubscribe');
+        expect(email.asm).toBeUndefined();
+        expect(email.tracking_settings?.subscription_tracking?.enable).toBe(false);
+    });
+
     test('the receipt says what the purchase did to the election, read after the grant', async () => {
         // An earlier purchase, so "from" isn't just the free tier
         entitlements()._entitlements.push({ election_id: ELECTION_ID, type: 'voter_limit', amount: 500, source: 'purchase', created_date: '' } as Entitlement);
