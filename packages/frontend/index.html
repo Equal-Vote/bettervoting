@@ -30,20 +30,42 @@
     <link href='https://fonts.googleapis.com/css?family=Archivo Black' rel='stylesheet'>
     <!-- The imported montserrat is different from the system one, so I'm disabling the import for now-->
     <!-- <link href="https://fonts.googleapis.com/css2?family=Montserrat&display=swap" rel="stylesheet"> -->
+    <!--
+      The address of a follow-up page contains a token that lets anyone edit the answers behind it, so Matomo
+      must never be loaded there. FollowUpBoundary.tsx covers moving to or from it without loading a new page.
+    -->
+    <script>
+      // Has to match isFollowUpUrl in packages/backend/src/followUpUrl.ts
+      window.isFollowUpUrl = function (url) {
+        return /follow([\W_]?)up/i.test(url.replace(/%(?:25)*([0-9a-f]{2})/gi, function (_match, hex) {
+          return String.fromCharCode(parseInt(hex, 16));
+        }));
+      };
+      window.loadedOnFollowUp = window.isFollowUpUrl(location.href);
+      if (window.loadedOnFollowUp) {
+        // Our server also sends this as a header, but the dev server and Netlify don't
+        var referrerPolicy = document.createElement('meta');
+        referrerPolicy.name = 'referrer';
+        referrerPolicy.content = 'no-referrer';
+        document.head.appendChild(referrerPolicy);
+      }
+    </script>
     <!-- Matomo -->
     <script>
-      var _paq = window._paq = window._paq || [];
-      /* tracker methods like "setCustomDimension" should be called before "trackPageView" */
-      _paq.push(["setExcludedQueryParams", ["enabled"]]);
-      _paq.push(['trackPageView']);
-      _paq.push(['enableLinkTracking']);
-      (function() {
-        var u="https://rcvchangedalaska.matomo.cloud/";
-        _paq.push(['setTrackerUrl', u+'matomo.php']);
-        _paq.push(['setSiteId', '2']);
-        var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
-        g.async=true; g.src='https://cdn.matomo.cloud/rcvchangedalaska.matomo.cloud/matomo.js'; s.parentNode.insertBefore(g,s);
-      })();
+      if (!window.loadedOnFollowUp) {
+        var _paq = window._paq = window._paq || [];
+        /* tracker methods like "setCustomDimension" should be called before "trackPageView" */
+        _paq.push(["setExcludedQueryParams", ["enabled"]]);
+        _paq.push(['trackPageView']);
+        _paq.push(['enableLinkTracking']);
+        (function() {
+          var u="https://rcvchangedalaska.matomo.cloud/";
+          _paq.push(['setTrackerUrl', u+'matomo.php']);
+          _paq.push(['setSiteId', '2']);
+          var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+          g.async=true; g.src='https://cdn.matomo.cloud/rcvchangedalaska.matomo.cloud/matomo.js'; s.parentNode.insertBefore(g,s);
+        })();
+      }
     </script>
     <!-- End Matomo Code -->
 

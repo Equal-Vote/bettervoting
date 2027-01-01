@@ -4,7 +4,8 @@ import request from "supertest";
 import express from 'express';
 import makeApp from "../app";
 import ServiceLocator from "../ServiceLocator";
-import EmailEventsDB from "../Models/__mocks__/EmailEvents";
+import { EmailEvent } from "@equal-vote/star-vote-shared/domain_model/EmailEvent";
+import { TestLoggerImpl } from "../Services/Logging/TestLoggerImpl";
 
 // The real controller uses a hardcoded SendGrid public key.
 // For tests we generate a test key pair and mock crypto.createPublicKey
@@ -35,7 +36,7 @@ function webhookPost(app: express.Express, body: string, timestamp: string, sign
 }
 
 const app = makeApp();
-const emailEventsDb = ServiceLocator.emailEventsDb() as unknown as EmailEventsDB;
+const emailEventsDb = ServiceLocator.emailEventsDb() as unknown as { _events: EmailEvent[], _nextId: number };
 
 afterEach(() => {
     emailEventsDb._events = [];
@@ -121,6 +122,26 @@ describe("SendGrid Webhook", () => {
 
         expect(res.statusCode).toBe(200);
         expect(emailEventsDb._events).toHaveLength(0);
+    });
+
+    // Follow-up emails get no sent row, so nothing about them is stored, not even if a link were tracked after all
+    test("stores and logs nothing of a follow-up email's link", async () => {
+        const logger = new TestLoggerImpl().setup();
+        const events = [
+            { event: "delivered", sg_message_id: "followup1.recvd-abc-1.0", timestamp: 1000, email: "owner@example.com" },
+            { event: "click", sg_message_id: "followup1.recvd-abc-1.0", timestamp: 1001, email: "owner@example.com", url: "https://bettervoting.com/follow_up/SecretToken/yes" },
+            { event: "group_unsubscribe", sg_message_id: "followup1.recvd-abc-1.0", timestamp: 1002, email: "owner@example.com", asm_group_id: 777 },
+        ];
+        const body = JSON.stringify(events);
+        const timestamp = String(Math.floor(Date.now() / 1000));
+        const res = await webhookPost(app, body, timestamp, signPayload(timestamp, body));
+
+        expect(res.statusCode).toBe(200);
+        expect(emailEventsDb._events).toHaveLength(0);
+        const logs = logger.logs.join("\n");
+        expect(logs).toContain("no sent row for message_id=followup1");
+        expect(logs).not.toContain("SecretToken");
+        expect(logs).not.toContain("owner@example.com");
     });
 
     test("handles multiple events in one webhook", async () => {

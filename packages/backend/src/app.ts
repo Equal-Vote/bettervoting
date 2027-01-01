@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import {electionsRouter, ballotRouter, rollRouter} from './Routes';
+import {electionsRouter, ballotRouter, rollRouter, followUpRouter} from './Routes';
  
 // var debugRouter = require('./Routes/debug.routes')
 import cors from 'cors';
@@ -13,6 +13,7 @@ import {iRequestMiddleware} from './IRequest';
 import { loggerMiddleware } from './Services/Logging/LoggerMiddleware';
 import { errorCatch } from './errorCatchMiddleware'
 import registerEvents from './Routes/registerEvents';
+import { isFollowUpUrl } from './followUpUrl';
 import { getMetaTags } from './Util';
 import swaggerUi from 'swagger-ui-express';
 import swagger from './OpenApi/swagger.json';
@@ -59,6 +60,8 @@ export default function makeApp() {
     // 500kb (up from the 100kb default) so bulk uploads of voters/ballots fit in a reasonably sized batch
     app.use(express.json({ limit: '500kb' }));
     //Routes
+    // Before getUser: the token in the link is all it takes, and whoever is signed in makes no difference
+    app.use('/API', followUpRouter)
     app.use('/API', getUser, electionsRouter)
     app.use('/API', getUser, ballotRouter)
     app.use('/API', getUser, rollRouter)
@@ -73,6 +76,9 @@ export default function makeApp() {
     // NOTE: I've removed express.static because it doesn't allow me to inject meta tags
     // https://stackoverflow.com/questions/51120214/how-to-modify-static-file-content-with-express-static
     app.get('*', (req, res) => {
+        // Keeps a follow-up link's token from the sites its page links to, and from the next page's analytics
+        if (isFollowUpUrl(req.url)) res.set('Referrer-Policy', 'no-referrer');
+
         fs.readFile(path.join(__dirname, frontendPath, req.url.split('?')[0]), 'utf8', (err) => {
             if(err){
                 // if the request wants a webpage, then return index.html and inject meta tags

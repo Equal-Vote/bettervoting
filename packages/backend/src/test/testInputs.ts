@@ -5,6 +5,8 @@ import { ElectionSettings } from '@equal-vote/star-vote-shared/domain_model/Elec
 import { Race } from '@equal-vote/star-vote-shared/domain_model/Race';
 import jwt from "jsonwebtoken";
 
+let keycloakUserCount = 0;
+
 
 export default {
     user1token : jwt.sign({ 
@@ -37,6 +39,14 @@ export default {
     }, "privateKey"),
 
     user4tempId: 'tempDanny4567',
+
+    // An owner who can have an Account: unlike the users above, their id looks like one of Keycloak's
+    keycloakUserId: '7bdcad1b-55cd-4cfd-842f-6be3fa89f1c3',
+    // A different one each time
+    newKeycloakUserId: () => `7bdcad1b-55cd-4cfd-842f-${String(keycloakUserCount++).padStart(12, '0')}`,
+
+    // One pixel
+    pngImage: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'),
     
     Election1 : {
         election_id: "0",

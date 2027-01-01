@@ -5,6 +5,9 @@ import ElectionRollDB from "./Models/ElectionRolls";
 import EmailEventsDB from "./Models/EmailEvents";
 import EntitlementsDB from "./Models/Entitlements";
 import TransactionsDB from "./Models/Transactions";
+import FollowUpsDB from "./Models/FollowUps";
+import AccountsDB from "./Models/Accounts";
+import QuotesDB from "./Models/Quotes";
 import CastVoteStore from "./Models/CastVoteStore";
 import EmailService from "./Services/Email/EmailService";
 import BlobService from "./Services/Blob/BlobService";
@@ -14,6 +17,7 @@ import { IEventQueue } from "./Services/EventQueue/IEventQueue";
 import PGBossEventQueue from "./Services/EventQueue/PGBossEventQueue";
 
 import AccountService from "./Services/Account/AccountService"
+import KeycloakService from "./Services/Keycloak/KeycloakService";
 import GlobalData from "./Services/GlobalData";
 import { Kysely, PostgresDialect } from 'kysely'
 import Cursor from 'pg-cursor';
@@ -30,12 +34,16 @@ let _electionRollDb: ElectionRollDB;
 let _emailEventsDb: EmailEventsDB;
 let _entitlementsDb: EntitlementsDB;
 let _transactionsDb: TransactionsDB;
+let _followUpsDb: FollowUpsDB;
+let _accountsDb: AccountsDB;
+let _quotesDb: QuotesDB;
 let _castVoteStore: CastVoteStore;
 let _emailService: EmailService
 let _blobService: BlobService
 let _stripeService: StripeService;
 let _eventQueue: IEventQueue;
 let _accountService: AccountService;
+let _keycloakService: KeycloakService;
 let _globalData: GlobalData;
 
 
@@ -154,6 +162,27 @@ function transactionsDb(): TransactionsDB {
     return _transactionsDb;
 }
 
+function accountsDb(): AccountsDB {
+    if (_accountsDb == null) {
+        _accountsDb = new AccountsDB(database());
+    }
+    return _accountsDb;
+}
+
+function quotesDb(): QuotesDB {
+    if (_quotesDb == null) {
+        _quotesDb = new QuotesDB(database());
+    }
+    return _quotesDb;
+}
+
+function followUpsDb(): FollowUpsDB {
+    if (_followUpsDb == null) {
+        _followUpsDb = new FollowUpsDB(database());
+    }
+    return _followUpsDb;
+}
+
 
 function castVoteStore(): CastVoteStore {
     if (_castVoteStore == null) {
@@ -199,6 +228,13 @@ function accountService(): AccountService {
     return _accountService;
 }
 
+function keycloakService(): KeycloakService {
+    if (_keycloakService == null) {
+        _keycloakService = new KeycloakService();
+    }
+    return _keycloakService;
+}
+
 function globalData(): GlobalData {
     if (_globalData == null) {
         _globalData = new GlobalData();
@@ -206,4 +242,4 @@ function globalData(): GlobalData {
     return _globalData;
 }
 
-export default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, emailService, accountService, castVoteStore, globalData, eventQueue, database, blobService, stripeService };
+export default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, followUpsDb, accountsDb, quotesDb, emailService, accountService, keycloakService, castVoteStore, globalData, eventQueue, database, blobService, stripeService };

@@ -2,7 +2,7 @@ import { Uid } from '@equal-vote/star-vote-shared/domain_model/Uid';
 import { Database } from './Database';
 import { ILoggingContext } from '../Services/Logging/ILogger';
 import Logger from '../Services/Logging/Logger';
-import { Kysely, sql } from 'kysely'
+import { Kysely, sql, Transaction } from 'kysely'
 import { Election, electionValidation } from '@equal-vote/star-vote-shared/domain_model/Election';
 import { sharedConfig } from '@equal-vote/star-vote-shared/config';
 import { ElectionVersionRow, IElectionStore } from './IElectionStore';
@@ -231,6 +231,22 @@ export default class ElectionsDB implements IElectionStore {
             .executeTakeFirstOrThrow()
 
         return election
+    }
+
+    async lockOwner(election_id: Uid, owner_id: Uid, ctx: ILoggingContext, trx: Transaction<Database>): Promise<boolean> {
+        Logger.debug(ctx, `${tableName}.lockOwner ${election_id}`);
+        // If updateElection is replacing this row, this waits for it and then finds no row, so it can only
+        // return true for a row that stays current
+        const row = await trx
+            .selectFrom(tableName)
+            .where('election_id', '=', election_id)
+            .where('head', '=', true)
+            .where('owner_id', '=', owner_id)
+            .select('election_id')
+            .forShare()
+            .executeTakeFirst()
+
+        return row !== undefined
     }
 
     async electionExistsByID(election_id: Uid, ctx: ILoggingContext): Promise<boolean | string> {

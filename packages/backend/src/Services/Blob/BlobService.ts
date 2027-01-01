@@ -14,6 +14,10 @@ export default class BlobService {
         this.client = BlobServiceClient.fromConnectionString(connectionString);
     }
 
+    // The address uploadBufferToBlob returns for this blob
+    getBlobUrl = (containerName: string, blobName: string): string =>
+        this.client.getContainerClient(containerName).getBlockBlobClient(blobName).url;
+
     uploadBufferToBlob = async (
         containerName: string,
         blobName: string,

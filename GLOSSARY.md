@@ -43,3 +43,27 @@ _Avoid_: Entitlement amount (reads as money)
 **Voter Block**:
 The unit a voter-limit increase is bought in: a fixed number of voters at a fixed Unit Price. A purchase's quantity counts Voter Blocks, never voters.
 _Avoid_: Additional voters (names the effect, not the unit), voter pack
+
+**Account**:
+A person's BetterVoting login, together with the organization it speaks for: the organization's name and logo, its sector, and whether we may say publicly that it trusts BetterVoting. Each Account stands for at most one organization. An organization that has only run elections elsewhere has no Account.
+_Avoid_: Organization (as a separate record), customer, profile
+
+**Follow-up**:
+What was gathered about one election after it ended: consent to show basic facts about it, consent to include its anonymized ballots in the Dataset, interest in a case study, and private feedback. There is at most one Follow-up per election, whether it came from the email sent to the election's owner or was entered by staff. It exists from the moment that email is sent, even if nobody replies, or from when staff enter it if that comes first. The election may have been run somewhere other than BetterVoting.
+_Avoid_: Feedback (only one part of a Follow-up), endorsement (reads as political), testimonial
+
+**Dataset**:
+The public collection of elections whose anonymized ballots anyone can download for research. It can include elections run somewhere other than BetterVoting. An election is in the Dataset only while its Follow-up consents to it and it had enough ballots; a BetterVoting election's results must also be public. Sharing only an election's basic information does not put it in the Dataset.
+_Avoid_: Public archive (the older collection of replicated public elections), research export
+
+**Quote**:
+Something a person said about BetterVoting or a voting method that they agreed to have published, along with their name, title and photo if given. A Quote can belong to an Account, come from a Follow-up, both, or neither, as when staff find one elsewhere.
+_Avoid_: Testimonial, review
+
+**System Admin**:
+A member of the Equal Vote team who looks after BetterVoting as a whole, rather than any one election. Being a System Admin gives no power over other people's elections, ballots or Voter Rolls. Only System Admins decide who becomes a System Admin or joins Outreach.
+_Avoid_: Admin on its own (means someone running one election), superuser
+
+**Outreach**:
+The role for sales and marketing volunteers who gather, approve and publish Follow-ups. Like a System Admin, someone in Outreach belongs to no particular election and gets no power over any.
+_Avoid_: Marketing, comms (teams that use the results, not the role)

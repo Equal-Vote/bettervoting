@@ -1,7 +1,9 @@
+import { Transaction } from 'kysely';
 import { Election } from '@equal-vote/star-vote-shared/domain_model/Election';
 import { Uid } from '@equal-vote/star-vote-shared/domain_model/Uid';
 import { ILoggingContext } from '../../Services/Logging/ILogger';
 import Logger from '../../Services/Logging/Logger';
+import { Database } from '../Database';
 import { ElectionVersionRow, IElectionStore } from '../IElectionStore';
 import { Conflict } from '@curveball/http-errors';
 
@@ -77,6 +79,10 @@ export default class ElectionsDB implements IElectionStore {
             return Promise.resolve(null)
         }
         return Promise.resolve(JSON.parse(JSON.stringify(election)))//Simple deep copy
+    }
+
+    async lockOwner(election_id: Uid, owner_id: Uid, _ctx: ILoggingContext, _trx: Transaction<Database>): Promise<boolean> {
+        return this.elections.some(election => election.election_id === election_id && election.owner_id === owner_id);
     }
 
     electionExistsByID(election_id: Uid, ctx: ILoggingContext): Promise<boolean | string>{

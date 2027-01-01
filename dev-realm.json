@@ -2419,6 +2419,22 @@
     "realmRoles" : [ "default-roles-star voting dev" ],
     "notBefore" : 0,
     "groups" : [ ]
+  }, {
+    "id" : "2f0a5f4e-6c0e-4a86-9d5b-0b8f0c6f1904",
+    "username" : "service-account-user-lookup",
+    "emailVerified" : false,
+    "createdTimestamp" : 1766750000000,
+    "enabled" : true,
+    "totp" : false,
+    "serviceAccountClientId" : "user-lookup",
+    "credentials" : [ ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "clientRoles" : {
+      "realm-management" : [ "view-users" ]
+    },
+    "notBefore" : 0,
+    "groups" : [ ]
   } ],
   "clientScopeMappings" : {
     "account" : [ {
@@ -2689,6 +2705,34 @@
         "jsonType.label" : "String"
       }
     } ],
+    "defaultClientScopes" : [ "web-origins", "acr", "profile", "roles", "email" ],
+    "optionalClientScopes" : [ "address", "phone", "offline_access", "microprofile-jwt" ]
+  }, {
+    "id" : "8c1d7a52-3b0e-4f57-a1c9-5d2e7b9a1904",
+    "clientId" : "user-lookup",
+    "name" : "User Lookup",
+    "description" : "Service account the backend uses to look up users. Holds only the view-users role.",
+    "surrogateAuthRequired" : false,
+    "enabled" : true,
+    "alwaysDisplayInConsole" : false,
+    "clientAuthenticatorType" : "client-secret",
+    "secret" : "DefaultUserLookupSecret",
+    "redirectUris" : [ ],
+    "webOrigins" : [ ],
+    "notBefore" : 0,
+    "bearerOnly" : false,
+    "consentRequired" : false,
+    "standardFlowEnabled" : false,
+    "implicitFlowEnabled" : false,
+    "directAccessGrantsEnabled" : false,
+    "serviceAccountsEnabled" : true,
+    "publicClient" : false,
+    "frontchannelLogout" : false,
+    "protocol" : "openid-connect",
+    "attributes" : { },
+    "authenticationFlowBindingOverrides" : { },
+    "fullScopeAllowed" : true,
+    "nodeReRegistrationTimeout" : -1,
     "defaultClientScopes" : [ "web-origins", "acr", "profile", "roles", "email" ],
     "optionalClientScopes" : [ "address", "phone", "offline_access", "microprofile-jwt" ]
   }, {

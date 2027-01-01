@@ -8,6 +8,7 @@ import { IElectionRequest } from "../../IRequest";
 import { Response, NextFunction } from 'express';
 import { innerDeleteAllBallotsForElectionID } from '../Ballot';
 import { validateEntitlements } from './entitlementUtils';
+import { scheduleFollowUpEmail } from '../FollowUp';
 
 const ElectionsModel = ServiceLocator.electionsDb();
 
@@ -51,6 +52,7 @@ const finalizeElection = async (req: IElectionRequest, res: Response, _next: Nex
     }
 
     await innerDeleteAllBallotsForElectionID(req);
+    await scheduleFollowUpEmail(updatedElection, req);
 
     res.json({ election: updatedElection })
 }
