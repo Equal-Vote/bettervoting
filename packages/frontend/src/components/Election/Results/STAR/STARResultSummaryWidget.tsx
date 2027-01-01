@@ -49,7 +49,8 @@ const STARResultSummaryWidget = ({ results, roundIndex, t }: {results: starResul
         votes: c.votesPreferredOver[finalists[1-i].id]
     }));
 
-    const equalSupportVotes = results.summaryData.nTallyVotes - pieData[0].votes - pieData[1].votes;
+    const preferenceVotes = pieData[0].votes + pieData[1].votes;
+    const equalSupportVotes = results.summaryData.nTallyVotes - preferenceVotes;
     const equalSupportPercentage = results.summaryData.nTallyVotes > 0 
         ? (equalSupportVotes / results.summaryData.nTallyVotes * 100).toFixed(1)
         : '0.0';
@@ -74,7 +75,13 @@ const STARResultSummaryWidget = ({ results, roundIndex, t }: {results: starResul
             </Widget>
             <Widget title={t('results.star.runoff_title')}>
                 {(t('results.star.runoff_description') as Array<string>).map( (s, i) => <p key={i}>{s}</p>)}
-                {pie ? 
+                {preferenceVotes === 0 ? (
+                    <Typography sx={{ my: 2 }}>
+                        {t('results.star.runoff_no_preference', {
+                            winner: finalists[0].name, runner_up: finalists[1].name,
+                        })}
+                    </Typography>
+                ) : pie ?
                     <>
                         <ResultsPieChart data={pieData} star runoff/>
                         <Typography variant="body2" sx={{ fontStyle: 'italic', textAlign: 'center', mt: 1 }}>
@@ -87,7 +94,7 @@ const STARResultSummaryWidget = ({ results, roundIndex, t }: {results: starResul
                     <Box sx={{ height: 50 }}/> {/*HACK to get the bar chart to be the same height as the pie chart*/}
                 </>
                 }
-                <ToggleButtonGroup
+                {preferenceVotes > 0 && <ToggleButtonGroup
                     value={pie}
                     exclusive
                     onChange={(event, value) => setPie(value)}
@@ -101,7 +108,7 @@ const STARResultSummaryWidget = ({ results, roundIndex, t }: {results: starResul
                     <ToggleButton value={true} sx={{height: 30}}>
                         <PieChartIcon sx={{transform: 'scale(.7)'}}/>
                     </ToggleButton>
-                </ToggleButtonGroup>
+                </ToggleButtonGroup>}
                 <STARExtraContext results={results} roundIndex={roundIndex}/>
             </Widget>
         </WidgetContainer>

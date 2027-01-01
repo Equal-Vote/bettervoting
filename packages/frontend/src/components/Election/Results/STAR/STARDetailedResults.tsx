@@ -68,9 +68,9 @@ const STARDetailedResults = () => {
               c.name,
               c.runoffVotes,
               formatPercent(c.runoffVotes / results.summaryData.nTallyVotes),
-              i == 2 ? '' : formatPercent(c.runoffVotes / finalistVotes),
+              i === 2 ? '' : finalistVotes ? formatPercent(c.runoffVotes / finalistVotes) : '—',
             ]),
-            [t('keyword.total'), results.summaryData.nTallyVotes, '100%', '100%'] 
+            [t('keyword.total'), results.summaryData.nTallyVotes, '100%', finalistVotes ? '100%' : '—']
             ]}/>
         </Widget>
       </WidgetContainer>

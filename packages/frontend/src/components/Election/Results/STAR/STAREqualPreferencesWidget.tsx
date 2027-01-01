@@ -4,7 +4,6 @@ import useRace from "~/components/RaceContextProvider";
 import ResultsBarChart from "../components/ResultsBarChart"
 import Widget from "../components/Widget"
 import useAnonymizedBallots from "~/components/AnonymizedBallotsContextProvider";
-import { getEntry } from "@equal-vote/star-vote-shared/domain_model/Util";
 import { candidate, starResults } from "@equal-vote/star-vote-shared/domain_model/ITabulators";
 
 // One "equal support" histogram per seat. Single-winner STAR has one roundResults
@@ -14,15 +13,18 @@ const STAREqualPreferencesWidget = () => {
     const {t} = useElection();
     const {results} = useRace();
     const {ballotsForRace} = useAnonymizedBallots();
-    const roundResults = (results as starResults).roundResults;
+    const { roundResults, summaryData } = results as starResults;
     const ballots = ballotsForRace();
 
     const countEqualPreferences = (frontRunners: [candidate, candidate]) => {
         const equalPreferences = new Array(6).fill(0);
         ballots.forEach(scores => {
-            // treat skipped candidates (null score) as 0, matching the tabulator
-            const topScores = frontRunners.map(c => getEntry(scores, c.id, 'candidate_id').score ?? 0);
-            if(topScores[0] == topScores[1]) equalPreferences[topScores[0]]++;
+            // As in Star.ts, a ballot scoring every choice equally abstains.
+            // A counted ballot can still give both finalists the same score.
+            if (scores.every(s => (s.score ?? 0) === (scores[0].score ?? 0))) return;
+            if (scores.some(s => s.score != null && (s.score < 0 || s.score > 5))) return;
+            const [left, right] = frontRunners.map(c => scores.find(s => s.candidate_id === c.id)?.score ?? 0);
+            if (left === right) equalPreferences[left]++;
         })
         return equalPreferences;
     }
@@ -31,17 +33,27 @@ const STAREqualPreferencesWidget = () => {
         {roundResults.map((round, r) => {
             const winner = round.winners[0];
             const runnerUp = round.runner_up[0];
+            const counts = runnerUp ? countEqualPreferences([winner, runnerUp]) : [];
+            const total = counts.reduce((sum, count) => sum + count, 0);
+            // Never present a distribution that disagrees with the runoff table.
+            const expected = runnerUp && summaryData.nTallyVotes
+                - winner.votesPreferredOver[runnerUp.id] - runnerUp.votesPreferredOver[winner.id];
             return <Box key={r} sx={{width: '100%'}}>
-                {roundResults.length > 1 && <>
-                    <Typography variant="h4">{t('results.star.seat_heading', {n: r + 1})}</Typography>
-                    {runnerUp && <Typography>{t('results.star.equal_preferences_pair', {winner: winner.name, runner_up: runnerUp.name})}</Typography>}
-                </>}
-                {runnerUp ?
-                    <ResultsBarChart data={countEqualPreferences([winner, runnerUp]).map((count, i) => ({name: `${i} ⭐`, count})).reverse()} xKey='count' percentage={true}/>
-                :
-                    // the last seat of a race with as many seats as candidates has no runoff: Star.ts seats the lone remaining candidate
+                {roundResults.length > 1 &&
+                    <Typography variant="h4">{t('results.star.seat_heading', {n: r + 1})}</Typography>}
+                {!runnerUp ? (
                     <Typography>{t('results.single_candidate_result', {name: winner.name})}</Typography>
-                }
+                ) : total !== expected ? (
+                    <Typography>{t('results.star.equal_preferences_unavailable')}</Typography>
+                ) : <>
+                    <Typography>{t('results.star.equal_preferences_pair', {
+                        winner: winner.name, runner_up: runnerUp.name, count: total,
+                    })}</Typography>
+                    {total > 0 && <ResultsBarChart
+                        data={counts.map((count, i) => ({name: `${i} ⭐`, count})).reverse()}
+                        xKey="count" percentage
+                    />}
+                </>}
             </Box>
         })}
     </Widget>
