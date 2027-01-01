@@ -130,7 +130,11 @@ export function IRV_STV(candidates: candidate[], votes: rawVote[], nWinners = 1,
                 winningCandidateVotes.forEach(vote => {
                     vote.weight = vote.weight.mul(fractionalSurplus).floor(5)
                 })
-                distributeVotes(remainingCandidates, candidateVoteLists, winningCandidateVotes, results, electionSettings)
+                // A candidate who had already reached the quota when this round began is elected too,
+                // even though their own surplus is not transferred until a later round. They take no
+                // more votes: the ballot passes over them to its next choice.
+                const stillNeedVotes = remainingCandidates.filter(c => (c.hareScores.at(-1) as typeof Fraction).compare(quota) < 0)
+                distributeVotes(stillNeedVotes, candidateVoteLists, winningCandidateVotes, results, electionSettings)
             }
             else {
                 // Reset candidate pool and remove elected candidates
