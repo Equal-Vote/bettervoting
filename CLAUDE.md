@@ -14,7 +14,7 @@ Before running `gh pr create`, stop and ask the user: "Before I open this PR —
 Put the answer verbatim under `## Human Summary`, first in the body, followed by the agent's own `## Summary`/`## Test plan` sections. This applies whether the session is interactive or unattended. If no human is available to answer, do not open the PR — stop and surface that you're blocked, rather than fabricating a note or skipping the requirement.
 
 **Draft PRs**
-PRs opened by an agent must be created as drafts (`gh pr create --draft`), so the user reviews it before it's visible to their dev lead. Only mark a PR ready for review (`gh pr ready`) when the user explicitly instructs it in that moment — never automatically, and never as a default follow-up to opening the draft. After opening a draft PR, tell the user it's a draft and theirs to review before it goes to their dev lead.
+PRs opened by an agent must be created as drafts (`gh pr create --draft`), so the user reviews it before anyone else is asked to. Only mark a PR ready for review (`gh pr ready`) when the user explicitly instructs it in that moment — never automatically, and never as a default follow-up to opening the draft. After opening a draft PR, tell the user it's a draft and theirs to review before anyone else is asked to.
 ## Notes on dependencies
 - The root `package.json` `overrides` for `qs` exists because Netlify's npm mirror lagged behind npmjs.org for a freshly published patch (`qs@6.15.2`, May 2026) and `npm ci` failed with `ETARGET`. Safe to remove once you can confirm Netlify deploys without it.
 

@@ -86,4 +86,4 @@ Write the bodies to files in the scratchpad, not in the repo.
 
 ## 5. Hand off
 
-Run `gh stack view` and give the user the PR links bottom to top. Say plainly that they're drafts and theirs to review before they go to their dev lead. Never run `gh pr ready` unless the user asks for it right then.
+Run `gh stack view` and give the user the PR links bottom to top. Say plainly that they're drafts and theirs to review before anyone else is asked to. Never run `gh pr ready` unless the user asks for it right then.
