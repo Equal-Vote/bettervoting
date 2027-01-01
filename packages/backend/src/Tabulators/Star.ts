@@ -10,7 +10,7 @@ export function Star(candidates: candidate[], votes: rawVote[], nWinners = 1, _e
     'score',
 		[
 			makeBoundsTest(0, 5),
-			makeAbstentionTest(true),
+			makeAbstentionTest(),
 		]
 	);
 
