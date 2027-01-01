@@ -13,7 +13,7 @@ It's worth knowing which one you're in, because most "can I still do this?" ques
 
 ## The short version
 
-| State | Can voters cast a ballot? | Can you edit the election? |
+| State | Can voters cast a ballot? | Can you edit the ballot and settings? |
 |:---|:---|:---|
 | **Draft** | Yes — but they're test ballots | Yes, anything |
 | **Finalized** | No | No |
@@ -23,7 +23,7 @@ It's worth knowing which one you're in, because most "can I still do this?" ques
 
 ## Draft
 
-This is where an election starts, and it's the only state where you can change things. Add and remove candidates, rename races, pick a voting method, set your dates, build your voter list — all of it is freely editable here.
+This is where an election starts. While it's a draft you can add or remove candidates, rename races, choose a voting method, set your dates and build a voter list.
 
 Draft is also **BetterVoting's test mode**. You can send your ballot link to yourself or a colleague and cast a ballot to see how it looks and works. Any emails BetterVoting sends during draft carry a warning saying the election is still in test mode.
 
@@ -49,7 +49,9 @@ None of this is a problem, it's just what "test mode" means here. Those settings
 
 ## Finalized
 
-Finalizing is how you say the election is ready. It does three things: locks the election against further edits, deletes the test ballots, and makes the election official.
+Finalizing locks the ballot and election settings, deletes test ballots and makes the election official.
+
+If the election already uses a voter list, you can [add voters after finalization](voter_limit_payments.md#adding-voters-after-finalization) even before a scheduled start. This also applies if you finalized for free.
 
 An election sits in **finalized** when it's official but **voting hasn't started yet** — you set a start time and that time is still in the future. Voters can't cast a ballot yet.
 
@@ -63,7 +65,7 @@ An election sits in **finalized** when it's official but **voting hasn't started
 
 The election is live and voters can cast real ballots. This is the only state where an ordinary vote counts.
 
-You still can't edit the election — that ended at finalize.
+Your ballot and election settings stay locked. You can still [add people to an existing voter list](voter_limit_payments.md#adding-voters-after-finalization) in **Manage Voters**.
 
 An election becomes open either when its start time arrives, or right away on finalizing if no start time was set.
 
