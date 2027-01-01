@@ -1,0 +1,67 @@
+name: Rubber Stamp
+
+# Invites anyone to approve a PR, in Slack, once it has the "rubber stamp" label and isn't a draft.
+#
+# pull_request_target gives PRs from forks access to the Slack token, so this workflow must never
+# check out or run the PR's code.
+on:
+  pull_request_target:
+    types: [labeled, ready_for_review]
+
+jobs:
+  post-to-slack:
+    if: >-
+      github.event.pull_request.state == 'open' &&
+      !github.event.pull_request.draft &&
+      contains(github.event.pull_request.labels.*.name, 'rubber stamp') &&
+      (github.event.action == 'ready_for_review' || github.event.label.name == 'rubber stamp')
+    runs-on: ubuntu-latest
+
+    permissions:
+      pull-requests: write
+
+    steps:
+      - name: Post to Slack and comment on the PR
+        uses: actions/github-script@v7
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          # Defaults to #_bettervoting. Set the variable to post somewhere else, such as when testing.
+          SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID || 'C01EBAT283H' }}
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const issue = { ...context.repo, issue_number: pr.number };
+
+            // The comment left below marks a PR that has already been posted
+            const comments = await github.paginate(github.rest.issues.listComments, { ...issue, per_page: 100 });
+            if (comments.some(c => c.user?.login === 'github-actions[bot]' && c.body.includes('<!-- rubber-stamp '))) {
+              console.log('Skipping: this PR has already been posted to Slack');
+              return;
+            }
+
+            // Anyone can choose a PR's title, so stop it from adding Slack mentions or links
+            const escape = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+            const response = await fetch('https://slack.com/api/chat.postMessage', {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${process.env.SLACK_BOT_TOKEN}`,
+                'Content-Type': 'application/json; charset=utf-8',
+              },
+              body: JSON.stringify({
+                channel: process.env.SLACK_CHANNEL_ID,
+                text: `:large_green_circle: *Rubber stamp wanted:* <${pr.html_url}|${escape(pr.title)}> by ${escape(pr.user.login)}\n`
+                  + `This one should be quick, and anyone can approve it. Have a look and hit Approve if it looks good!`,
+                unfurl_links: false,
+              }),
+            });
+            const slack = await response.json();
+            if (!slack.ok) throw new Error(`Slack couldn't post the message: ${slack.error}`);
+
+            // rubber-stamp-react.yml reads the channel and timestamp to find the message again
+            const link = `https://starvoting.slack.com/archives/${slack.channel}/p${slack.ts.replace('.', '')}`;
+            await github.rest.issues.createComment({
+              ...issue,
+              body: `🟢 [Posted to Slack](${link}), inviting anyone to approve this PR.\n\n`
+                + `<!-- rubber-stamp channel=${slack.channel} ts=${slack.ts} -->`,
+            });
