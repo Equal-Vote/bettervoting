@@ -10,4 +10,9 @@ export interface Imsg {
             enable: boolean
         }
     }
+    tracking_settings?: {
+        subscription_tracking?: {
+            enable: boolean
+        }
+    }
 };
