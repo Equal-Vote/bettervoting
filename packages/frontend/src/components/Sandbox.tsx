@@ -45,10 +45,18 @@ const Sandbox = () => {
     const [votingMethod, setVotingMethod] = useState<VotingMethod>('STAR')
     const [errorText, setErrorText] = useState('')
 
+    // Splits a delimited row into fields. Tabs take priority (spreadsheet paste),
+    // then commas, then any whitespace.
+    const splitFields = (row: string): string[] => {
+        if (row.includes('\t')) return row.split('\t').map(d => d.trim())
+        if (row.includes(',')) return row.split(',').map(d => d.trim())
+        return row.trim().split(/\s+/)
+    }
+
     const getResults = async () => {
-        const cvrRows = cvr.split("\n")
+        const cvrRows = cvr.split(/\r?\n/)
         const cvrSplit = [];
-        const parsedCandidates = candidates.split(",").filter(d => (d !== ' ' && d !== ''))
+        const parsedCandidates = splitFields(candidates.trim()).filter(d => d !== '')
         const nCandidates = parsedCandidates.length
 
         if (nCandidates < nWinners) {
@@ -86,7 +94,8 @@ const Sandbox = () => {
         cvrRows.forEach((row) => {
             if (row.trim() === '') return // a trailing newline is not a ballot
             const data = row.split(':')
-            const marks = (data.length == 2 ? data[1] : data[0]).split(/[\s,]+/).filter(d => d !== ' ' && d !== '')
+            // A blank field becomes 0, since Number('') is 0
+            const marks = splitFields(data.length == 2 ? data[1] : data[0])
             // Number, not parseInt, and the same conversion the validation uses:
             // parseInt('1e2') is 1 where Number is 100, so the two disagreeing
             // is how a validated mark becomes a different submitted mark.
@@ -123,7 +132,7 @@ const Sandbox = () => {
         setErrorText('')
         await makeRequest({
             cvr: cvrSplit,
-            candidates: candidates.split(","),
+            candidates: parsedCandidates,
             num_winners: nWinners,
             votingMethod: votingMethod,
         })
@@ -198,7 +207,7 @@ const Sandbox = () => {
                             multiline
                             type="text"
                             value={candidates}
-                            helperText="Comma seperated list of candidates"
+                            helperText="Comma or tab separated list of candidates"
                             onChange={(e) => setCandidates(e.target.value)}
                         />
                     </Grid>
@@ -213,7 +222,7 @@ const Sandbox = () => {
                             rows="5"
                             type="text"
                             value={cvr}
-                            helperText="Comma seperated scores, one ballot per line, optional 'x:' in front of ballot to indicate x number of that ballot"
+                            helperText="Comma or tab separated scores, one ballot per line (blank scores count as 0), optional 'x:' in front of ballot to indicate x number of that ballot"
                             onChange={(e) => setCvr(e.target.value)}
                         />
                         <FormHelperText error>
