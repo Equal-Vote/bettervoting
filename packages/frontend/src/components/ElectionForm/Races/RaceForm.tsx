@@ -15,6 +15,7 @@ import RaceDialog from './RaceDialog';
 import { Candidate } from '@equal-vote/star-vote-shared/domain_model/Candidate';
 import { Race as iRace } from '@equal-vote/star-vote-shared/domain_model/Race';
 import { getImage, postImage } from '../Candidates/PhotoUtil';
+import { usePhotoUploadError } from '../Candidates/usePhotoUploadError';
 
 interface RaceFormProps {
     raceIndex?: number,
@@ -22,6 +23,14 @@ interface RaceFormProps {
     onConfirm?: (race: iRace) => void,
     onCancel?: () => void,
     dialogOpen?: boolean,
+}
+
+// The slice of useEditRace() that the inner form sections need.
+type InnerRaceFormProps = Pick<ReturnType<typeof useEditRace>, 'setErrors' | 'errors' | 'editedRace' | 'applyRaceUpdate'> & {
+    open?: boolean,
+    // The wizard has no write-in option: its "Publish Now" makes an ownerless election, and
+    // write-ins need an owner to approve them. Write-ins are set up in the full editor.
+    allowWriteIns?: boolean,
 }
 
 export const RACE_FORM_GAP = 0;
@@ -55,7 +64,7 @@ export default function RaceForm({
                 </RaceDialog>
             }
             {styling == 'Wizard' && <>
-                <InnerRaceForm {...editRace}/>
+                <InnerRaceForm {...editRace} allowWriteIns={false}/>
                 <Box sx={{ mt: 3, display: "flex", flexDirection: "row", justifyContent: "flex-end", gap: 1 }}>
                     <PrimaryButton onClick={() => editRace.validateRace() && onConfirm(editRace.editedRace)}>Next</PrimaryButton>
                 </Box>
@@ -64,9 +73,8 @@ export default function RaceForm({
     )
 }
 
-type InnerRaceFormProps = Pick<ReturnType<typeof useEditRace>, 'setErrors' | 'errors' | 'editedRace' | 'applyRaceUpdate'> & { open?: boolean };
-
-const InnerRaceForm = ({setErrors, errors, editedRace, applyRaceUpdate, open=true}: InnerRaceFormProps) => {
+const InnerRaceForm = ({setErrors, errors, editedRace, applyRaceUpdate, open=true, allowWriteIns=true}: InnerRaceFormProps) => {
+    const onUploadError = usePhotoUploadError();
     const flags = useFeatureFlags();
     const { election, t } = useElection()
     const isDisabled = election.state !== 'draft';
@@ -196,11 +204,13 @@ const InnerRaceForm = ({setErrors, errors, editedRace, applyRaceUpdate, open=tru
             parts.pop(); // drop extension
             names.push(parts.join('.'))
 
-            promises.push(getImage(URL.createObjectURL(f)).then(img => postImage(img)))
+            promises.push(getImage(URL.createObjectURL(f)).then(img => postImage(img, onUploadError)))
         }
 
-        // get photos
-        const photos = (await Promise.all(promises)).map(res => res.photo_filename);
+        // get photos; if the server refused any of them, don't add photo-less candidates
+        const responses = await Promise.all(promises);
+        if (responses.some(res => !res)) return;
+        const photos = responses.map(res => res.photo_filename);
 
         // create candidates
         const existingIds = new Set(editedRace.candidates.map(c => c.candidate_id));
@@ -258,7 +268,7 @@ const InnerRaceForm = ({setErrors, errors, editedRace, applyRaceUpdate, open=tru
                     </SortableList.Item>
                 )}
             />
-            {election.state == 'draft' && !editedRace.enable_write_in && <Box>
+            {allowWriteIns && election.state == 'draft' && !editedRace.enable_write_in && <Box>
                 <UtilityButton
                     onClick={() => applyRaceUpdate((race) => { race.enable_write_in = true; })}
                     sx={{ml: 1}}

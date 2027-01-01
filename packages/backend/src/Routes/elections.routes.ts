@@ -13,6 +13,8 @@ import {
     editElection,
     editElectionRoles,
     finalizeElection,
+    createCheckoutSession,
+    confirmCheckoutSession,
     getElectionHistory,
     getElectionResults,
     getElections,
@@ -79,6 +81,10 @@ electionsRouter.get('/Election/:id', asyncHandler(returnElection));
  *           ID reveals are publicly visible. Ballot-related events are
  *           truncated to the UTC day and counts are reported on a milestone
  *           ladder; no voter IDs, ballot IDs, or vote contents are returned.
+ *           Admin-initiated events may carry an `audit_note`: the optional
+ *           explanation the admin entered when taking the action.
+ *       403:
+ *         description: Election was created before the audit-log cutoff date and the caller is not one of its admins (canEditElection), so the log is not public
  *       404:
  *         description: Election has not been finalized
  */
@@ -522,6 +528,17 @@ electionsRouter.delete('/Election/:id', asyncHandler(deleteElection))
  *           type: string
  *         required: true
  *         description: The election ID
+ *     requestBody:
+ *      content:
+ *        application/json:
+ *          schema:
+ *            type: object
+ *            properties:
+ *                expected_update_date:
+ *                  type: string
+ *                audit_note:
+ *                  type: string
+ *                  description: Optional explanation shown in the public audit log (max 1000 characters)
  *     responses:
  *       200:
  *         description: Election finalized
@@ -536,6 +553,112 @@ electionsRouter.delete('/Election/:id', asyncHandler(deleteElection))
  *       404:
  *         description: Election not found */
 electionsRouter.post('/Election/:id/finalize',asyncHandler(finalizeElection))
+
+/**
+ * @swagger
+ * /Election/{id}/CheckoutSession:
+ *   post:
+ *     summary: Start a Stripe Checkout Session to buy entitlements (e.g. voter-limit blocks) for an election
+ *     tags: [Elections]
+ *     security:
+ *      - ApiKeyAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The election ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               line_items:
+ *                 type: array
+ *                 description: The itemized cart; each line must exactly match the product catalog's pricing
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     entitlement_type:
+ *                       type: string
+ *                       example: voter_limit
+ *                     quantity:
+ *                       type: integer
+ *                       example: 3
+ *                       description: Number of units (e.g. voter blocks)
+ *                     unit_entitlement:
+ *                       type: integer
+ *                       description: Entitlement each unit grants (e.g. voters per block)
+ *                       example: 200
+ *                     unit_amount:
+ *                       type: integer
+ *                       description: Price per unit in cents
+ *                       example: 1000
+ *               entitlements:
+ *                 type: object
+ *                 description: The election's entitlements the cart was priced against. If given and they've since changed, the request is rejected with 409
+ *                 properties:
+ *                   voter_limit:
+ *                     type: integer
+ *                     example: 100
+ *     responses:
+ *       200:
+ *         description: The hosted Stripe Checkout URL to redirect to
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 url:
+ *                   type: string
+ *       400:
+ *         description: The cart is empty or doesn't match the catalog
+ *       401:
+ *         description: Not signed in, or can't edit this election
+ *       409:
+ *         description: An earlier payment is still being processed, another checkout is being started, or the election's entitlements have changed */
+electionsRouter.post('/Election/:id/CheckoutSession', asyncHandler(createCheckoutSession))
+
+/**
+ * @swagger
+ * /Election/{id}/CheckoutSession/{session_id}/confirm:
+ *   post:
+ *     summary: Ask Stripe whether a checkout was paid and, if so, grant it without waiting on the webhook
+ *     tags: [Elections]
+ *     security:
+ *      - ApiKeyAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The election ID
+ *       - in: path
+ *         name: session_id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The Stripe Checkout Session ID, from the success URL
+ *     responses:
+ *       200:
+ *         description: The transaction's status afterwards
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   enum: [pending, complete, expired]
+ *       401:
+ *         description: Not signed in, or can't edit this election
+ *       404:
+ *         description: No checkout with this session ID for this election */
+electionsRouter.post('/Election/:id/CheckoutSession/:session_id/confirm', asyncHandler(confirmCheckoutSession))
 
 /** 
  * @swagger
@@ -560,6 +683,9 @@ electionsRouter.post('/Election/:id/finalize',asyncHandler(finalizeElection))
  *            properties:
  *                public_results:
  *                  type: boolean
+ *                audit_note:
+ *                  type: string
+ *                  description: Optional explanation shown in the public audit log (max 1000 characters)
  *     responses:
  *       200:
  *         description: Public results set
@@ -590,6 +716,17 @@ electionsRouter.post('/Election/:id/setPublicResults',asyncHandler(setPublicResu
  *           type: string
  *         required: true
  *         description: The election ID
+ *     requestBody:
+ *      content:
+ *        application/json:
+ *          schema:
+ *            type: object
+ *            properties:
+ *                expected_update_date:
+ *                  type: string
+ *                audit_note:
+ *                  type: string
+ *                  description: Optional explanation shown in the public audit log (max 1000 characters)
  *     responses:
  *       200:
  *         description: Election archived
@@ -631,6 +768,9 @@ electionsRouter.post('/Election/:id/archive', asyncHandler(archiveElection))
  *             type: boolean
  *             description: True if reopening a closed election; false if closing an open election
  *             required: true
+ *            audit_note:
+ *             type: string
+ *             description: Optional explanation shown in the public audit log (max 1000 characters)
  *     responses:
  *       200:
  *         description: Election state changed
@@ -665,6 +805,10 @@ electionsRouter.post('/Election/:id/setOpenState', asyncHandler(setOpenState))
  *     responses:
  *       200:
  *         description: Invitations sent
+ *       401:
+ *         description: Not signed in, or no permission to send emails for this election
+ *       403:
+ *         description: Signed in, but the account's email is not verified
  *       404:
  *         description: Election not found */
 electionsRouter.post('/Election/:id/sendEmails', asyncHandler(sendEmailsController))

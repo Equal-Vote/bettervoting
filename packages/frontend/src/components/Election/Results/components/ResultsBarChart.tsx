@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bar, Cell, ComposedChart, LabelList, Legend, Line, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { Bar, Cell, ComposedChart, LabelList, Legend, Line, Rectangle, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { CHART_COLORS, formatPercent, truncName } from "~/components/util";
 
 
@@ -25,7 +25,12 @@ interface ResultsBarChartProps {
   height?: number;
   maxBarSize?: number;
   maxCandidates?: number;
+  // Data key of a reference value (e.g. the previous round's score) to draw as a faded "shadow"
+  // bar behind each bar. Rows without a value for this key get no shadow.
+  shadowKey?: string;
 }
+
+const SHADOW_OPACITY = 0.2;
 
 export default function ResultsBarChart({
   data,
@@ -40,6 +45,7 @@ export default function ResultsBarChart({
   majorityOffset = false,
   maxBarSize = undefined,
   maxCandidates = 10,
+  shadowKey = undefined,
 }: ResultsBarChartProps) {
 const [rawNumbers, setRawNumbers] = useState(false);   
   const rawData = data;
@@ -56,7 +62,7 @@ const [rawNumbers, setRawNumbers] = useState(false);
       ...d,
       // NOTE: It's best practice to have a space after the emojis like the star, but we're not doing it in this case it creates a change of a line break on the space
       //       &nbsp; would be ideal but htlm isn't supported as an input for 
-      name: truncName(((i < stars || d['star']) ? "⭐" : "") + d["name"], 40),
+      name: truncName(((i < stars || d['star']) ? "⭐ " : "") + d["name"], 40),
       // hack to get smaller values to allign different from larger ones
       left: (percentage && !rawNumbers)
         ? formatPercent(d[xKey] / percentDenominator)
@@ -143,6 +149,27 @@ const [rawNumbers, setRawNumbers] = useState(false);
     }>
       <ComposedChart data={data} barCategoryGap={5} layout="vertical">
         <XAxis hide axisLine={false} type="number" />
+        {shadowKey && <>
+          {/* Bars that share a category (Y) axis split each row between them, so the shadow gets its own
+              hidden Y axis to overlap the main bar at full height. It shares the main X axis, so both
+              bars use the same scale. Rendered first so it sits behind the main bar. */}
+          <YAxis hide dataKey="name" type="category" yAxisId="shadow" />
+          <Bar
+            dataKey={shadowKey}
+            yAxisId="shadow"
+            legendType="none"
+            isAnimationActive={false}
+            shape={(props) => <Rectangle {...props} />}
+          >
+            {data.map((entry, index) => (
+              <Cell
+                key={`shadow-cell-${index}`}
+                fill={colors[index % colors.length]}
+                fillOpacity={SHADOW_OPACITY}
+              />
+            ))}
+          </Bar>
+        </>}
         <YAxis
           dataKey="name"
           type="category"
@@ -159,6 +186,11 @@ const [rawNumbers, setRawNumbers] = useState(false);
           unit="votes"
           legendType="none"
           style={{overflow: 'visible'}}
+          // Recharts drops zero-width bars from its rectangle list unless a custom shape is given,
+          // and it animates bars by list index. Without this, when a bar drops to 0 (e.g. an
+          // earlier winner in later STAR-PR rounds) every bar below it slides up a row instead of
+          // just changing width. Rectangle renders nothing at zero width, so this looks the same.
+          shape={(props) => <Rectangle {...props} />}
         >
           {/* corresponds to mui md size */}
           {/* also this won't dynamically adjust with resizing the screen  */}
