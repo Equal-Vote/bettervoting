@@ -22,7 +22,8 @@ const STARResultDetailedStepsWidget = ({ results, rounds, t }: {results: starRes
             if(typeof log === 'string'){
                 group.push(log);
             }else{
-                group.push(t(log['key'], log));
+                // Translation formats arrays in place. Keep the original names for other views.
+                group.push(t(log['key'], { ...log }));
                 if(topLogs.includes(log['key'])){
                     logGroups.push(group);
                     group = [];

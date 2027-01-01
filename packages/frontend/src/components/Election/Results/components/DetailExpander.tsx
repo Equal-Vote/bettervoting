@@ -16,13 +16,17 @@ import STARResultDetailedStepsWidget from "../STAR/STARResultDetailedStepsWidget
 import STAREqualPreferencesWidget from "../STAR/STAREqualPreferencesWidget";
 
 
+// Sandbox already has the ballots. Saved elections keep their lazy, collapsed default.
+export const ExpandRaceDetailsByDefault = React.createContext(false);
+
 interface DetailExpanderProps {
   children: ReactNode[] | ReactNode;
   level?: number;
 }
 
 const DetailExpander = ({ children, level = 0 }: DetailExpanderProps) => {
-  const [viewDetails, setViewDetails] = useState(false);
+  const expandDetails = React.useContext(ExpandRaceDetailsByDefault);
+  const [viewDetails, setViewDetails] = useState(level === 0 && expandDetails);
   const boxRef = useRef<HTMLDivElement>(null);
   const {ballots, fetchBallots} = useAnonymizedBallots();
   const [selector, setSelector] = useState(0);
