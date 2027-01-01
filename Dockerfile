@@ -32,6 +32,7 @@ ENV \
 
 COPY --chown=node:node . /usr/src/app/
 
+RUN sed -i 's/\r$//' replace.sh
 RUN npm run build -ws
 
 ####################

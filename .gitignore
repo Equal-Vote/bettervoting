@@ -10,11 +10,13 @@
 **/.DS_Store
 .pre-commit-config.yaml
 .idea
-.gitattributes
 .claude/**
 !.claude/skills/
 !.claude/skills/**
 .playwright-mcp/**
+.kind-tools/
+.kind-upstream/
+.kind-local/
 
 # Generated build artifacts
 packages/backend/src/OpenApi/swagger.json

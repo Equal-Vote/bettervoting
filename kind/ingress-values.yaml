@@ -1,0 +1,21 @@
+controller:
+  replicaCount: 1
+  topologySpreadConstraints: []
+  nodeSelector:
+    ingress-ready: "true"
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      effect: NoSchedule
+  hostPort:
+    enabled: true
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  service:
+    type: ClusterIP
+    externalTrafficPolicy: null
+  metrics:
+    serviceMonitor:
+      enabled: false
