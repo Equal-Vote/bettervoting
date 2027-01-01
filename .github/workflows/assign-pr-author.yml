@@ -1,0 +1,23 @@
+name: Assign PR to its author
+
+# pull_request_target gives PRs from forks a token that can set the assignee.
+# It also runs with write access, so never check out or run the PR's code here.
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  assign:
+    if: github.event.pull_request.user.type != 'Bot' && !github.event.pull_request.assignee
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assign the author
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: gh api --silent "repos/$REPO/issues/$PR/assignees" -f "assignees[]=$AUTHOR"
