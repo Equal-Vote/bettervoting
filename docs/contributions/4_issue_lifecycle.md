@@ -26,7 +26,7 @@ If you'd like to work independently, or hand an issue to an AI agent, start with
 | :-- | :-- |
 | **Inbox** | New, and waiting for the project manager to look at it. Please don't start on these yet. |
 | **To Do** | Approved and ready for anyone to pick up. |
-| **In Progress** | Someone is working on it. Draft pull requests belong here. |
+| **In Progress** | Approved, and someone is working on it. |
 | **In Review** | A pull request is open and ready for review. |
 | **Done** | Finished. Cards are archived after about two weeks. |
 
@@ -34,7 +34,7 @@ Each piece of work gets one card: the issue if there is one, otherwise the pull 
 
 Some moves are automatic:
 
- * New issues in the bettervoting repo go to **Inbox**.
+ * New issues in the bettervoting repo go to **Inbox**, and so do new pull requests that don't close an issue. Both need approval, so if you're planning something big, check before you build it.
  * Linking a pull request to an issue moves the issue to **In Progress**.
  * Closing an issue, or merging or closing a pull request, moves its card to **Done**.
  * Moving an issue to **Done** closes it.
