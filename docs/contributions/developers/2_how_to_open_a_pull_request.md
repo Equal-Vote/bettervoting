@@ -80,6 +80,31 @@ Some examples of good PR titles would be:
 
    - This is very important when making changes that are not just edits to text content like documentation or a challenge description. Examples of changes that need local testing include JavaScript, CSS, or HTML which could change the functionality or layout of a page.
 
+## Rubber stamp PRs
+
+Some PRs are simple enough that anyone on the team can approve them. To ask for a quick approval, add the `rubber stamp` label to your PR, either while opening it or later. This posts a message in the [#_bettervoting slack channel](https://starvoting.slack.com/archives/C01EBAT283H) inviting anyone to approve it.
+
+- If your PR is a draft, the message waits until you mark it as ready for review.
+- Each PR is only posted once, even if the label is removed and added again.
+- Only people with triage access or higher can add labels. If you can't, ask for the label in a comment on your PR or in the slack channel.
+
+**When to use it**
+
+A PR is suitable if a reviewer can confirm it's safe in about five minutes, just from the diff, without knowing that part of the code.
+
+| Suitable | Not suitable |
+| :------- | :----------- |
+| Typos, docs and copy changes | Database migrations |
+| Small styling fixes | Login or permissions |
+| Small, obvious bug fixes | Vote counting |
+| | Payments |
+| | Deployment or workflow changes |
+| | New dependencies |
+
+**Approving one**
+
+Anyone can approve a rubber stamp PR. If the diff isn't as simple as it should be, leave a comment instead of approving. Once the PR is approved, its slack message gets a ✅. That only means it's approved: merging is a separate step.
+
 ## Feedback on pull requests
 
 > :tada: Congratulations on making a PR and thanks a lot for taking the time to contribute.
