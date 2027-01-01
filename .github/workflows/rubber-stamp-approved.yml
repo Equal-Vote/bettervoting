@@ -1,0 +1,16 @@
+name: Rubber Stamp Approved
+
+# Reviews of PRs from forks can't use secrets, so this only succeeds when a PR is approved.
+# That triggers rubber-stamp-react.yml, which can use them.
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  approved:
+    if: github.event.review.state == 'approved'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Approved"
