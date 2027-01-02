@@ -60,10 +60,12 @@ const VoterAuth = () => {
 
   const isAuthorized = voterAuth?.authorized_voter
   const missingEmail = voterAuth?.required === "Email Validation Required"
+
   // Signed in, but the account's email address was never verified (must match the backend's
   // EMAIL_VERIFICATION_REQUIRED in voterRollUtils.ts).
   const unverifiedEmail = voterAuth?.required === "Email Verification Required"
-  const missingVoterID = voterAuth?.required === "Voter ID Required"
+  const missingVoterID = voterAuth?.required === "Voter ID Required for closed elections"
+
 
   return (
     <Box sx={{ p: 1, flexGrow: 1 }}>
