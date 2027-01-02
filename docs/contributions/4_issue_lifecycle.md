@@ -56,13 +56,15 @@ Team members can [create an issue](https://github.com/Equal-Vote/bettervoting/is
 
 ## Approval
 
-Arend is the project manager, and reviews the Inbox. Each issue is either approved and moved to **To Do**, or taken off the board. An issue that's taken off the board can stay open, and new activity on it may bring it back to the Inbox.
+Arend is the project manager, and reviews the Inbox. An approved issue moves to **To Do**. An approved pull request moves to **In Progress** if it's a draft, or **In Review** if it's ready. Anything else is taken off the board, or closed. An issue that's taken off the board can stay open.
 
 If an issue is waiting on another issue, set the "blocked by" relationship on it.
 
 ## Pull requests
 
-When your pull request is ready for review, move its card to **In Review**. See the [pull request guide](https://docs.bettervoting.com/contributions/developers/2_how_to_open_a_pull_request.html) for how to open one.
+When your pull request is ready for review, move its card to **In Review**, unless it's still in the **Inbox**. See the [pull request guide](https://docs.bettervoting.com/contributions/developers/2_how_to_open_a_pull_request.html) for how to open one.
+
+The assignee is whoever is doing the work, so a pull request stays assigned to its author. To ask someone for a review, request them as a reviewer instead of assigning them. The card shows both.
 
 Everyone is welcome to review pull requests.
 
