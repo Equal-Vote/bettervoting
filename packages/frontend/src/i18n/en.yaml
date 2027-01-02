@@ -925,6 +925,12 @@ archived_warning:
     Unable to cast ballot: This {{election}} has been archived and is no longer accepting votes.
     Please contact your Election Administrator if you need assistance.
 
+already_voted_warning:
+  title: You've Already Voted
+  description: >
+    Your {{ballot}} was submitted, and this {{election}} doesn't allow changes after that.
+    You can still look at the {{candidates}} below, but you can't vote again.
+
 editable_ballots:
   edit_vote: Update Vote
 

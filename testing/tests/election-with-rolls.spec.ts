@@ -240,6 +240,7 @@ test.describe('Add Voters', () => {
         // The ballot says whose it is and offers a way out. "Not you?" forgets
         // the voter ID and goes back to the election page.
         await expect(page.getByText('Voting with your voter ID.')).toBeVisible();
+        await expect(page.getByText("You've Already Voted")).toHaveCount(0);
         // Visiting the election page with no ID in the URL must not forget the
         // voter: it used to blank the cookie, and the open ballot was then refused.
         await page.goto(`/${electionId}`);
@@ -278,6 +279,11 @@ test.describe('Add Voters', () => {
         await expect(page.getByRole('link', { name: 'Vote', exact: true })).not.toBeVisible();
         await expect(page.getByRole('heading', { name: 'Ballot Submitted' })).toBeVisible();
         await expect(page.getByRole('link', { name: 'View Results' })).toBeVisible();
+        // Opening the ballot directly says so too, and still shows the candidates.
+        await page.goto(`/${electionId}/vote`);
+        await expect(page.getByText("You've Already Voted")).toBeVisible();
+        await expect(page.getByText('Candidate 1', { exact: true })).toBeVisible();
+        await page.goto(`/${electionId}`);
         await page.getByRole('button', { name: 'Clear' }).click();
         await page.getByLabel('Voter ID').fill(voterIds[1]);
         await page.getByRole('button', { name: 'Submit' }).click();

@@ -86,7 +86,7 @@ function shuffle<T>(array: T[]): T[] {
 
 const VotePage = () => {
   const flags = useFeatureFlags();
-  const { precinctFilteredElection: election, voterAuth } = useElection()
+  const { precinctFilteredElection: election, voterAuth, refreshElection } = useElection()
   const authSession = useAuthSession()
   const makePages = ():IPage[] => {
     // generate ballot pages
@@ -242,6 +242,8 @@ const VotePage = () => {
     if (!(await postBallot({ ballot }))) {
       return
     }
+    // voterAuth still says the voter hasn't voted, and would if they pressed Back from the thanks page
+    refreshElection()
     navigate(`/${id}/thanks`)
   }
 
@@ -290,6 +292,10 @@ const VotePage = () => {
         state="archived"
         title="archived_warning.title"
         description="archived_warning.description"/>
+      {voterAuth?.has_voted && !election.settings.ballot_updates && election.state !== 'archived' &&
+        <ElectionStateWarning
+          title="already_voted_warning.title"
+          description="already_voted_warning.description"/>}
       {voterIdRequired && voterAuth?.authorized_voter &&
         <VotingAs t={t} email={rollData?.electionRollEntry?.email} onNotMe={notMe} />}
       <BallotContext.Provider value={{
