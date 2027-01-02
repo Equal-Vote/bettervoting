@@ -42,6 +42,9 @@ interface HeadCell {
   label: string;
   numeric: boolean;
   isDate?: boolean;
+  // Sort this column by the row's own value for this key (a number) instead of by the
+  // text the cell displays.
+  sortKey?: string;
   filterType?: 'search' | 'groups';
   filterGroups?: {
     [key: string]: boolean
@@ -158,7 +161,7 @@ const headCellPool = {
     id: 'precinct',
     numeric: false,
     disablePadding: false,
-    label: 'Precinct',
+    label: 'Voter Group',
     filterType: 'search',
     formatter: a => a || '',
   },
@@ -284,12 +287,22 @@ const headCellPool = {
     filterType: 'search',
     formatter: (_, event, t) => describeHistoryEvent(event, t),
   },
+  history_note: {
+    id: 'history_note',
+    numeric: false,
+    disablePadding: false,
+    // The optional explanation the admin entered when taking the action
+    label: 'Explanation',
+    filterType: 'search',
+    formatter: (_, event) => ('audit_note' in event && event.audit_note) || '',
+  },
   history_when: {
     id: 'history_when',
     numeric: false,
     disablePadding: false,
-    // Deliberately not isDate: the formatted value is already lexicographically
-    // sortable, which keeps the ordering correct in every locale.
+    // Day-only and exact times don't sort against each other as text, so sort by the
+    // event's position in the server's chronological list (see ElectionHistoryView).
+    sortKey: 'position',
     label: 'When (UTC)',
     filterType: 'search',
     formatter: (_, event) => formatHistoryTimestamp(event),
@@ -298,6 +311,9 @@ const headCellPool = {
 
 interface EnhancedTableProps {
   title: string,
+  // Don't show the title above the table (the page already has it as a heading); it
+  // still names the table for screen readers.
+  hideTitle?: boolean,
   headKeys: HeadKey[]
   data: any[] // we'll use a formatter to convert it to TableData
   voteCounts?: NumberObject,
@@ -376,6 +392,21 @@ function stableSort<T>(array: readonly T[], comparator: (a: T, b: T) => number) 
 
 // type filterTypes = 'search' | 'groups' | null
 
+function searchableText(item: any): string {
+  // if it's not a string, assume it's a ReactNode and strip away the noise
+  return typeof item === 'string' ? item : item.props.children[0]
+}
+
+// Substring search buries exact hits (e.g. "10@x.com" among "110@x.com", "210@x.com", ...), so these get pinned to the top
+function isExactMatch<T>(row: T, headCells: HeadCell[], filters: any[]) {
+  if (headCells.length != filters.length) return false;
+  return headCells.some((col, colInd) =>
+    col.filterType === 'search' &&
+    filters[colInd] != '' &&
+    searchableText(row[col.id]).toLowerCase() === filters[colInd].toLowerCase()
+  )
+}
+
 function filterData<T>(array: readonly T[], headCells: HeadCell[], filters: any[]) {
   // when tweaking the headKeys the filters and headCells can sometimes be temporarily mismatched
   if (headCells.length != filters.length) return array;
@@ -384,10 +415,7 @@ function filterData<T>(array: readonly T[], headCells: HeadCell[], filters: any[
       if (!col.filterType) return true
       if (col.filterType === 'search') {
         if (filters[colInd] == '') return true
-        let item = row[col.id];
-        // if it's not a string, assume it's a ReactNode and strip away the noise
-        if(typeof item !== 'string') item = row[col.id].props.children[0]
-        return item.toLowerCase().includes(filters[colInd].toLowerCase())
+        return searchableText(row[col.id]).toLowerCase().includes(filters[colInd].toLowerCase())
       }
       if (col.filterType === 'groups') {
         return filters[colInd][row[col.id]]
@@ -588,13 +616,27 @@ export default function EnhancedTable(props: EnhancedTableProps) {
 
 
   const visibleRows = useMemo(
-    () =>
-      stableSort(filteredRows, getComparator(order, orderBy, headCellPool[orderBy].isDate === true)).slice(
+    () => {
+      const sortKey = headCellPool[orderBy].sortKey;
+      const sortedRows = sortKey
+        ? [...(filteredRows as { raw: Record<string, number> }[])].sort((a, b) => (order === 'desc' ? -1 : 1) * (a.raw[sortKey] - b.raw[sortKey]))
+        : stableSort(filteredRows, getComparator(order, orderBy, headCellPool[orderBy].isDate === true));
+      const isSearching = headCells.some((col, colInd) => col.filterType === 'search' && filters[colInd]);
+      let orderedRows = sortedRows;
+      if (isSearching) {
+        const exactRows = [];
+        const otherRows = [];
+        sortedRows.forEach(row => (isExactMatch(row, headCells, filters) ? exactRows : otherRows).push(row));
+        orderedRows = [...exactRows, ...otherRows];
+      }
+      return orderedRows.slice(
         page * rowsPerPage,
         page * rowsPerPage + rowsPerPage,
-      ),
-    [order, orderBy, page, rowsPerPage, filteredRows],
+      );
+    },
+    [order, orderBy, page, rowsPerPage, filteredRows, filters],
   );
+
 
 
   return (
@@ -602,11 +644,12 @@ export default function EnhancedTable(props: EnhancedTableProps) {
       <Box sx={{ pt: 2, width: '100%', display: "flex", justifyContent: "center", alignItems: "center", flexDirection: "column" }}>
         {props.isPending && <Typography align='center' variant="h3" component="h2"> {props.pendingMessage} </Typography>}
         {!props.isPending && <Paper elevation={8} sx={{ width: '100%', mb: 2 }}>
-          <EnhancedTableToolbar numSelected={selected.length} tableTitle={props.title} />
+          {!props.hideTitle && <EnhancedTableToolbar numSelected={selected.length} tableTitle={props.title} />}
           <TableContainer>
             <Table
               sx={{ minWidth: 750 }}
-              aria-labelledby="tableTitle"
+              aria-labelledby={props.hideTitle ? undefined : 'tableTitle'}
+              aria-label={props.hideTitle ? props.title : undefined}
               size={dense ? 'small' : 'medium'}
             >
               <EnhancedTableHead
@@ -622,7 +665,10 @@ export default function EnhancedTable(props: EnhancedTableProps) {
                   <TableRow>
                     <TableCell colSpan={headCells.length} align="center" sx={{ py: 4 }}>
                       <Typography variant="body1" color="text.secondary">
-                        {props.emptyContent}
+                        {/* Rows exist but none are visible, so the filters hid them all */}
+                        {props.data?.length > 0
+                          ? t('table.no_filter_matches')
+                          : props.emptyContent}
                       </Typography>
                     </TableCell>
                   </TableRow>

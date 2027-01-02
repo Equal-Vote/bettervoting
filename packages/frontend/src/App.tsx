@@ -1,11 +1,10 @@
-import { useEffect } from 'react'
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import { ThemeContextProvider } from './theme'
 import Header from './components/Header'
 import Election from './components/Election/Election'
 import Sandbox from './components/Sandbox'
 import LandingPage from './components/LandingPage'
-import { Box, CssBaseline, Typography } from '@mui/material'
+import { Box, CssBaseline } from '@mui/material'
 import { SnackbarContextProvider } from './components/SnackbarContext'
 import Footer from './components/Footer'
 import { ConfirmDialogProvider } from './components/ConfirmationDialogProvider'
@@ -20,11 +19,12 @@ import ComposeContextProviders from './components/ComposeContextProviders'
 import './i18n/i18n'
 import UploadElections from './components/UploadElections'
 import Redirect from './components/Redirect'
+import FeedbackButton from './components/FeedbackButton'
+import { FEEDBACK_URL } from './components/util'
 import PublicArchive from './components/Elections/PublicArchive'
 import NameMatchingTester from './components/NameMatchingTester'
 import StyleGuide from './components/StyleGuide'
 import ScrollToTop from './hooks/scrollToTop'
-import QueryTool from './components/Elections/QueryTool'
 
 const App = () => {
   return (
@@ -47,11 +47,13 @@ const App = () => {
             }}>
             <Routes>
               <Route path='/' element={<LandingPage />} />
-              {/*creating a new route for feedback page while still loading the landing page*/}
               <Route path='/new_election' element={<LandingPage />} /> 
                 <Route path='/new-election' element={<Redirect href='/new_election'/>} /> 
                 <Route path='/newelection' element={<Redirect href='/new_election'/>} /> 
-              <Route path='/feedback' element={<LandingPage />} />   
+              <Route path='/features' element={<LandingPage />} /> 
+              {/* Feedback lives in Fider, a separate app. Direct navigation redirects
+                  in place; the nav menu opens it in a new tab via openFeedback(). */}
+              <Route path='/feedback' element={<Redirect href={FEEDBACK_URL}/>} />
               <Route path='/about' element={<About />} />
               <Route path='/invitations' element={<ElectionInvitations />} />
               <Route path='/manage' element={<ElectionsYouManage />} />
@@ -85,12 +87,11 @@ const App = () => {
               <Route path='/style_guide' element={<StyleGuide/>} />
                 <Route path='/style-guide' element={<Redirect href='/style_guide'/>} /> 
                 <Route path='/styleguide' element={<Redirect href='/style_guide'/>} /> 
-              <Route path='/query_tool' element={<QueryTool />} />
-                <Route path='/query-tool' element={<Redirect href='/query_tool'/>} /> 
-                <Route path='/querytool' element={<Redirect href='/query_tool'/>} /> 
+              {/* /query_tool (components/Elections/QueryTool) is disabled until it can sit behind sysadmin auth, see #976 */}
             </Routes>
           </Box>
           <Footer />
+          <FeedbackButton />
         </Box>
       </ComposeContextProviders>
     </Router>

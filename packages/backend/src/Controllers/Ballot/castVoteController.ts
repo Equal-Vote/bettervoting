@@ -1,12 +1,11 @@
 import { Election } from "@equal-vote/star-vote-shared/domain_model/Election";
-import { ElectionRoll } from "@equal-vote/star-vote-shared/domain_model/ElectionRoll";
-import { Ballot, ballotValidation, NewBallot, OrderedNewBallot, RaceCandidateOrder } from '@equal-vote/star-vote-shared/domain_model/Ballot';
+import { Ballot, ballotValidation, NewBallot, OrderedNewBallot, RaceCandidateOrder, BallotSubmitType } from '@equal-vote/star-vote-shared/domain_model/Ballot';
+import { allowsSubmitType } from '@equal-vote/star-vote-shared/domain_model/ElectionSettings';
 import ServiceLocator from "../../ServiceLocator";
 import Logger from "../../Services/Logging/Logger";
 import { BadRequest, Conflict, InternalServerError, Unauthorized } from "@curveball/http-errors";
 import { ILoggingContext } from "../../Services/Logging/ILogger";
 import { randomUUID } from "crypto";
-import { Uid } from "@equal-vote/star-vote-shared/domain_model/Uid";
 import { Receipt } from "../../Services/Email/EmailTemplates"
 import { getOrCreateElectionRoll, checkForMissingAuthenticationData, getVoterAuthorization } from "../Roll/voterRollUtils"
 import { innerGetGlobalElectionStats } from "../Election";
@@ -16,9 +15,11 @@ import { io } from "../../socketHandler";
 import { Server } from "socket.io";
 import { expectPermission } from "../controllerUtils";
 import { permissions } from "@equal-vote/star-vote-shared/domain_model/permissions";
-import { OrderedVote } from "@equal-vote/star-vote-shared/domain_model/Vote";
-import { Score } from "@equal-vote/star-vote-shared/domain_model/Score";
+import { OrderedVoteFormatError, orderedVotesToVotes } from "@equal-vote/star-vote-shared/domain_model/OrderedVoteCodec";
 import { makeUniqueID, ID_LENGTHS, ID_PREFIXES } from "@equal-vote/star-vote-shared/utils/makeID";
+import { getErrorMessage } from '../../errorUtils';
+import { getVerifiedEmail } from "../verifiedEmail";
+import { parseAuditNote } from '../auditNote';
 
 const ElectionsModel = ServiceLocator.electionsDb();
 const BallotModel = ServiceLocator.ballotsDb();
@@ -28,18 +29,23 @@ const EmailService = ServiceLocator.emailService();
 const AccountService = ServiceLocator.accountService();
 
 
-// NOTE: discord isn't implemented yet, but that's the plan for the future
-type BallotSubmitType = 'submitted_via_browser' | 'submitted_via_admin' | 'submitted_via_discord';
-
 const castVoteEventQueue = "castVoteEvent";
 
-async function makeBallotEvent(req: IElectionRequest, targetElection: Election, inputBallot: NewBallot, submitType: BallotSubmitType, voter_id?: string, adminUsername?: string){
+// auditNote: the admin's optional explanation for an upload. Stamped on every
+// ballot the request submits; the public audit log reports the batch once.
+async function makeBallotEvent(req: IElectionRequest, targetElection: Election, inputBallot: NewBallot, submitType: BallotSubmitType, voter_id?: string, adminUsername?: string, auditNote: string | null = null){
     inputBallot.election_id = targetElection.election_id;
     let roll = null;
     // skip voter roll & validation steps while in draft mode
     // TODO: we may be able to shortcut further for elections that don't require authentication
     //       ^ that could be huge when creating elections from a set of ballots
     if(targetElection.state !== 'draft' && req.election.ballot_source !== 'prior_election') {
+        // The election decides which channels its ballots may arrive by. Drafts and
+        // prior-election archives are exempt along with the rest of this block.
+        if (!allowsSubmitType(targetElection.settings, submitType)) {
+            throw new BadRequest(`Ballot submission type '${submitType}' is not allowed for this election`);
+        }
+
         const missingAuthData = checkForMissingAuthenticationData(req, targetElection, req, voter_id)
         if (missingAuthData !== null) {
             throw new Unauthorized(missingAuthData);
@@ -68,20 +74,22 @@ async function makeBallotEvent(req: IElectionRequest, targetElection: Election, 
     // TODO: move to db trigger
     inputBallot.date_submitted = Date.now();
     inputBallot.status = 'submitted';
-    if (inputBallot.history == null){
-        inputBallot.history = [];
-    }
     // preserve the ballot id if it's already provided from prior election
     let updatableBallot;
     if (targetElection.settings.ballot_updates && targetElection.state !== 'draft') {
         try {
             updatableBallot = await BallotModel.getBallotByVoterID(roll!.voter_id, inputBallot.election_id, req);
-        } catch(e: any) {
+        } catch(e: unknown) {
             const msg = "Error searching for prior ballot";
             Logger.error(req, msg, e);
             throw new InternalServerError(msg);
         }
     }
+    // History is server-authoritative too: the public audit log derives
+    // "admin uploaded ballots" events from `submitted_via_admin` entries in it, so
+    // whatever the client sent is discarded. A new ballot starts empty; an update
+    // continues from the stored ballot's history, not the client's copy.
+    inputBallot.history = updatableBallot ? [...(updatableBallot.history ?? [])] : [];
     if (updatableBallot) {
         inputBallot.ballot_id = updatableBallot.ballot_id;
     } else if(!inputBallot.ballot_id || targetElection.ballot_source != 'prior_election') {
@@ -95,6 +103,7 @@ async function makeBallotEvent(req: IElectionRequest, targetElection: Election, 
         action_type: submitType,
         actor: roll===null ? '' : roll.voter_id ,
         timestamp:inputBallot.date_submitted,
+        ...(submitType === 'submitted_via_admin' && auditNote ? { audit_note: auditNote } : {}),
     });
 
     if (roll != null){
@@ -118,37 +127,26 @@ async function makeBallotEvent(req: IElectionRequest, targetElection: Election, 
         requestId: req.contextId ? req.contextId : randomUUID(),
         inputBallot: inputBallot as Ballot,
         roll: roll || undefined,
-        userEmail: undefined,
+        userEmail: undefined as string | undefined,
         isBallotUpdate: !!updatableBallot,
+        // The version this update was built from; the store refuses to replace any other.
+        expected_ballot_update_date: updatableBallot ? String(updatableBallot.update_date) : undefined,
     }
 }
 
 const mapOrderedNewBallot = (ballot: OrderedNewBallot, raceOrder: RaceCandidateOrder[]): NewBallot => {
-    let subBallot: any = {...ballot};
-    delete subBallot.orderedVotes;
-    if(ballot.orderedVotes.length != raceOrder.length){
-        throw new BadRequest(`Ballot contains different number of races than race_order: ${ballot.orderedVotes.length} != ${raceOrder.length}`)
-    }
-    return {
-        ...subBallot,
-        votes: ballot.orderedVotes.map((vote: OrderedVote, i) => {
-            // +2 accounts for overvote_rank and has_duplicate_rank
-            if(vote.length != raceOrder[i].candidate_id_order.length+2){
-                throw new BadRequest(`Race ${i} contains different number of candidates than race_order: ${vote.length} != ${raceOrder[i].candidate_id_order.length+2}`)
-            }
-            return {
-                race_id: raceOrder[i].race_id,
-                scores: vote.slice(0, -2).map((s, j) => ({
-                    candidate_id: raceOrder[i].candidate_id_order[j],
-                    score: s
-                } as Score)),
-                overvote_rank: vote.at(-2),
-                has_duplicate_rank: vote.at(-1) == 1,
-            }
-        })
+    const {orderedVotes, ...subBallot} = ballot;
+    try {
+        return {
+            ...subBallot,
+            votes: orderedVotesToVotes(orderedVotes, raceOrder)
+        }
+    } catch (err: unknown) {
+        if (err instanceof OrderedVoteFormatError) throw new BadRequest(err.message);
+        throw err;
     }
 }
-async function uploadBallotsController(req: IElectionRequest, res: Response, next: NextFunction) {
+async function uploadBallotsController(req: IElectionRequest, res: Response, _next: NextFunction) {
     Logger.info(req, "Upload Ballots Controller");
 
     expectPermission(req.user_auth.roles, permissions.canUploadBallots);
@@ -161,8 +159,9 @@ async function uploadBallotsController(req: IElectionRequest, res: Response, nex
         Logger.info(req, errMsg);
         throw new BadRequest(errMsg);
     }
- 
-    let events = await Promise.all(
+    const auditNote = parseAuditNote(req);
+
+    const events = await Promise.all(
         req.body.ballots.map(({ballot, voter_id} : {ballot: OrderedNewBallot, voter_id: string}) =>
             makeBallotEvent(
                 req,
@@ -172,7 +171,8 @@ async function uploadBallotsController(req: IElectionRequest, res: Response, nex
                 ),
                 'submitted_via_admin',
                 voter_id,
-                req.user?.username // Pass admin username for audit trail
+                req.user?.username, // Pass admin username for audit trail
+                auditNote
             ).catch((err) => ({
                 error: err,
                 ballot: ballot
@@ -180,7 +180,7 @@ async function uploadBallotsController(req: IElectionRequest, res: Response, nex
         )
     );
 
-    let output = events.map((event, i) => ({
+    const output = events.map((event, i) => ({
         voter_id: req.body.ballots[i].voter_id,
         success: !('error' in event),
         message: ('error' in event)? event.error : 'Success'
@@ -198,19 +198,20 @@ async function uploadBallotsController(req: IElectionRequest, res: Response, nex
                 `Admin submits a ballot for prior election`
             )
         } else {
-            const validEvents = events.filter((event: any) => !('error' in event)) as CastVoteEvent[];
+            const validEvents = events.filter((event) => !('error' in event)) as CastVoteEvent[];
             const successfullySavedEvents: CastVoteEvent[] = [];
             for (const event of validEvents) {
                 const ctx = Logger.createContext(event.requestId);
                 try {
                     await ServiceLocator.castVoteStore().submitBallotEvent(event, ctx);
                     successfullySavedEvents.push(event);
-                } catch (e: any) {
-                    Logger.error(req, `Could not upload ballot for ${event.roll?.voter_id || event.inputBallot.user_id || 'unknown'}: ${e.message}`);
+                } catch (e: unknown) {
+                    const message = getErrorMessage(e);
+                    Logger.error(req, `Could not upload ballot for ${event.roll?.voter_id || event.inputBallot.user_id || 'unknown'}: ${message}`);
                     const index = events.indexOf(event);
                     if (index !== -1) {
                         output[index].success = false;
-                        output[index].message = e.message;
+                        output[index].message = message;
                     }
                 }
             }
@@ -218,9 +219,9 @@ async function uploadBallotsController(req: IElectionRequest, res: Response, nex
                 await (await EventQueue).publishBatch(castVoteEventQueue, successfullySavedEvents);
             }
         }
-    }catch(err: any){
+    }catch(err: unknown){
         const msg = `Could not upload ballots`;
-        Logger.error(req, `${msg}: ${err.message}`);
+        Logger.error(req, `${msg}: ${getErrorMessage(err)}`);
         throw new InternalServerError(msg)
     }
 
@@ -232,7 +233,7 @@ async function uploadBallotsController(req: IElectionRequest, res: Response, nex
     Logger.debug(req, "CastVoteController done, saved event to store");
 };
 
-async function castVoteController(req: IElectionRequest, res: Response, next: NextFunction) {
+async function castVoteController(req: IElectionRequest, res: Response, _next: NextFunction) {
     Logger.info(req, "Cast Vote Controller");
 
     const targetElection = req.election;
@@ -247,20 +248,28 @@ async function castVoteController(req: IElectionRequest, res: Response, next: Ne
         throw new BadRequest("Election is not open");
     }
 
-    let event = await makeBallotEvent(req, targetElection, req.body.ballot, 'submitted_via_browser')
+    // A vote that arrives with a token signed by the election's auth_key comes from the
+    // integration holding that key. It counts as an integration ballot on an election that
+    // lists that channel; elsewhere it stays a browser ballot, as it was before channels existed.
+    const submitType: BallotSubmitType =
+        req.signed_by_election_key && allowsSubmitType(targetElection.settings, 'submitted_via_integration')
+            ? 'submitted_via_integration'
+            : 'submitted_via_browser';
+    const event = await makeBallotEvent(req, targetElection, req.body.ballot, submitType)
 
-    event.userEmail = event.roll?.email ?? AccountService.extractUserFromRequest(req)?.email ?? req.body.receiptEmail;
+    event.userEmail = receiptRecipient(req, targetElection, event.roll?.email);
 
     const ctx = Logger.createContext(event.requestId);
     try {
         await ServiceLocator.castVoteStore().submitBallotEvent(event, ctx);
-    } catch (e: any) {
-        if (e.message === "ALREADY_VOTED") {
+    } catch (e: unknown) {
+        const message = getErrorMessage(e);
+        if (message === "ALREADY_VOTED") {
             Logger.info(req, "Ballot Rejected. User has already voted.");
             throw new BadRequest("User has already voted");
         }
-        if (e.message === "CONCURRENT_BALLOT_UPDATE_DETECTED" || e.message === "CONCURRENT_ROLL_EDIT_DETECTED") {
-            Logger.info(req, `Ballot Rejected: ${e.message}`);
+        if (message === "CONCURRENT_BALLOT_UPDATE_DETECTED" || message === "CONCURRENT_ROLL_EDIT_DETECTED") {
+            Logger.info(req, `Ballot Rejected: ${message}`);
             throw new Conflict("Concurrent edit detected, please retry.");
         }
         throw e;
@@ -283,6 +292,19 @@ async function castVoteController(req: IElectionRequest, res: Response, next: Ne
 };
 
 
+// Who gets the receipt email. The server never mails an address the caller typed in
+// (the old `receiptEmail` body field let anyone make us email arbitrary people). It uses:
+//  - the roll's email on a closed election, where an election official entered it; or
+//  - the verified email of the voter's own BetterVoting account.
+// On open elections the roll's email is whatever identity the request presented, which on
+// an auth_key election is signed by the election's creator, so it is not used.
+function receiptRecipient(req: IElectionRequest, election: Election, rollEmail: string | undefined): string | undefined {
+    if (election.settings.voter_access === 'closed' && rollEmail) return rollEmail;
+    // Read the account from the id_token directly: on auth_key elections req.user is the
+    // election-key identity, not the BetterVoting account.
+    return getVerifiedEmail(AccountService.extractUserFromRequest(req)) ?? undefined;
+}
+
 async function handleCastVoteEvent(job: { id: string; data: CastVoteEvent; }):Promise<void> {
     const event = job.data;
     const ctx = Logger.createContext(event.requestId);
@@ -301,7 +323,7 @@ async function handleCastVoteEvent(job: { id: string; data: CastVoteEvent; }):Pr
     }
 }
 
-function assertVoterMayVote(voterAuthorization:any, election: Election, ctx:ILoggingContext ): void{
+function assertVoterMayVote(voterAuthorization: ReturnType<typeof getVoterAuthorization>, election: Election, ctx:ILoggingContext ): void{
     Logger.debug(ctx, "assert voter may vote");
     if (voterAuthorization.authorized_voter === false){
         throw new Unauthorized("User not authorized to vote");

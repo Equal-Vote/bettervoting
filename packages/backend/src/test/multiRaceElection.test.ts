@@ -1,5 +1,4 @@
-require("dotenv").config();
-const request = require("supertest");
+import 'dotenv/config';
 
 import { Election, electionValidation } from "@equal-vote/star-vote-shared/domain_model/Election";
 import testInputs from "./testInputs";
@@ -13,7 +12,7 @@ afterEach(() => {
 });
 
 describe("Multi Race Election", () => {
-  var electionRes: Election;
+  let electionRes: Election;
   test("responds with 200 status", async () => {
     const response = await th.createElection(
       testInputs.MultiRaceElection,

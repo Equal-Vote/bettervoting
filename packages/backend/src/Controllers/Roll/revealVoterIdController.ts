@@ -6,6 +6,8 @@ import { BadRequest } from "@curveball/http-errors";
 import { IElectionRequest } from "../../IRequest";
 import { Response, NextFunction } from 'express';
 import { logSafeHash } from "../../Services/Logging/logSafeHash";
+import { parseAuditNote } from "../auditNote";
+import { updateRollWithRetry } from "./rollHistoryUtils";
 
 const ElectionRollModel = ServiceLocator.electionRollDb();
 
@@ -22,13 +24,16 @@ const className = "VoterRolls.Controllers";
  * This should only be used in emergency situations where an admin needs
  * to send a unique voting URL to a voter.
  */
-const revealVoterIdByEmail = async (req: IElectionRequest, res: Response, next: NextFunction) => {
+const revealVoterIdByEmail = async (req: IElectionRequest, res: Response, _next: NextFunction) => {
     const electionId = req.election.election_id;
     const email = req.body.email;
 
     if (!email || typeof email !== 'string') {
         throw new BadRequest('Email address is required');
     }
+    // Optional explanation, shown next to the reveal in the public audit log.
+    // Parsed before the lookup so a bad note is rejected without touching the roll.
+    const auditNote = parseAuditNote(req);
 
     // Reveal endpoint is only available when voter IDs are redacted
     const redactVoterIds = req.election.settings?.invitation === 'email';
@@ -43,36 +48,45 @@ const revealVoterIdByEmail = async (req: IElectionRequest, res: Response, next: 
     // PROMINENT LOGGING - This action should be highly visible in logs
     Logger.error(req, `BREAK GLASS ACTION - ${className}.revealVoterIdByEmail - Election: ${electionId}, Email: ${logSafeHash(email)}, Actor: ${logSafeHash(actor)}`);
 
-    const electionRoll = await ElectionRollModel.getRollsByElectionID(electionId, req);
-    if (!electionRoll) {
-        const msg = `Election roll for ${electionId} not found`;
-        Logger.info(req, msg);
-        throw new BadRequest(msg);
-    }
-
-    // Find the roll entry by email
-    const rollEntry = electionRoll.find(roll => roll.email?.toLowerCase() === email.toLowerCase());
+    // Look the voter up directly rather than fetching the whole roll and scanning it
+    // in memory -- this is a single-voter lookup, and on a large election the full
+    // fetch was tens of MB to find one row.
+    const rollEntry = await ElectionRollModel.getByElectionIdAndEmail(electionId, email, req);
     if (!rollEntry) {
         const msg = `No voter found with email ${logSafeHash(email)}`;
         Logger.info(req, msg);
         throw new BadRequest(msg);
     }
 
-    // Log the action in the roll entry history
-    rollEntry.history = rollEntry.history || [];
-    rollEntry.history.push({
+    // Record the reveal in the roll entry's history BEFORE disclosing anything.
+    // The write is optimistic-concurrency checked and retried from a fresh read
+    // if another writer (roll state change, invite send, the voter casting a
+    // ballot) got there first; if it still cannot be made durable the request
+    // fails and the voter ID is never returned. There must be no path on which
+    // an admin learns a voter ID without the public audit log recording it.
+    const revealAction = {
         action_type: '🚨 VOTER_ID_REVEALED',
         actor: actor,
         timestamp: Date.now(),
-    });
+        ...(auditNote ? { audit_note: auditNote } : {}),
+    };
+    const logged = await updateRollWithRetry(
+        electionId,
+        rollEntry.voter_id,
+        (roll) => {
+            roll.history = roll.history || [];
+            roll.history.push(revealAction);
+        },
+        req,
+        '🚨 VOTER_ID_REVEALED',
+        rollEntry,
+    );
 
-    await ElectionRollModel.update(rollEntry, req, '🚨 VOTER_ID_REVEALED');
-
-    Logger.error(req, `BREAK GLASS COMPLETED - ${className}.revealVoterIdByEmail - Election: ${electionId}, VoterID: ${logSafeHash(rollEntry.voter_id)}, Email: ${logSafeHash(email)}`);
+    Logger.error(req, `BREAK GLASS COMPLETED - ${className}.revealVoterIdByEmail - Election: ${electionId}, VoterID: ${logSafeHash(logged.voter_id)}, Email: ${logSafeHash(email)}`);
 
     res.json({
-        voter_id: rollEntry.voter_id,
-        email: rollEntry.email,
+        voter_id: logged.voter_id,
+        email: logged.email,
         warning: 'This action has been logged in the audit trail'
     });
 }

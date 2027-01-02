@@ -2,6 +2,7 @@ import ServiceLocator from '../../ServiceLocator';
 import Logger from '../../Services/Logging/Logger';
 import { permissions } from '@equal-vote/star-vote-shared/domain_model/permissions';
 import { expectPermission, expectUpdateDate } from "../controllerUtils";
+import { parseAuditNote } from "../auditNote";
 import { BadRequest, InternalServerError } from "@curveball/http-errors";
 import { Election } from '@equal-vote/star-vote-shared/domain_model/Election';
 import { IElectionRequest } from "../../IRequest";
@@ -11,7 +12,7 @@ const ElectionsModel = ServiceLocator.electionsDb();
 
 const className = "election.Controllers";
 
-const setOpenState = async (req: IElectionRequest, res: Response, next: NextFunction) => {
+const setOpenState = async (req: IElectionRequest, res: Response, _next: NextFunction) => {
     Logger.info(req, `${className}.archive ${req.election.election_id}`);
     expectPermission(req.user_auth.roles, permissions.canEditElectionState)
 
@@ -38,7 +39,7 @@ const setOpenState = async (req: IElectionRequest, res: Response, next: NextFunc
     }
 
     const expected_update_date = expectUpdateDate(req);
-    const updatedElection = await ElectionsModel.updateElection(req.election, req, "Open or close election", expected_update_date);
+    const updatedElection = await ElectionsModel.updateElection(req.election, req, "Open or close election", expected_update_date, parseAuditNote(req));
     if (!updatedElection) {
         const failMsg = `Failed to set election state to ${election.state}`;
         Logger.info(req, failMsg);

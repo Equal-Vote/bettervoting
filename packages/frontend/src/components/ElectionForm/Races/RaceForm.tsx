@@ -1,4 +1,4 @@
-import React, { MouseEventHandler, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CandidateForm from "../Candidates/CandidateForm";
 import TextField from "@mui/material/TextField";
 import Typography from '@mui/material/Typography';
@@ -6,21 +6,31 @@ import { Box, FormHelperText, Stack } from "@mui/material";
 import { useLocalState } from '../../util';
 import useFeatureFlags from '../../FeatureFlagContextProvider';
 import { SortableList } from '~/components/DragAndDrop';
-import { makeDefaultRace, RaceErrors, useEditRace } from './useEditRace';
+import { RaceErrors, useEditRace } from './useEditRace';
 import { makeUniqueIDSync, ID_PREFIXES, ID_LENGTHS, NOTA_ID, makeWriteInCandidateId, isWriteInCandidate } from '@equal-vote/star-vote-shared/utils/makeID';
 import VotingMethodSelector from './VotingMethodSelector';
 import useElection from '~/components/ElectionContextProvider';
-import { SecondaryButton, PrimaryButton, FileDropBox, LinkButton, Tip, UtilityButton } from '~/components/styles';
+import { PrimaryButton, FileDropBox, Tip, UtilityButton } from '~/components/styles';
 import RaceDialog from './RaceDialog';
 import { Candidate } from '@equal-vote/star-vote-shared/domain_model/Candidate';
+import { Race as iRace } from '@equal-vote/star-vote-shared/domain_model/Race';
 import { getImage, postImage } from '../Candidates/PhotoUtil';
+import { usePhotoUploadError } from '../Candidates/usePhotoUploadError';
 
 interface RaceFormProps {
     raceIndex?: number,
     styling: 'Wizard' | 'Dialog',
-    onConfirm?: Function,
-    onCancel?: Function,
+    onConfirm?: (race: iRace) => void,
+    onCancel?: () => void,
     dialogOpen?: boolean,
+}
+
+// The slice of useEditRace() that the inner form sections need.
+type InnerRaceFormProps = Pick<ReturnType<typeof useEditRace>, 'setErrors' | 'errors' | 'editedRace' | 'applyRaceUpdate'> & {
+    open?: boolean,
+    // The wizard has no write-in option: its "Publish Now" makes an ownerless election, and
+    // write-ins need an owner to approve them. Write-ins are set up in the full editor.
+    allowWriteIns?: boolean,
 }
 
 export const RACE_FORM_GAP = 0;
@@ -54,7 +64,7 @@ export default function RaceForm({
                 </RaceDialog>
             }
             {styling == 'Wizard' && <>
-                <InnerRaceForm {...editRace}/>
+                <InnerRaceForm {...editRace} allowWriteIns={false}/>
                 <Box sx={{ mt: 3, display: "flex", flexDirection: "row", justifyContent: "flex-end", gap: 1 }}>
                     <PrimaryButton onClick={() => editRace.validateRace() && onConfirm(editRace.editedRace)}>Next</PrimaryButton>
                 </Box>
@@ -63,23 +73,31 @@ export default function RaceForm({
     )
 }
 
-const InnerRaceForm = ({setErrors, errors, editedRace, applyRaceUpdate, open=true}) => {
+const InnerRaceForm = ({setErrors, errors, editedRace, applyRaceUpdate, open=true, allowWriteIns=true}: InnerRaceFormProps) => {
+    const onUploadError = usePhotoUploadError();
     const flags = useFeatureFlags();
     const { election, t } = useElection()
     const isDisabled = election.state !== 'draft';
 
     const inputRefs = useRef([]);
+    // The empty "new candidate" slot's id is also its React key, so keep it stable until
+    // that slot is actually used. Otherwise any edit to another candidate (e.g. the name
+    // flushed on blur when you click into this slot) remounts the slot and drops the focus.
+    const newCandidateIdRef = useRef<string | null>(null);
     const ephemeralCandidates = useMemo(() => {
         // Get all existing candidate IDs
         const existingIds = new Set(editedRace.candidates.map(c => c.candidate_id));
 
         const hasCollision = (id: string) => existingIds.has(id);
 
-        const newId = makeUniqueIDSync(
-            ID_PREFIXES.CANDIDATE,
-            ID_LENGTHS.CANDIDATE,
-            hasCollision
-        );
+        if (newCandidateIdRef.current === null || hasCollision(newCandidateIdRef.current)) {
+            newCandidateIdRef.current = makeUniqueIDSync(
+                ID_PREFIXES.CANDIDATE,
+                ID_LENGTHS.CANDIDATE,
+                hasCollision
+            );
+        }
+        const newId = newCandidateIdRef.current;
 
         return [
             ...editedRace.candidates.filter(c => c.candidate_id !== NOTA_ID),
@@ -157,26 +175,6 @@ const InnerRaceForm = ({setErrors, errors, editedRace, applyRaceUpdate, open=tru
         }
     }, [ephemeralCandidates.length, applyRaceUpdate]);
 
-    const Precincts = () => <>
-        <TextField
-            id={`race-precincts`}
-            name="precincts"
-            label="Precincts"
-            disabled={isDisabled}
-            fullWidth
-            multiline
-            type="text"
-            value={editedRace.precincts ? editedRace.precincts.join('\n') : ''}
-            sx={{
-                m: 1,
-                boxShadow: 2,
-            }}
-            onChange={(e) => applyRaceUpdate(race => {
-                race.precincts = e.target.value ? e.target.value.split('\n') : undefined;
-            })}
-        />
-    </>
-
     const candidateItems = election.state === 'draft' ? ephemeralCandidates : editedRace.candidates;
 
     // Write-in and NOTA are listed below the new candidate in the ephemeral list (write-in first)
@@ -202,15 +200,17 @@ const InnerRaceForm = ({setErrors, errors, editedRace, applyRaceUpdate, open=tru
         for(let i = 0; i < e.dataTransfer.files.length; i++){ 
             const f = e.dataTransfer.files[i];
 
-            const parts = f.name.split('\.');
+            const parts = f.name.split('.');
             parts.pop(); // drop extension
             names.push(parts.join('.'))
 
-            promises.push(getImage(URL.createObjectURL(f)).then(img => postImage(img)))
+            promises.push(getImage(URL.createObjectURL(f)).then(img => postImage(img, onUploadError)))
         }
 
-        // get photos
-        const photos = (await Promise.all(promises)).map(res => res.photo_filename);
+        // get photos; if the server refused any of them, don't add photo-less candidates
+        const responses = await Promise.all(promises);
+        if (responses.some(res => !res)) return;
+        const photos = responses.map(res => res.photo_filename);
 
         // create candidates
         const existingIds = new Set(editedRace.candidates.map(c => c.candidate_id));
@@ -268,7 +268,7 @@ const InnerRaceForm = ({setErrors, errors, editedRace, applyRaceUpdate, open=tru
                     </SortableList.Item>
                 )}
             />
-            {election.state == 'draft' && !editedRace.enable_write_in && <Box>
+            {allowWriteIns && election.state == 'draft' && !editedRace.enable_write_in && <Box>
                 <UtilityButton
                     onClick={() => applyRaceUpdate((race) => { race.enable_write_in = true; })}
                     sx={{ml: 1}}
@@ -281,7 +281,7 @@ const InnerRaceForm = ({setErrors, errors, editedRace, applyRaceUpdate, open=tru
                     candidate_id: NOTA_ID,
                     candidate_name: 'None of the Above',
                 }, newCandidateIndex)}} sx={{ml: 1}}>
-                    + Add "None of the Above"
+                    {'+ Add "None of the Above"'}
                 </UtilityButton>
                 <Tip name='nota'/>
             </Box>}
@@ -296,7 +296,7 @@ const InnerRaceForm = ({setErrors, errors, editedRace, applyRaceUpdate, open=tru
     </Box>
 }
 
-const TitleAndDescription = ({setErrors, errors, editedRace, applyRaceUpdate, open}) => {
+const TitleAndDescription = ({setErrors, errors, editedRace, applyRaceUpdate, open}: InnerRaceFormProps) => {
     const [showDescription, setShowDescription] = useState(!!editedRace.description);
     const { election, t } = useElection()
     const isDisabled = election.state !== 'draft';

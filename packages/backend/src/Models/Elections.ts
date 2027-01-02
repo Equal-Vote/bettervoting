@@ -5,9 +5,10 @@ import Logger from '../Services/Logging/Logger';
 import { Kysely, sql } from 'kysely'
 import { Election, electionValidation } from '@equal-vote/star-vote-shared/domain_model/Election';
 import { sharedConfig } from '@equal-vote/star-vote-shared/config';
-import { IElectionStore } from './IElectionStore';
+import { ElectionVersionRow, IElectionStore } from './IElectionStore';
 import { Conflict, InternalServerError } from '@curveball/http-errors';
 import { BadRequest } from "@curveball/http-errors";
+import { hasErrorCode } from '../errorUtils';
 
 const tableName = 'electionDB';
 
@@ -16,8 +17,8 @@ interface IVoteCount{
     v: number;
 }
 
-const dneCatcher = (error: any) => {
-    if(error.code == '42P01'){
+const dneCatcher = (error: unknown) => {
+    if(hasErrorCode(error, '42P01')){
         throw new InternalServerError(`${error} \n\n----------------------\n\nTables weren't created. Perhaps you need to run the migrate command? Try running the following...\n\n  npm run build -w @equal-vote/star-vote-backend\n  npm run migrate:latest -w @equal-vote/star-vote-backend\n\n\n`)
     }
     throw error;
@@ -33,7 +34,7 @@ export default class ElectionsDB implements IElectionStore {
     }
 
     async init(): Promise<ElectionsDB> {
-        var appInitContext = Logger.createContext("appInit");
+        const appInitContext = Logger.createContext("appInit");
         Logger.debug(appInitContext, "-> ElectionsDB.init")
         return this;
     }
@@ -43,11 +44,12 @@ export default class ElectionsDB implements IElectionStore {
         return this._postgresClient.schema.dropTable(tableName).execute()
     }
 
-    createElection(election: Election, ctx: ILoggingContext, reason: string): Promise<Election> {
+    createElection(election: Election, ctx: ILoggingContext, _reason: string): Promise<Election> {
         Logger.debug(ctx, `${tableName}.createElection`, election);
-        election.update_date = Date.now().toString()// Use now() because it doesn't change with time zone 
+        election.update_date = Date.now().toString()// Use now() because it doesn't change with time zone
         election.head = true
         election.create_date = new Date().toISOString()
+        election.audit_note = null
 
         const newElection = this._postgresClient
             .insertInto(tableName)
@@ -57,8 +59,11 @@ export default class ElectionsDB implements IElectionStore {
         return newElection
     }
 
-    async updateElection(election: Election, ctx: ILoggingContext, reason: string, expected_update_date: string): Promise<Election> {
+    async updateElection(election: Election, ctx: ILoggingContext, reason: string, expected_update_date: string, audit_note: string | null = null): Promise<Election> {
         Logger.debug(ctx, `${tableName}.updateElection`);
+        // Always overwrite: the incoming object is usually the previous head row,
+        // which may still carry the note from the action that produced it.
+        election.audit_note = audit_note
         const validationFailure = electionValidation(election);
         if (validationFailure) {
             Logger.error(ctx, validationFailure);
@@ -105,7 +110,7 @@ export default class ElectionsDB implements IElectionStore {
             .execute()
 
         // // Filter for settings.voter_access = open
-        return openElections.filter((election: Election, index: any, array: any) => {
+        return openElections.filter((election: Election, _index: number, _array: Election[]) => {
             return election.settings.voter_access == 'open';
         });
     }
@@ -202,6 +207,19 @@ export default class ElectionsDB implements IElectionStore {
     }
 
 
+    // Every version of the election, oldest first, for the public audit log —
+    // state transitions are read by walking the list.
+    getElectionVersions(election_id: Uid, ctx: ILoggingContext): Promise<ElectionVersionRow[]> {
+        Logger.debug(ctx, `${tableName}.getElectionVersions ${election_id}`);
+
+        return this._postgresClient
+            .selectFrom(tableName)
+            .where('election_id', '=', election_id)
+            .select(['state', 'settings', 'update_date', 'audit_note'])
+            .orderBy('update_date', 'asc')
+            .execute()
+    }
+
     getElectionByID(election_id: Uid, ctx: ILoggingContext): Promise<Election | null> {
         Logger.debug(ctx, `${tableName}.getElectionByID ${election_id}`);
 
@@ -222,7 +240,7 @@ export default class ElectionsDB implements IElectionStore {
         // A: I feel weird about calling classic.star.vote that frequently, so I'm only doing it when the id doesn't exist on our DB
 
         // Check New DB
-        let newElections = await this._postgresClient
+        const newElections = await this._postgresClient
             .selectFrom(tableName)
             .where('election_id', '=', election_id)
             .where('head', '=', true)
@@ -239,8 +257,8 @@ export default class ElectionsDB implements IElectionStore {
         let content;
         try {
             content = await fetch(`${sharedConfig.CLASSIC_DOMAIN}/${election_id}`, {signal: controller.signal})
-                .then((res:any) => res.text())
-                .catch((err:any) => {
+                .then((res: Response) => res.text())
+                .catch((err: unknown) => {
                     Logger.error(ctx, 'error pinging star.vote', err)
                     return errorMessage;
             })
@@ -267,7 +285,7 @@ export default class ElectionsDB implements IElectionStore {
         return elections
     }
 
-    delete(election_id: Uid, ctx: ILoggingContext, reason: string): Promise<boolean> {
+    delete(election_id: Uid, ctx: ILoggingContext, _reason: string): Promise<boolean> {
         Logger.debug(ctx, `${tableName}.delete ${election_id}`);
 
         const deletedElection = this._postgresClient
@@ -286,7 +304,7 @@ export default class ElectionsDB implements IElectionStore {
         )
     }
 
-    deleteAllElectionData(election_id: Uid, ctx: ILoggingContext, reason: string): Promise<void> {
+    deleteAllElectionData(election_id: Uid, ctx: ILoggingContext, _reason: string): Promise<void> {
         Logger.debug(ctx, `${tableName}.delete ${election_id}`);
 
         return this._postgresClient.transaction().execute(async (trx) => {

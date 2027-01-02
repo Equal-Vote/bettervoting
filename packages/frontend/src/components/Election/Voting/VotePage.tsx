@@ -3,7 +3,7 @@ import BallotPageSelector from "./BallotPageSelector";
 import { useParams } from "react-router";
 import React from 'react'
 import { useNavigate } from "react-router";
-import { Box, Checkbox, Container, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, Step, StepLabel, Stepper, SvgIcon, TextField, Typography } from "@mui/material";
+import { Box, Container, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Step, StepLabel, Stepper, SvgIcon, Typography } from "@mui/material";
 import { NewBallot } from "@equal-vote/star-vote-shared/domain_model/Ballot";
 import { Vote } from "@equal-vote/star-vote-shared/domain_model/Vote";
 import { Score } from "@equal-vote/star-vote-shared/domain_model/Score";
@@ -20,6 +20,8 @@ import DraftWarning from "../DraftWarning";
 import SupportBlurb from "../SupportBlurb";
 import ElectionStateWarning from "../ElectionStateWarning"
 import WriteInSection from "./WriteInSection"
+import { allowsSubmitType } from "@equal-vote/star-vote-shared/domain_model/ElectionSettings";
+import { MissingVoterId, VotingAs } from "./VoterIdentity"
 import { NOTA_ID, makeWriteInCandidateId, isWriteInCandidate } from "@equal-vote/star-vote-shared/utils/makeID";
 
 // I'm using the icon codes instead of an import because there was padding I couldn't get rid of
@@ -84,7 +86,7 @@ function shuffle<T>(array: T[]): T[] {
 
 const VotePage = () => {
   const flags = useFeatureFlags();
-  const { precinctFilteredElection: election } = useElection()
+  const { precinctFilteredElection: election, voterAuth } = useElection()
   const authSession = useAuthSession()
   const makePages = ():IPage[] => {
     // generate ballot pages
@@ -111,12 +113,17 @@ const VotePage = () => {
   const { id } = useParams();
   const [pages, setPages] = useState(makePages());
   const navigate = useNavigate();
-  const voterId = atob(useCookie('voter_id', '')[0]);
+  // null default: read the cookie without creating a blank one when it's absent
+  const [voterIdCookie, setVoterIdCookie] = useCookie('voter_id', null);
+  const voterId = (() => {
+    try { return voterIdCookie ? atob(voterIdCookie) : ''; } catch { return ''; }
+  })();
   const { data: rollData, makeRequest: fetchRoll } = useGetRoll(election.election_id, voterId);
   const [receiptEmail, setReceiptEmail] = useState(undefined);
-  const [inputEmail, setInputEmail] = useState(undefined);
-  useEffect(() => { voterId && fetchRoll() }, [voterId]);
-  useEffect(() => { setReceiptEmail(rollData?.electionRollEntry?.email ?? authSession.getIdField('email')) }, [authSession, rollData]);
+  useEffect(() => { if (voterId) fetchRoll() }, [voterId]);
+  // Display only: the server decides where the receipt goes (the voter's roll entry, or the
+  // verified email of the signed-in account) and ignores any address sent by the client.
+  useEffect(() => { setReceiptEmail(rollData?.electionRollEntry?.email ?? (authSession.hasVerifiedEmail() ? authSession.getIdField('email') : undefined)) }, [authSession, rollData]);
   const [currentPage, setCurrentPage] = useState(0)
   const setInstructionsRead = () => {
     pages[currentPage].instructionsRead = true;
@@ -232,7 +239,7 @@ const VotePage = () => {
       status: 'submitted',
     }
     // post ballot, if response ok navigate back to election home
-    if (!(await postBallot({ ballot, receiptEmail: receiptEmail ?? inputEmail}))) {
+    if (!(await postBallot({ ballot }))) {
       return
     }
     navigate(`/${id}/thanks`)
@@ -240,6 +247,26 @@ const VotePage = () => {
 
   const {t} = useSubstitutedTranslation(election.settings.term_type)
 
+
+  // the election home page shows no Vote button then, but the URL can still be typed in
+  if(!allowsSubmitType(election.settings, 'submitted_via_browser')){
+    return <Container disableGutters={true} maxWidth="sm"><Typography sx={{ p: 2 }}>{t('election_home.no_online_voting')}</Typography></Container>
+  }
+
+  // Elections with a voter list identify the voter by an ID kept in this browser.
+  // If the server doesn't see one (the link was opened in another browser, the
+  // cookie was dropped, or someone was sent this address directly), a ballot
+  // filled in here can only be refused, so say that before they fill it in.
+  const voterIdRequired = election.settings?.voter_authentication?.voter_id && election.settings.voter_access === 'closed';
+  if(election.state === 'open' && voterIdRequired && voterAuth && !voterAuth.authorized_voter){
+    return <Container disableGutters={true} maxWidth="sm">
+      <MissingVoterId t={t} electionId={election.election_id} />
+    </Container>
+  }
+  const notMe = () => {
+    setVoterIdCookie(null);
+    window.location.assign(`/${election.election_id}`);
+  }
 
   if(pages.length == 0){
     return <Container disableGutters={true} maxWidth="sm"><h3>No races created for election</h3></Container>
@@ -263,6 +290,8 @@ const VotePage = () => {
         state="archived"
         title="archived_warning.title"
         description="archived_warning.description"/>
+      {voterIdRequired && voterAuth?.authorized_voter &&
+        <VotingAs t={t} email={rollData?.electionRollEntry?.email} onNotMe={notMe} />}
       <BallotContext.Provider value={{
         instructionsRead: pages[currentPage].instructionsRead,
         setInstructionsRead: setInstructionsRead,
@@ -335,12 +364,6 @@ const VotePage = () => {
         <DialogContent>
           <DialogContentText>
 
-            {!receiptEmail &&
-              <TextField id="receipt-email" label={t('ballot.dialog_email_placeholder')} fullWidth type="text" value={inputEmail} sx={{
-                            mx: { xs: 0, },
-                            my: { xs: 1 },
-                            boxShadow: 2,
-                        }} onChange={(e) => setInputEmail(e.target.value)} slotProps={{ htmlInput: { "aria-label": "Receipt Email" } }}/>}
             {receiptEmail && <Typography>{`Receipt will be sent to ${receiptEmail}`}</Typography>}
             {pages.map((page, pageIndex) => (
               <Box key={pageIndex}>

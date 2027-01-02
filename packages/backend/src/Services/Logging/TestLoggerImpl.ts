@@ -1,4 +1,3 @@
-import { randomUUID } from "crypto";
 import { ILoggingContext } from "./ILogger";
 import Logger from "./Logger";
 
@@ -10,19 +9,19 @@ export class TestLoggerImpl {
     constructor() {
     }
 
-    debug(context?:ILoggingContext,  message?: any, ...optionalParams: any[]):void{
+    debug(context?:ILoggingContext,  message?: unknown, ...optionalParams: unknown[]):void{
         this.log(context, "", message, ...optionalParams);
     }
 
-    info(context?:ILoggingContext,  message?: any, ...optionalParams: any[]):void{
+    info(context?:ILoggingContext,  message?: unknown, ...optionalParams: unknown[]):void{
         this.log(context, "", message, ...optionalParams);
     }
 
-    warn(context?:ILoggingContext,  message?: any, ...optionalParams: any[]):void{
+    warn(context?:ILoggingContext,  message?: unknown, ...optionalParams: unknown[]):void{
         this.log(context, "WARN ", message, ...optionalParams);
     }
 
-    error(context?:ILoggingContext,  message?: any, ...optionalParams: any[]):void{
+    error(context?:ILoggingContext,  message?: unknown, ...optionalParams: unknown[]):void{
         //TODO - put more structure to the data shared in request and spit it all out here
         this.log(context, "ERROR", message, ...optionalParams);
     }
@@ -42,11 +41,10 @@ export class TestLoggerImpl {
         this.logs=[];
     }
 
-    log(context?:ILoggingContext, levelStr?:string,  message?: any, ...optionalParams: any[]):void { 
-        var msg = "";
-        var lvlStr = "";
-        var ctxStr = "";
-        var prefix = "";
+    log(context?:ILoggingContext, levelStr?:string,  message?: unknown, ...optionalParams: unknown[]):void { 
+        let lvlStr = "";
+        let ctxStr = "";
+        let prefix = "";
         if (context!= null){
             ctxStr = "  ctx:" + context.contextId;
             if (context.logPrefix == null){
@@ -61,7 +59,7 @@ export class TestLoggerImpl {
             lvlStr = levelStr+"  ";
         }
 
-        var msg = `${prefix}${lvlStr}${message}${ctxStr}`;
+        let msg = `${prefix}${lvlStr}${message}${ctxStr}`;
         optionalParams.forEach(param => {
             msg += "\n" + JSON.stringify(param);
         });

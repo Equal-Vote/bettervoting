@@ -1,14 +1,15 @@
-require("dotenv").config();
-const request = require("supertest");
-var jwt = require("jsonwebtoken");
+import 'dotenv/config';
+import jwt from "jsonwebtoken";
 
-import { Election, electionValidation } from "@equal-vote/star-vote-shared/domain_model/Election";
 import testInputs from "./testInputs";
 import { TestHelper } from "./TestHelper";
 import ServiceLocator from "../ServiceLocator";
+import MockAccountService from "../Services/Account/__mocks__/AccountService";
 
 const th = new TestHelper();
-const accountService = ServiceLocator.accountService() as any;
+// ServiceLocator is jest.mock()'d (see setupTests.ts), so accountService() actually
+// returns the mock AccountService, which has a `verify` toggle the real class lacks.
+const accountService = ServiceLocator.accountService() as unknown as MockAccountService;
 accountService.verify = true;
 
 afterEach(() => {
@@ -21,7 +22,7 @@ const user = {
     sub: "Alice1234",
 };
 describe("User with correct signature creates election", () => {
-    var goodToken = jwt.sign(user, accountService.privateKey);
+    const goodToken = jwt.sign(user, accountService.privateKey);
     test("responds with 200 status", async () => {
         const response = await th.createElection(
             testInputs.Election1,
@@ -50,7 +51,7 @@ describe("Temp user creates election", () => {
 });
 
 describe("User with wrong signature creates election", () => {
-    var badToken = jwt.sign(user, "NOT" + accountService.privateKey);
+    const badToken = jwt.sign(user, "NOT" + accountService.privateKey);
     test("responds with 401 status", async () => {
         const response = await th.createElection(
             testInputs.Election1,

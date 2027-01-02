@@ -9,9 +9,10 @@ export * from './getElectionHistoryController';
 export * from './getElectionResultsController';
 export * from './getElectionsController';
 export * from './sandboxController';
-export * from './sendInvitesController';
 export * from './setOpenStateController';
 export * from './setPublicResultsController';
 export * from './sendEmailController';
 export * from './claimElectionController';
 export * from './setWriteInResultsController'
+export * from './createCheckoutSessionController';
+export * from './confirmCheckoutSessionController';

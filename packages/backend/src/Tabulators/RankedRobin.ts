@@ -30,7 +30,7 @@ export function RankedRobin(candidates: candidate[], votes: rawVote[], nWinners 
   );
 }
 
-const singleWinnerRankedRobin = (remainingCandidates: rankedRobinCandidate[], summaryData: rankedRobinSummaryData): rankedRobinRoundResults => {
+const singleWinnerRankedRobin = (remainingCandidates: rankedRobinCandidate[], _summaryData: rankedRobinSummaryData): rankedRobinRoundResults => {
   // Initialize output results data structure
   const roundResults: rankedRobinRoundResults = {
     winners: [],
@@ -46,7 +46,7 @@ const singleWinnerRankedRobin = (remainingCandidates: rankedRobinCandidate[], su
     return roundResults
   }
 
-  let winners = remainingCandidates.filter(c => c.copelandScore === remainingCandidates[0].copelandScore);
+  const winners = remainingCandidates.filter(c => c.copelandScore === remainingCandidates[0].copelandScore);
 
   if (winners.length===1) {
     roundResults.winners.push(winners[0])

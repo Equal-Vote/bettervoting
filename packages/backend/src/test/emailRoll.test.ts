@@ -1,5 +1,5 @@
-require("dotenv").config();
-const request = require("supertest");
+import 'dotenv/config';
+import request from "supertest";
 import makeApp from "../app";
 import { MockEventQueue } from "../Services/EventQueue/MockEventQueue";
 import { TestHelper } from "./TestHelper";
@@ -21,8 +21,8 @@ describe("Email List Voter Auth", () => {
     beforeAll(() => {
         jest.clearAllMocks();
     });
-    var electionId = "";
-    var aliceVoterId = "";
+    let electionId = "";
+    let aliceVoterId = "";
 
     test("Create election, responds 200", async () => {
         const response = await th.createElection(

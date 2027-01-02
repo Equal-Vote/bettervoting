@@ -1,6 +1,4 @@
-require('dotenv').config();
-const request = require('supertest');
-import { ElectionRoll, ElectionRollState } from '@equal-vote/star-vote-shared/domain_model/ElectionRoll';
+import 'dotenv/config';
 import { MockEventQueue } from '../Services/EventQueue/MockEventQueue';
 import { TestHelper } from './TestHelper';
 import testInputs from './testInputs';
@@ -18,7 +16,7 @@ describe("ID Roll", () => {
         
         jest.resetAllMocks();
     });
-    var ID = "";
+    let ID = "";
     test("Create election, responds 200", async () => {
         const response = await th.createElection(testInputs.IDRollElection, testInputs.user1token);
 
