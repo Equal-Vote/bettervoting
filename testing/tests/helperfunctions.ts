@@ -31,6 +31,12 @@ if (!frontendUrl) {
 }
 export const API_BASE_URL = new URL('/API', frontendUrl).toString();
 
+// Apply the extension's local overrides to this browser context only.
+export const setFeatureFlags = async (page: Page, flags: Record<string, boolean>) => {
+  await page.evaluate(values => localStorage.setItem('flag_overrides', JSON.stringify(values)), flags);
+  await page.goto(page.url());
+};
+
 export const getSub = async ( context: BrowserContext ) => {
   const cookies = await context.cookies();
   const id_token = cookies.find((cookie) => cookie.name === 'id_token')?.value;

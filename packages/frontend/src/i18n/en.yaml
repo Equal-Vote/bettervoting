@@ -10,6 +10,7 @@ election_home:
   ended_time: '{{capital_election}} ended on {{datetime, datetime}}'
   vote: Vote
   or_view_results: or view results
+  no_online_voting: This {{election}} doesn't take {{votes}} on this website.
   ballot_submitted: '{{capital_ballot}} Submitted'
   view_results: View Results
   drafted: This election is still being drafted
@@ -17,7 +18,11 @@ election_home:
 
 election_history:
   title: Election Audit Log
-  subtitle: A public record of everything that has happened to this election since it was finalized.
+  subtitle: A record of everything that has happened to this {{election}} since it was finalized.
+  # Exactly one of these two is shown, depending on whether the election was created
+  # before or after public audit logs were introduced
+  public: This log is public.
+  admin_only: Only this {{election}}'s admins can see this log.
   ladder_note: 'Note: ballot counts are reported only at specific milestones (1, 5, 10, 25, 50, 100, 250, ...) to protect voter privacy, and ballot edits use a finer ladder (1, 2, 5, 10, 25, ...). Ballot-related events are reported to day-level precision for the same reason.'
   link: Audit Log
   loading: Loading audit log…
@@ -34,6 +39,26 @@ election_history:
     upload_ballots: 'An admin uploaded {{count}} ballot(s)'
     edits_milestone: 'Ballot edits reached {{count}}'
     voter_revealed: An admin used the break-glass tool to reveal a voter ID
+
+# Confirmation shown before any admin action that is recorded in the public audit log
+audit_confirm:
+  notice: This action will be recorded in the {{election}}'s [audit log]({{history_url}}). This log is public, but you may add an explanation with the entry.
+  # Elections created before the audit-log cutoff: the log exists but is only shown to the election's admins
+  notice_admin_only: This action will be recorded in the {{election}}'s [audit log]({{history_url}}). Only this {{election}}'s admins can see this log, but you may add an explanation with the entry.
+  note_label: Explanation (optional)
+  note_placeholder: e.g. Board approved the final candidate list on Monday
+  open:
+    title: Open {{capital_election}}?
+  close:
+    title: Close {{capital_election}}?
+  preliminary_on:
+    title: Publish Preliminary Results?
+  preliminary_off:
+    title: Hide Preliminary Results?
+  reveal_voter_id:
+    title: Obtain Unique Voting URL
+    message: This action reveals the unique voting link for the voter. This should only be done if the voter is unable to acquire their voting link through their email inbox.
+    submit: Confirm
 
 # Ballot (ex. https://bettervoting.com/j87vqp/vote)
 ballot:
@@ -55,11 +80,18 @@ ballot:
   instructions_rcv_draggable: Drag candidates left → right. Rank 1 is your top choice. Your vote never counts for a candidate you leave unranked.
 
   dialog_submit_title: Submit {{capital_ballot}}?
-  dialog_send_receipt: Send Ballot Receipt Email?
-  dialog_email_placeholder: Receipt Email (Optional)
   dialog_cancel: Cancel
   dialog_submit: Submit
   dialog_abstention: Abstained - All candidates were left blank or marked the same
+  missing_voter_id:
+    title: This {{ballot}} needs your personal voting link
+    description: We can't tell which voter you are in this browser, so a {{ballot}} filled in here couldn't be counted. Open your personal voting link from your invitation email again, in this same browser.
+    other_id: Have a voter ID instead?
+    election_page: Enter it on the {{election}} page
+  voting_as:
+    email: Voting as {{email}}.
+    voter_id: Voting with your voter ID.
+    not_you: Not you?
   warnings:
     skipped_rank: Do not skip rankings. Rank candidates in order to clearly show preferences. Candidates left blank are ranked last.
     duplicate_rank: Do not rank multiple candidates equally. (Ranking candidates equally can void your ballot.)
@@ -105,7 +137,7 @@ ballot:
       right_title: 'Best'
     rcv: 
       instruction_bullets:
-        - Rank the {{candidates}} in order of preference. (1st, 2nd, 3rd, etc.)
+        - Rank the {{candidates}} in order of preference. For example, rank your top choice as 1st.
         - Ranking {{candidates}} equally is not allowed.
         - '{{capital_candidates}} left blank are ranked last'
       footer_single_winner: > 
@@ -113,26 +145,26 @@ ballot:
         if possible. If no candidate has a majority of remaining votes the candidate with the fewest votes is eliminated. 
         If your vote is unable to transfer, it will not be counted in later rounds. If a candidate has a majority of remaining votes 
         in a round, they are elected.
-      left_title: ''
-      right_title: ''
+      left_title: 'Best'
+      right_title: 'Worst'
     stv: 
       instruction_bullets:
-        - Rank the {{candidates}} in order of preference. (1st, 2nd, 3rd, etc.)
+        - Rank the {{candidates}} in order of preference. For example, rank your top choice as 1st.
         - Ranking {{candidates}} equally is not allowed.
         - '{{capital_candidates}} left blank are ranked last'
       footer_multi_winner: ''
-      left_title: ''
-      right_title: ''
+      left_title: 'Best'
+      right_title: 'Worst'
     ranked_robin:
       instruction_bullets:
-        - Rank the {{candidates}} in order of preference.
+        - Rank the {{candidates}} in order of preference. For example, rank your top choice(s) as 1st.
         - Equal ranks are allowed
         - '{{capital_candidates}} left blank are ranked last'
       footer_single_winner: |
         {{capital_candidates}} are compared in one-on-one match-ups.
         A {{candidate}} wins a match-up if they are ranked higher than the opponent by more voters
-      left_title: ''
-      right_title: ''
+      left_title: 'Best'
+      right_title: 'Worst'
     choose_one:
       instruction_bullets:
         - Fill in the bubble next to your favorite
@@ -212,6 +244,7 @@ ballot_submitted:
   update_ballot_disabled: This election does not support ballot updates. All ballots are final once submitted
   update_ballot_enabled_open: You can update your ballot using the link in your email receipt
   update_ballot_enabled_closed: The election has closed. All ballots are final
+  lookup_staff_only: To protect voters from being pressured to prove how they voted, individual ballots can only be looked up by {{election}} staff.
   status: 'Status:'
   voter_group: 'Voter Group:'
   ballot_id: 'Ballot ID:'
@@ -250,6 +283,8 @@ results:
   win_title_postfix_one: 'wins!'
   win_title_postfix: 'win!'
   vote_count: '{{n}} voters'
+  abstention_count_one: '(includes {{count}} abstention)'
+  abstention_count: '(includes {{count}} abstentions)'
   method_context: 'Voting Method: {{voting_method}}'
   learn_link_text: How {{voting_method}} works
 
@@ -632,8 +667,8 @@ results_ext:
   score_range_sub_title: Difference between maximum and minimum score on ballots
   score_range_warning: > 
     In order to have a maximum impact on the scoring round of STAR Voting, voters need to 
-    follow the instructions on the ballot and indicate at at least one zero (or blank),
-    and at least one five. This would result in a range of 5 for the voters scores.
+    follow the instructions on the ballot and indicate at least one zero (or blank),
+    and at least one five. This would result in a range of 5 for the voter's scores.
 
 
     That said their ballot will still make a full impact during the automatic runoff where 
@@ -642,10 +677,10 @@ results_ext:
 
     Voters who didn't use the full range, either didn't understand the instructions or chose
     to use a smaller range on purpose. This could be as a protest vote expressing that no candidates deserve 5 stars,
-    or it could be the opposite choosing to express that they have a postive opinion of everyone.
+    or it could be the opposite, choosing to express that they have a positive opinion of everyone.
 
 
-    Note that not the consequences for not following the instructions are relatively minor, whereas failing to follow
+    Note that the consequences for not following the instructions are relatively minor, whereas failing to follow
     the instructions in RCV could get your ballot thrown out (like giving multiple candidates your first choice). Voters
     are also far more likely to use the full range in political elections where voters have a strong opinion.
 
@@ -731,7 +766,7 @@ tips:
 
   full_editor:
     title: Full Editor
-    description: The full editor lets you continue drafting the election and allows for advanced features such as multi-race elections and elections with a defined voter list. There's also a variety of extra settings such start/end times and adjusting the security policy.
+    description: Publishing now makes your poll live immediately, and it can't be edited or closed afterward. The full editor lets you continue drafting the election, and adds advanced features such as multi-race elections, voter lists, start/end times, and security settings. You'll also need to sign in to finish it.
 
   columns_given: 
     title: Number of {{preferences}} given
@@ -931,7 +966,7 @@ wizard:
 
   email_list_title: BetterVoting-managed voter IDs
   email_list_title_with_tip: $t(wizard.email_list_title) !tip(email_list)
-  email_list_description: Provide voter emails. BetterVoting will create private voting links and send them by email once the election starts
+  email_list_description: Provide voter emails. BetterVoting creates a private voting link for each voter, ready for you to send from the Voters tab
 
   id_list_title: Admin-managed voter IDs
   id_list_title_with_tip: $t(wizard.id_list_title) !tip(id_list)
@@ -980,7 +1015,7 @@ about:
     - 'Evans Tucker [@evanstucker](https://github.com/evanstucker-hates-2fa): BetterVoting Infrastructure Lead'
     - 'Adam Masiarek [@masiarek](https://github.com/masiarek): BetterVoting Testing & Admin Lead'
     - 'Jon Blauvelt [@JonBlauvelt](https://github.com/JonBlauvelt): BetterVoting Dev Lead'
-    - 'Jackson Loper [@JonBlauvelt](https://github.com/JonBlauvelt): BetterVoting Dev Lead'
+    - 'Jackson Loper [@jacksonloper](https://github.com/jacksonloper): BetterVoting Dev Lead'
   contributors_title: All Contributors
   # The image Id can be found by copying the image address of their github profile
   contributors:
@@ -1169,12 +1204,6 @@ admin_home:
     message: This removes all {{voter_count}} voters from your election and unlocks your voter list settings so you can change them. You'll need to add your voters again afterwards. Would you like to continue?
     submit: 'Yes, clear the list'
 
-  finalize_email_confirm:
-    title: Send Email Blast
-    message: You can send emails from the voters tab at anytime. Would you like to notify your voters? 
-    cancel: 'No, not now'
-    submit: 'Yes, take me to the voters tab'
-
   finalize_snack: 'Election successfully finalized!'
   
   duplicate_confirm:
@@ -1218,6 +1247,13 @@ election_settings:
   is_public: Make {{capital_election}} Publicly Searchable !tip(is_public)
 
   max_rankings: Set Number Of Rankings Allowed !tip(max_rankings)
+
+  # Settings that do nothing for this election's voting methods, shown greyed out at the bottom
+  not_used:
+    title: Not used by this {{election}}
+    description: These settings only affect certain voting methods, and none of your {{races}} use them.
+    draggable_ballot: Only used by Ranked Choice Voting (RCV) {{races}}.
+    max_rankings: Only used by ranked {{races}} (Ranked Choice Voting, Single Transferable Vote, or Ranked Robin).
 
   contact_email: Election Support Email !tip(contact_email)
 
@@ -1293,6 +1329,17 @@ voters:
     invite: "{{capital_election}} Invitation Template"
     receipt: "Voter Receipt Template"
     blank: Empty Template
+
+# Messages for things that need a signed-in account with a verified email address
+verified_email:
+  vote_title: Verify your email address to vote
+  vote_description: This {{election}} gives one vote to each account email address, and the address on your account has not been verified yet. Log out and log back in to be sent a verification link, or check your account settings, then return to this page.
+  log_out: Log out
+  account_settings: Account settings
+  send_sign_in_link: Sign in
+  send_sign_in_rest: with a verified email address to send emails to voters.
+  send_unverified: The email address on your account has not been verified. Verify it (log out and back in to be sent a link) before sending emails to voters.
+  photo_failed: The photo could not be uploaded.
 
 # Table filters
 table:

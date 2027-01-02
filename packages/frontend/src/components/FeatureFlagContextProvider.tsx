@@ -44,6 +44,11 @@ const flagDefinitions = {
 	ELECTION_TESTIMONIALS:
 		'Enables the election testimonials widget on the landing page',
 	PRECINCTS: 'Allows elections to groups voters by precinct',
+	DRAGGABLE_BALLOT: 'Show the setting for drag-and-drop ranked ballots',
+	RANK_LIMIT: 'Show the rank limit in election settings',
+	STV: 'Offer Single Transferable Vote for proportional races',
+	IP_AUTH: 'Offer one vote per network in Manage Voters',
+	KEYCLOAK_AUTH: 'Offer one vote per signed-in user in Manage Voters',
 	THEMES: "Let's user pick a theme for their UI (temporarily via the top-right account button)",
 	ALL_STATS: 'Show all work in progress widgets under "Stats for Nerds"',
 	PR_CONTROLS: 'Adds extra controls for PR results',
@@ -52,8 +57,8 @@ const flagDefinitions = {
 	FORCE_DISABLE_INSTRUCTION_CONFIRMATION:
 		'(testing only) Disables confirmation prompt on ballots',
 	NOTA: 'Enables the "None of the Above" option when creating races',
-	AUDIT_LOG:
-		'Shows the link to an election\'s public audit log on the results page. The /history page and its API are live regardless — this only controls whether voters are pointed at them',
+	PAYMENTS:
+		'Pay-at-finalize: shows the itemized cost on Publish & Share and takes payment through Stripe Checkout when an election needs a higher voter limit',
 };
 
 export function FeatureFlagContextProvider({ children }: { children: React.ReactNode }) {

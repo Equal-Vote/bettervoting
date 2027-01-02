@@ -1,6 +1,6 @@
 import { ILoggingContext } from '../Services/Logging/ILogger';
 import Logger from '../Services/Logging/Logger';
-import { Kysely, Transaction as KyselyTransaction } from 'kysely'
+import { Kysely, Transaction as KyselyTransaction, sql } from 'kysely'
 import { Database } from './Database';
 import { Transaction } from '@equal-vote/star-vote-shared/domain_model/Transaction';
 
@@ -16,18 +16,38 @@ export default class TransactionsDB {
         this._postgresClient = postgresClient;
     }
 
-    async insert(transaction: Omit<Transaction, 'id'>, ctx: ILoggingContext): Promise<void> {
+    // Held until trx ends, so only one checkout at a time can be started for an election.
+    // Returns false rather than waiting when another request holds it: waiting requests would each tie up a pooled connection.
+    async tryLockCheckout(election_id: string, ctx: ILoggingContext, trx: KyselyTransaction<Database>): Promise<boolean> {
+        Logger.debug(ctx, `${tableName}.tryLockCheckout election_id=${election_id}`);
+        const result = await sql<{ locked: boolean }>`select pg_try_advisory_xact_lock(hashtext(${`checkout:${election_id}`})) as locked`.execute(trx);
+        return result.rows[0].locked;
+    }
+
+    async getPendingSessionIds(election_id: string, ctx: ILoggingContext, trx?: KyselyTransaction<Database>): Promise<string[]> {
+        Logger.debug(ctx, `${tableName}.getPendingSessionIds election_id=${election_id}`);
+        const rows = await (trx ?? this._postgresClient)
+            .selectFrom(tableName)
+            .where('election_id', '=', election_id)
+            .where('status', '=', 'pending')
+            .select('stripe_checkout_session_id')
+            .execute();
+        return rows.map(row => row.stripe_checkout_session_id);
+    }
+
+    async insert(transaction: Omit<Transaction, 'id'>, ctx: ILoggingContext, trx?: KyselyTransaction<Database>): Promise<void> {
         Logger.debug(ctx, `${tableName}.insert election_id=${transaction.election_id} stripe_checkout_session_id=${transaction.stripe_checkout_session_id}`);
-        await this._postgresClient
+        await (trx ?? this._postgresClient)
             .insertInto(tableName)
             // pg serializes JS arrays as Postgres array literals, not JSON, so jsonb arrays must be stringified
             .values({ ...transaction, line_items: JSON.stringify(transaction.line_items) as unknown as Transaction['line_items'] })
             .execute();
     }
 
-    async getByStripeSessionId(stripe_checkout_session_id: string, ctx: ILoggingContext): Promise<Transaction | null> {
+    // Pass trx to read inside a DB transaction, e.g. the row just completed by completeIfPending
+    async getByStripeSessionId(stripe_checkout_session_id: string, ctx: ILoggingContext, trx?: KyselyTransaction<Database>): Promise<Transaction | null> {
         Logger.debug(ctx, `${tableName}.getByStripeSessionId`);
-        const result = await this._postgresClient
+        const result = await (trx ?? this._postgresClient)
             .selectFrom(tableName)
             .where('stripe_checkout_session_id', '=', stripe_checkout_session_id)
             .selectAll()
@@ -56,12 +76,13 @@ export default class TransactionsDB {
         return existing.status === 'complete' ? 'already_complete' : 'expired';
     }
 
-    async markExpired(stripe_checkout_session_id: string, ctx: ILoggingContext): Promise<void> {
+    async markExpired(stripe_checkout_session_id: string, ctx: ILoggingContext, trx?: KyselyTransaction<Database>): Promise<void> {
         Logger.debug(ctx, `${tableName}.markExpired stripe_checkout_session_id=${stripe_checkout_session_id}`);
-        await this._postgresClient
+        await (trx ?? this._postgresClient)
             .updateTable(tableName)
             .set({ status: 'expired' })
             .where('stripe_checkout_session_id', '=', stripe_checkout_session_id)
+            .where('status', '=', 'pending') // never un-complete a paid transaction
             .execute();
     }
 }

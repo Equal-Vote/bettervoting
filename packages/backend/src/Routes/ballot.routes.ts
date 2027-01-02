@@ -139,10 +139,9 @@ ballotRouter.get('/Election/:id/ballot/:ballot_id', asyncHandler(getBallotByBall
  *            ballot:
  *              type: object
  *              $ref: '#/components/schemas/NewBallot'
- *            recieptEmail:
- *              oneOf:
- *               - type: string
- *               - type: null 
+ *     description: >
+ *       A receipt is emailed to the address on the voter's roll entry (closed elections)
+ *       or to the verified email of the signed-in account. The caller cannot choose the address.
  *     responses:
  *       200:
  *         description: Vote cast
@@ -190,6 +189,9 @@ ballotRouter.post('/Election/:id/vote', asyncHandler(castVoteController))
  *                  items:
  *                     type: object
  *                     $ref: '#/components/schemas/NewBallotWithVoterID'
+ *               audit_note:
+ *                  type: string
+ *                  description: Optional explanation shown next to this upload in the public audit log (max 1000 characters)
  *     responses:
  *       200:
  *         description: All Ballots Processed
