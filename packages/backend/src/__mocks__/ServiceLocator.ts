@@ -2,8 +2,12 @@ import BallotsDB from "../Models/__mocks__/Ballots";
 import ElectionsDB from "../Models/__mocks__/Elections";
 import ElectionRollDB from "../Models/__mocks__/ElectionRolls";
 import EmailEventsDB from "../Models/__mocks__/EmailEvents";
+import EntitlementsDB from "../Models/__mocks__/Entitlements";
+import TransactionsDB from "../Models/__mocks__/Transactions";
+import MockDatabase from "../Models/__mocks__/Database";
 import EmailService from "../Services/Email/__mocks__/EmailService";
 import BlobService from "../Services/Blob/__mocks__/BlobService";
+import MockStripeService from "../Services/Stripe/MockStripeService";
 import CastVoteStore from "../Models/__mocks__/CastVoteStore";
 import { IBallotStore } from "../Models/IBallotStore";
 import { IElectionRollStore } from "../Models/IElectionRollStore";
@@ -11,17 +15,20 @@ import { MockEventQueue } from "../Services/EventQueue/MockEventQueue";
 import AccountService from "../Services/Account/__mocks__/AccountService"
 import GlobalData from "../Services/GlobalData";
 
-var _ballotsDb:IBallotStore;
-var _electionsDb:ElectionsDB;
-var _electionRollDb:IElectionRollStore;
-var _emailEventsDb:EmailEventsDB;
-var _emailService:EmailService;
-var _blobService:BlobService;
-var _castVoteStore:CastVoteStore;
-var _eventQueue:MockEventQueue;
-var _castVoteStore:CastVoteStore;;
-var _accountService:AccountService;
-var _globalData:GlobalData;
+let _ballotsDb:IBallotStore;
+let _electionsDb:ElectionsDB;
+let _electionRollDb:IElectionRollStore;
+let _emailEventsDb:EmailEventsDB;
+let _entitlementsDb:EntitlementsDB;
+let _transactionsDb:TransactionsDB;
+let _emailService:EmailService;
+let _blobService:BlobService;
+let _stripeService:MockStripeService;
+let _castVoteStore:CastVoteStore;
+let _eventQueue:MockEventQueue;
+let _accountService:AccountService;
+let _globalData:GlobalData;
+let _database:MockDatabase;
 
 function ballotsDb():IBallotStore {
     if (_ballotsDb == null){
@@ -51,6 +58,28 @@ function emailEventsDb():EmailEventsDB {
     return _emailEventsDb;
 }
 
+function entitlementsDb():EntitlementsDB {
+    if (_entitlementsDb == null){
+        _entitlementsDb = new EntitlementsDB();
+    }
+    return _entitlementsDb;
+}
+
+function transactionsDb():TransactionsDB {
+    if (_transactionsDb == null){
+        _transactionsDb = new TransactionsDB();
+    }
+    return _transactionsDb;
+}
+
+// Only supports transaction(); see MockDatabase
+function database():MockDatabase {
+    if (_database == null){
+        _database = new MockDatabase(transactionsDb(), entitlementsDb());
+    }
+    return _database;
+}
+
 function emailService():EmailService {
     if (_emailService == null){
         _emailService = new EmailService();
@@ -63,6 +92,13 @@ function blobService():BlobService {
         _blobService = new BlobService();
     }
     return _blobService;
+}
+
+function stripeService():MockStripeService {
+    if (_stripeService == null) {
+        _stripeService = new MockStripeService();
+    }
+    return _stripeService;
 }
 
 function castVoteStore():CastVoteStore {
@@ -94,4 +130,4 @@ function globalData():GlobalData {
     return _globalData;
 }
 
-export  default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, emailService, blobService, castVoteStore, accountService, globalData, eventQueue };
+export  default { ballotsDb, electionsDb, electionRollDb, emailEventsDb, entitlementsDb, transactionsDb, emailService, blobService, stripeService, castVoteStore, accountService, globalData, eventQueue, database };

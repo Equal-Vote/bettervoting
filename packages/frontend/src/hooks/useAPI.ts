@@ -1,5 +1,7 @@
 import { Election, NewElection } from "@equal-vote/star-vote-shared/domain_model/Election";
 import { VoterAuth } from '@equal-vote/star-vote-shared/domain_model/VoterAuth';
+import { ElectionEntitlements } from '@equal-vote/star-vote-shared/domain_model/Entitlement';
+import { CartLineItem } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
 import { ElectionRoll, ElectionRollResponse } from "@equal-vote/star-vote-shared/domain_model/ElectionRoll";
 import useFetch from "./useFetch";
 import { VotingMethod } from "@equal-vote/star-vote-shared/domain_model/Race";
@@ -12,7 +14,8 @@ export const useGetElection = (electionID: string | undefined) => {
     return useFetch<undefined, {
         election: Election,
         precinctFilteredElection: Election,
-        voterAuth: VoterAuth
+        voterAuth: VoterAuth,
+        entitlements?: ElectionEntitlements // admin-only
     }>(`/API/Election/${electionID}`, 'get')
 }
 
@@ -139,6 +142,10 @@ export const useFinalizeElection = (election_id: string) => {
     return useFetch<{ expected_update_date: string } & AuditNoteBody, { election: Election }>(`/API/Election/${election_id}/finalize`, 'post')
 }
 
+export const useCreateCheckoutSession = (election_id: string) => {
+    return useFetch<{ line_items: CartLineItem[], entitlements: ElectionEntitlements }, { url: string }>(`/API/Election/${election_id}/CheckoutSession`, 'post')
+}
+
 export const useClaimElection = (election_id: string) => {
     return useFetch<{ claim_key: string }, undefined >(`/API/Election/${election_id}/claim`, 'post')
 }
@@ -184,7 +191,7 @@ export const useGetResults = (election_id: string | undefined) => {
 }
 
 export const usePostBallot = (election_id: string | undefined) => {
-    return useFetch<{ ballot: NewBallot, receiptEmail?: string }, {ballot: Ballot}>(`/API/Election/${election_id}/vote`, 'post')
+    return useFetch<{ ballot: NewBallot }, {ballot: Ballot}>(`/API/Election/${election_id}/vote`, 'post')
 }
 
 export const useUploadBallots = (election_id: string | undefined) => {

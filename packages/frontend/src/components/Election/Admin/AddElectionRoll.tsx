@@ -8,20 +8,34 @@ import Box from '@mui/material/Box';
 import { Checkbox, FormGroup, FormControlLabel } from '@mui/material';
 import Papa from "papaparse";
 import LinearProgress from "@mui/material/LinearProgress";
+import { pricingConfig } from '@equal-vote/star-vote-shared/config';
+import { ElectionEntitlements } from '@equal-vote/star-vote-shared/domain_model/Entitlement';
+import { itemize } from '@equal-vote/star-vote-shared/domain_model/ProductCatalog';
+import { formatCount } from '@equal-vote/star-vote-shared/utils/numberFormat';
 import { useGetRolls } from "../../../hooks/useAPI";
 import useElection from "../../ElectionContextProvider";
 import useSnackbar from "../../SnackbarContext";
 import useFeatureFlags from "../../FeatureFlagContextProvider";
-import { sharedConfig } from '@equal-vote/star-vote-shared/config';
 import { PrimaryButton, SecondaryButton } from "~/components/styles";
 import useConfirm from '../../ConfirmationDialogProvider';
 import { findRollConflicts, uploadRollsBatched, RollInput } from './rollUploadUtils';
+import { useCheckout } from './Payments/useCheckout';
+import UploadPaymentDialog, { UploadPayment } from './Payments/UploadPaymentDialog';
+import AddVotersPricingNote from './Payments/AddVotersPricingNote';
+import PaymentReceivedBanner from './Payments/PaymentReceivedBanner';
 
 
-const AddElectionRoll = ({ onClose, onUploadingChange }: { onClose: () => void, onUploadingChange?: (uploading: boolean) => void }) => {
+interface AddElectionRollProps {
+    onClose: () => void,
+    onUploadingChange?: (uploading: boolean) => void,
+    paymentReceived?: boolean, // back from paying for an over-limit upload
+}
+
+const AddElectionRoll = ({ onClose, onUploadingChange, paymentReceived = false }: AddElectionRollProps) => {
     const { setSnack } = useSnackbar()
     const flags = useFeatureFlags();
-    const { election, updateElection } = useElection()
+    const paymentsEnabled = flags.isSet('PAYMENTS')
+    const { election, entitlements, updateElection, refreshElection } = useElection()
     const [voterIDList, setVoterIDList] = useState('')
     const getRolls = useGetRolls(election.election_id)
     const [enableVoterID, setEnableVoterID] = useState(election.settings.voter_authentication.voter_id && election.settings.invitation !== 'email')
@@ -33,6 +47,8 @@ const AddElectionRoll = ({ onClose, onUploadingChange }: { onClose: () => void, 
     const [progress, setProgress] = useState<{ uploaded: number, total: number } | null>(null)
     const inputRef = useRef(null)
     const confirm = useConfirm();
+    const { startCheckout, isPending: checkoutPending } = useCheckout()
+    const [uploadPayment, setUploadPayment] = useState<UploadPayment | null>(null)
 
     useEffect(() => { onUploadingChange?.(busy) }, [busy])
 
@@ -63,6 +79,18 @@ const AddElectionRoll = ({ onClose, onUploadingChange }: { onClose: () => void, 
         return newGroups
     }
 
+    // The voter limit is hit either by the pre-upload check below or by the server's 402 Payment Required response
+    // (e.g. if the roll grew since we fetched it). With payments on, both open the upload payment dialog, priced for
+    // roll + upload; checkout runs before any (more) voters are added. With payments off, explain the limit instead.
+    const onPaymentRequired = (message: string, uploadCount: number, alreadyAdded: number, rollCount: number, currentEntitlements: ElectionEntitlements | undefined) => {
+        const lineItems = currentEntitlements ? itemize({ roll_count: rollCount }, currentEntitlements) : []
+        if (!paymentsEnabled || lineItems.length === 0) {
+            showError(message)
+            return
+        }
+        setUploadPayment({ uploadCount, alreadyAdded, rollCount, entitlements: currentEntitlements, lineItems })
+    }
+
     // Shared by the text field and the csv upload
     // 1. fetch the current roll so we can find conflicts (voters that are already on the list, or that repeat within this upload)
     // 2. confirm with the admin (always for csv files, otherwise only when there are conflicts or new groups to handle)
@@ -82,33 +110,38 @@ const AddElectionRoll = ({ onClose, onUploadingChange }: { onClose: () => void, 
                 return
             }
 
-            if (election.settings.voter_access == 'closed') {
-                const overrides = sharedConfig.ELECTION_VOTER_LIMIT_OVERRIDES as { [key: string]: number };
-                const voterLimit = overrides[election.election_id] ?? sharedConfig.FREE_TIER_PRIVATE_VOTER_LIMIT;
-                if (existing.electionRoll.length + uploadCount > voterLimit) {
-                    showError(`Request Denied: this election is limited to ${voterLimit} voters (${existing.electionRoll.length} already added, ${uploadCount} new)`)
-                    return
-                }
-            }
-
             const newGroups = voterGroupsEnabled ? findNewGroups(conflicts.rolls) : new Map<string, number>()
             const newGroupList = [...newGroups.entries()]
                 .map(([name, count]) => `"${name}" (${count} ${count === 1 ? 'voter' : 'voters'})`)
                 .join(' and ')
+
+            // A finalized election refuses new voter groups: check that before asking for payment,
+            // so an admin never pays for a list that would then be refused
+            const isFinalized = election.state !== 'draft'
+            if (isFinalized && newGroups.size > 0) {
+                showError(
+                    `This upload includes voter groups that aren't on your list: ${newGroupList}. Voter groups can't be added after the election is finalized, so nothing was uploaded.`
+                )
+                return
+            }
+
+            // Drafts have no limit on adding voters: payment happens at Finalize
+            const voterLimit = entitlements?.voter_limit;
+            const requestedVoterCount = existing.electionRoll.length + uploadCount;
+            if (isFinalized && election.settings.voter_access == 'closed'
+                && voterLimit !== undefined && requestedVoterCount > voterLimit) {
+                onPaymentRequired(
+                    `This election is limited to ${formatCount(voterLimit)} voters, and this upload would bring it to ${formatCount(requestedVoterCount)}.`,
+                    uploadCount, 0, requestedVoterCount, entitlements)
+                return
+            }
+
             const skipDetails = [
                 conflicts.existingCount > 0 && `${conflicts.existingCount} already on your voter list`,
                 conflicts.fileCount > 0 && `${conflicts.fileCount} repeated within your upload`,
             ].filter(Boolean) as string[]
 
             if (newGroups.size > 0) {
-                const isFinalized = election.state !== 'draft'
-                if (isFinalized) {
-                    showError(
-                        `This upload includes voter groups that aren't on your list: ${newGroupList}. Voter groups can't be added after the election is finalized, so nothing was uploaded.`
-                    )
-                    return
-                }
-
                 const existingGroups = election.settings.voter_groups ?? []
                 const existingClause = existingGroups.length > 0
                     ? ` to your existing voter groups ${existingGroups.map(g => `"${g}"`).join(', ')}`
@@ -145,6 +178,21 @@ const AddElectionRoll = ({ onClose, onUploadingChange }: { onClose: () => void, 
                 (uploaded, total) => setProgress({ uploaded, total })
             )
 
+            if (result.aborted && result.errorStatus === 402) {
+                const message = result.errorMessage ?? 'This election has reached its voter limit.'
+                if (!paymentsEnabled) {
+                    showError(message)
+                    return
+                }
+                // Re-price against fresh state: the roll (or the limit) changed since the pre-upload check.
+                // Batches before the 402 were added, so only the rest of this upload still needs room.
+                const remaining = uploadCount - result.uploaded
+                const fresh = await refreshElection()
+                const freshRolls = await getRolls.makeRequest()
+                if (!fresh || !freshRolls) return // useFetch already reported the error
+                onPaymentRequired(message, remaining, result.uploaded, freshRolls.electionRoll.length + remaining, fresh.entitlements)
+                return
+            }
             if (result.aborted) {
                 showError(`Upload stopped after adding ${result.uploaded} of ${uploadCount} voters: ${result.errorMessage}. Refresh the page and re-upload the same list to continue, voters that were already added will be skipped.`)
                 return
@@ -242,17 +290,18 @@ const AddElectionRoll = ({ onClose, onUploadingChange }: { onClose: () => void, 
                     <Typography align='center' gutterBottom variant="h6" component="h6">
                         Enter voter data
                     </Typography>
+                    {paymentReceived && <PaymentReceivedBanner />}
 
                     <Typography align='center' component="p">
                         Enter your voter roll data in the field below.<br/>{`(1 ${emailListOnly ? "email" : "voter"} per row, no spaces)`}
                     </Typography>
 
-                    { election.settings.voter_access == 'closed' &&
+                    { !paymentsEnabled && election.settings.voter_access == 'closed' && entitlements &&
                         <Typography align='center' component="p">
-                        { election.election_id in sharedConfig.ELECTION_VOTER_LIMIT_OVERRIDES?
-                            `* Your election is approved for ${sharedConfig.ELECTION_VOTER_LIMIT_OVERRIDES[election.election_id]} voters`
+                        { entitlements.voter_limit !== pricingConfig.FREE_TIER_LIMIT ?
+                            `* Your election is approved for ${formatCount(entitlements.voter_limit)} voters`
                         :
-                            `* Free tier elections are limited to ${sharedConfig.FREE_TIER_PRIVATE_VOTER_LIMIT} voters, email us at elections@equal.vote for an override`
+                            `* Free tier elections are limited to ${formatCount(entitlements.voter_limit)} voters, email us at elections@equal.vote for an override`
                         }
                         </Typography>
                     }
@@ -365,7 +414,14 @@ const AddElectionRoll = ({ onClose, onUploadingChange }: { onClose: () => void, 
                         </Typography>
                     </Grid>}
                 </Grid>
+                {paymentsEnabled && election.settings.voter_access == 'closed' && <AddVotersPricingNote />}
             </Container >
+            <UploadPaymentDialog
+                payment={uploadPayment}
+                pending={checkoutPending}
+                onCancel={() => setUploadPayment(null)}
+                onConfirm={payment => startCheckout(payment.lineItems, payment.entitlements)}
+            />
 
         </form >
     )

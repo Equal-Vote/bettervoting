@@ -52,6 +52,8 @@ const flagDefinitions = {
 	FORCE_DISABLE_INSTRUCTION_CONFIRMATION:
 		'(testing only) Disables confirmation prompt on ballots',
 	NOTA: 'Enables the "None of the Above" option when creating races',
+	PAYMENTS:
+		'Pay-at-finalize: shows the itemized cost on Publish & Share and takes payment through Stripe Checkout when an election needs a higher voter limit',
 };
 
 export function FeatureFlagContextProvider({ children }: { children: React.ReactNode }) {

@@ -101,8 +101,8 @@ export function AllocatedScore(candidates: candidate[], votes: rawVote[], nWinne
         // the and is not perfect, but I'll fix this once I switch to localizing
         if(maxAndTies.ties.length > 1){
             results.logs.push(`${maxAndTies.ties.map(c => c.name).join(' and ')} are tied for the highest scores!`)
+            results.tied.push(...maxAndTies.ties);
         }
-        results.tied.push(...maxAndTies.ties);
         // Set all scores for winner to zero
         scoresNorm.forEach((ballot, _b) => {
             ballot[w] = new Fraction(0)

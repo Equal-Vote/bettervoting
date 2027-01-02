@@ -45,15 +45,6 @@ test('Full Runthrough', async ({ page }) => {
 	await endTimeInput.pressSequentially('12122050');
 	await page.getByRole('button', { name: 'Save' }).click();
 
-	// Election Settings
-	await page.getByRole('link', { name: 'Settings' }).click();
-	// Rank limit is always shown as an inline segmented control (one toggle button
-	// per value); pick "8". Each button is labelled "<n> ranks". Asserting
-	// aria-pressed gives the optimistic write a settle point before we navigate away.
-	const rankEight = page.getByRole('button', { name: '8 ranks' });
-	await rankEight.click();
-	await expect(rankEight).toHaveAttribute('aria-pressed', 'true');
-
 	// Adding Race 1
 	await page.getByRole('link', { name: 'Build Ballot' }).click();
 	await page.getByRole('button', { name: 'Add Race' }).click();
@@ -110,10 +101,28 @@ test('Full Runthrough', async ({ page }) => {
 	);
 	await raceDialog.getByRole('button', { name: 'Save' }).click();
 
+	// Election Settings. The rank limit only applies to ranked races, so it is greyed out
+	// until one exists (race 2 is Ranked Robin). It is an inline segmented control, one
+	// toggle button per value, each labelled "<n> ranks"; pick "8". Asserting aria-pressed
+	// gives the optimistic write a settle point before we navigate away.
+	await page.getByRole('link', { name: 'Settings' }).click();
+	const rankEight = page.getByRole('button', { name: '8 ranks' });
+	await rankEight.click();
+	await expect(rankEight).toHaveAttribute('aria-pressed', 'true');
+	// Editor-created elections start with preliminary results off; turn them on so
+	// the results check at the end can see the winner.
+	const prelimResults = page.getByRole('switch', { name: /Show Preliminary Results/ });
+	await expect(prelimResults).not.toBeChecked();
+	await prelimResults.click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Submit' }).click();
+	await expect(prelimResults).toBeChecked();
+
 	// Finalize
 	await page.getByRole('link', { name: 'Publish & Share' }).click();
 	await page.getByRole('button', { name: 'Finalize Poll'}).click();
 	await page.getByRole('button', { name: 'Submit'}).click();
+	// Close the "finalized" success dialog
+	await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 
 	// Vote
 	await page.getByRole('link', { name: 'Live Ballot' }).click();

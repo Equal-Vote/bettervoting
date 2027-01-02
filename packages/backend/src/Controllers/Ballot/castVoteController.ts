@@ -1,5 +1,6 @@
 import { Election } from "@equal-vote/star-vote-shared/domain_model/Election";
-import { Ballot, ballotValidation, NewBallot, OrderedNewBallot, RaceCandidateOrder } from '@equal-vote/star-vote-shared/domain_model/Ballot';
+import { Ballot, ballotValidation, NewBallot, OrderedNewBallot, RaceCandidateOrder, BallotSubmitType } from '@equal-vote/star-vote-shared/domain_model/Ballot';
+import { allowsSubmitType } from '@equal-vote/star-vote-shared/domain_model/ElectionSettings';
 import ServiceLocator from "../../ServiceLocator";
 import Logger from "../../Services/Logging/Logger";
 import { BadRequest, Conflict, InternalServerError, Unauthorized } from "@curveball/http-errors";
@@ -17,6 +18,7 @@ import { permissions } from "@equal-vote/star-vote-shared/domain_model/permissio
 import { OrderedVoteFormatError, orderedVotesToVotes } from "@equal-vote/star-vote-shared/domain_model/OrderedVoteCodec";
 import { makeUniqueID, ID_LENGTHS, ID_PREFIXES } from "@equal-vote/star-vote-shared/utils/makeID";
 import { getErrorMessage } from '../../errorUtils';
+import { getVerifiedEmail } from "../verifiedEmail";
 import { parseAuditNote } from '../auditNote';
 
 const ElectionsModel = ServiceLocator.electionsDb();
@@ -26,9 +28,6 @@ const EventQueue = ServiceLocator.eventQueue();
 const EmailService = ServiceLocator.emailService();
 const AccountService = ServiceLocator.accountService();
 
-
-// NOTE: discord isn't implemented yet, but that's the plan for the future
-type BallotSubmitType = 'submitted_via_browser' | 'submitted_via_admin' | 'submitted_via_discord';
 
 const castVoteEventQueue = "castVoteEvent";
 
@@ -41,6 +40,12 @@ async function makeBallotEvent(req: IElectionRequest, targetElection: Election, 
     // TODO: we may be able to shortcut further for elections that don't require authentication
     //       ^ that could be huge when creating elections from a set of ballots
     if(targetElection.state !== 'draft' && req.election.ballot_source !== 'prior_election') {
+        // The election decides which channels its ballots may arrive by. Drafts and
+        // prior-election archives are exempt along with the rest of this block.
+        if (!allowsSubmitType(targetElection.settings, submitType)) {
+            throw new BadRequest(`Ballot submission type '${submitType}' is not allowed for this election`);
+        }
+
         const missingAuthData = checkForMissingAuthenticationData(req, targetElection, req, voter_id)
         if (missingAuthData !== null) {
             throw new Unauthorized(missingAuthData);
@@ -122,7 +127,7 @@ async function makeBallotEvent(req: IElectionRequest, targetElection: Election, 
         requestId: req.contextId ? req.contextId : randomUUID(),
         inputBallot: inputBallot as Ballot,
         roll: roll || undefined,
-        userEmail: undefined,
+        userEmail: undefined as string | undefined,
         isBallotUpdate: !!updatableBallot,
         // The version this update was built from; the store refuses to replace any other.
         expected_ballot_update_date: updatableBallot ? String(updatableBallot.update_date) : undefined,
@@ -243,9 +248,16 @@ async function castVoteController(req: IElectionRequest, res: Response, _next: N
         throw new BadRequest("Election is not open");
     }
 
-    const event = await makeBallotEvent(req, targetElection, req.body.ballot, 'submitted_via_browser')
+    // A vote that arrives with a token signed by the election's auth_key comes from the
+    // integration holding that key. It counts as an integration ballot on an election that
+    // lists that channel; elsewhere it stays a browser ballot, as it was before channels existed.
+    const submitType: BallotSubmitType =
+        req.signed_by_election_key && allowsSubmitType(targetElection.settings, 'submitted_via_integration')
+            ? 'submitted_via_integration'
+            : 'submitted_via_browser';
+    const event = await makeBallotEvent(req, targetElection, req.body.ballot, submitType)
 
-    event.userEmail = event.roll?.email ?? AccountService.extractUserFromRequest(req)?.email ?? req.body.receiptEmail;
+    event.userEmail = receiptRecipient(req, targetElection, event.roll?.email);
 
     const ctx = Logger.createContext(event.requestId);
     try {
@@ -279,6 +291,19 @@ async function castVoteController(req: IElectionRequest, res: Response, _next: N
     Logger.debug(req, "CastVoteController done, saved event to store");
 };
 
+
+// Who gets the receipt email. The server never mails an address the caller typed in
+// (the old `receiptEmail` body field let anyone make us email arbitrary people). It uses:
+//  - the roll's email on a closed election, where an election official entered it; or
+//  - the verified email of the voter's own BetterVoting account.
+// On open elections the roll's email is whatever identity the request presented, which on
+// an auth_key election is signed by the election's creator, so it is not used.
+function receiptRecipient(req: IElectionRequest, election: Election, rollEmail: string | undefined): string | undefined {
+    if (election.settings.voter_access === 'closed' && rollEmail) return rollEmail;
+    // Read the account from the id_token directly: on auth_key elections req.user is the
+    // election-key identity, not the BetterVoting account.
+    return getVerifiedEmail(AccountService.extractUserFromRequest(req)) ?? undefined;
+}
 
 async function handleCastVoteEvent(job: { id: string; data: CastVoteEvent; }):Promise<void> {
     const event = job.data;
