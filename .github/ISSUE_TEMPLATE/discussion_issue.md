@@ -27,6 +27,6 @@ assignees: ''
 ### Recommended Action Items
 - [ ] Make a new issue
 - [ ] Discuss with team
-- [ ] Let a Team Lead know
+- [ ] Let the project manager know
 
 (optional: elaborate on action items here)

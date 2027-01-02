@@ -6,7 +6,7 @@ labels: 'Role: Missing'
 assignees: ''
 ---
 
-> 💬Triage Note for Dev Leads: Onboarding issues should be triaged differently that other issues. Instead of updating labels and milestones, Dev Leads should follow the steps under GitHub Permissions.
+> 💬Triage note for the project manager: Onboarding issues are triaged differently than other issues. Instead of updating labels, follow the steps under GitHub Permissions.
 
 ### Overview
 As a developer on BetterVoting this issue will be your companion and a place to track your progress with the path we have set out for you.
@@ -24,12 +24,12 @@ Sections
  1 - [Joining the team](#section-1)
  2 - [GitHub Permissions](#section-2)
  3 - [Development Environment Setup](#section-3)
- 4 - [First GitHub Issue (GFI)](#section-4)
+ 4 - [First GitHub Issue](#section-4)
  5 - [Weekly Updates](#section-5)
  6 - [1st Pull Request](#section-6)
  7 - [Additional reading 1](#section-7)
- 8 - [2nd good first issue](#section-8)
- 9 - [Pull Request Reviews - GFI](#section-9)
+ 8 - [2nd issue](#section-8)
+ 9 - [First Pull Request Reviews](#section-9)
 10 - [Additional reading 2](#section-10)
 11 - [Small Issue](#section-11)
 12 - [Pull Request Reviews - Small](#section-12)
@@ -65,17 +65,17 @@ Sections
 
 This section will grant you sufficient GitHub permissions for self assigning issues, and moving items on the project board.
 
-Please continue to [Section 3](#section-3) while a Dev Lead completes their steps, then return here to complete the section.
+Please continue to [Section 3](#section-3) while the project manager completes their steps, then return here to complete the section.
 
-Executed by Dev Lead
+Executed by the project manager
 
 - [ ] Navigate to the [BetterVoting Repo](https://github.com/Equal-Vote/bettervoting), then enter the "Settings" tab, and open the "Collaborators and teams" tab.
 - [ ] Click "Add People" to add the new team member and grant them Triage Access
 - [ ] Wait for the team member to accept the invitation
-- [ ] Navigate to the [BetterVoting Project Board](https://github.com/orgs/Equal-Vote/projects/3/views/1)
+- [ ] Navigate to the [BetterVoting Project Board](https://github.com/orgs/Equal-Vote/projects/5)
 - [ ] Using the 3 dots in the top right open "Settings", then go to "Manage Access" 
 - [ ] Invite the new team member to have the "Write" role
-- [ ] Move the issue into the Prioritized Backlog
+- [ ] Move the issue to the "To Do" column
 - [ ] Leave a comment on this issue indicating that the steps were completed
 
 ```
@@ -136,12 +136,12 @@ Executed by New Team Member
 [**⇧** Table of Contents](#table-of=contents)
 
 <a name="section-4"></a>
-#### 4 - FINDING AND ASSIGNING YOUR FIRST GITHUB ISSUE (GFI)
+#### 4 - FINDING AND ASSIGNING YOUR FIRST GITHUB ISSUE
 - [ ] Read the [Issue Label Descriptions](https://docs.bettervoting.com/contributions/4_issue_lifecycle.html#issue-labels) in the Issue life cycle document
-- [ ] Read the [Assigning Issues Section](https://docs.bettervoting.com/contributions/4_issue_lifecycle.html#issue-assignment-progression)
-- [ ] Take the first issue from this prefiltered view of the project board (status: prioritized backlog, good first issues = [dev: GFI](https://github.com/orgs/Equal-Vote/projects/3/views/4)
-  - [ ] Follow the steps from [Assigning Issues Section](https://docs.bettervoting.com/contributions/4_issue_lifecycle.html#issue-assignment-progression) to assign yourself your first issue.
-  - [ ] Move your issue from the Project Board's "Prioritized Backlog" column to the "In progress" column and start working on the issue
+- [ ] Read the [Finding something to work on](https://docs.bettervoting.com/contributions/4_issue_lifecycle.html#finding-something-to-work-on)
+- [ ] Pick an issue from the Well-Defined view of the [project board](https://github.com/orgs/Equal-Vote/projects/5). Look for one labeled `Complexity: Small`. If there isn't one, ask in the [#bettervoting slack channel](https://starvoting.slack.com/archives/C01EBAT283H)
+  - [ ] Follow the steps from [Finding something to work on](https://docs.bettervoting.com/contributions/4_issue_lifecycle.html#finding-something-to-work-on) to assign yourself your first issue.
+  - [ ] Move your issue from the Project Board's "To Do" column to the "In Progress" column and start working on the issue
 - [ ] Post the following message in a comment below on this issue and then answer it.
     ```
     ### 4 - FINDING AND ASSIGNING YOUR FIRST GITHUB ISSUE update
@@ -180,7 +180,7 @@ Executed by New Team Member
 #### 6 - SUBMITTING YOUR FIRST PULL REQUEST
 - [ ] Read [How to open a pull request](https://docs.bettervoting.com/contributions/developers/2_how_to_open_a_pull_request.html)
 - [ ] Once you've opened the pull request verify that the PR is linked in your original issue (this should happen automatically if the correct [linking convention](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue))
-- [ ] Move your issue into the "Questions / In Review" lane on the project board and a helper will come by to help review. (Feel free to proceed to [Section 7](#section-7)) while you wait)
+- [ ] Move your issue to the "In Review" column on the project board so that others know it's ready for review. (Feel free to proceed to [Section 7](#section-7)) while you wait)
 - [ ] Once your pull request has been accepted, post the following message in a comment below on this issue and then answer it.
    ```
    ### 6 - PULL REQUESTS update
@@ -215,9 +215,9 @@ Executed by New Team Member
 [**⇧** Table of Contents](#table-of=contents)
 
 <a name="section-8"></a>
-#### 8 - MOVE ON TO 2ND GOOD FIRST ISSUE (AKA, IT GETS EASIER!)
+#### 8 - MOVE ON TO YOUR 2ND ISSUE (AKA, IT GETS EASIER!)
 
-Now that you've completed a good first issue, you can add yourself to the contributor list! This will also be your second good first issue.
+Now that you've completed your first issue, you can add yourself to the contributor list! This will also be your second issue.
 
 We have you do another simple issue because this we want you to 
  - see the difference once you have successful setup your dev environment
@@ -237,7 +237,7 @@ Add <insert your name> to the contributor list
 Overview
 
 ```
-<insert your name> has completed a good first issue, and is ready to listed among the contributors. Keeping the contributor list updated allows members to get recognition and helps reflect the scope of our team. 
+<insert your name> has completed their first issue, and is ready to be listed among the contributors. Keeping the contributor list updated allows members to get recognition and helps reflect the scope of our team. 
 ```
 
 Action Items
@@ -261,20 +261,19 @@ bettervoting.com/about
 ```
 
 - [ ] Create the issue
-- [ ] Update the Complexity and Role. In general you should always replace these labels whenever creating a new issue.
-   - [ ] Replace the default "Complexity: Missing" with "Good First Issue"
+- [ ] Update the Complexity and Role. In general you should always set these labels when creating a new issue.
+   - [ ] Add the "Complexity: Small" label
    - [ ] Replace the default "Role: Missing" with "Role: Front End"
-- [ ] Update the Milestone, Project Lane, and Assignment. This is an exception from our standard process. Usually after creating an issue you should wait for the a Dev Lead to set the milestone and move it into the Prioritized Backlog before you can self assign.
-   - [ ] Set the milestone to "Project Management"
+- [ ] Update the project column and assignment. This is an exception from our standard process. Usually after creating an issue you should wait for the project manager to move it to To Do before you self assign.
    - [ ] Self-assign the issue
-   - [ ] Move the issue to the In Progress Lane
+   - [ ] Move the issue to the In Progress column
 - [ ] Submit your PR
 
 - Once your pull request has been accepted
    - [ ] Update your [Ongoing Skills List](#Ongoing_Skills_List) to check off "Pull Requests"
    - [ ] post the following message in a comment below on this issue and then answer it.
        ```
-       ### 8 - MOVE ON TO 2ND GOOD FIRST ISSUE update
+       ### 8 - MOVE ON TO YOUR 2ND ISSUE update
        >What is the number of your 2nd merged pull request?
        - #
        >Did you receive any reviews that required you to change anything on your PR? 
@@ -290,20 +289,20 @@ bettervoting.com/about
 
 <a name="section-9"></a>
 #### 9 - REVIEWING PULL REQUESTS
-Now that you have two merged `good first issue` PRs, you are eligible to review [good first issue PRs, Review Required](https://github.com/Equal-Vote/bettervoting/pulls?q=is%3Apr+is%3Aopen+label%3A%22good+first+issue%22+review%3Arequired+), and in general once you've solved an issue of a certain complexity, you will also be elligible to review PRs with that same complexity.
+Now that you have two merged PRs, you're ready to review other people's. Start with a small one from the [open PRs that need a review](https://github.com/Equal-Vote/bettervoting/pulls?q=is%3Apr+is%3Aopen+draft%3Afalse+review%3Arequired).
 
 See [How to review Pull Requests](https://github.com/hackforla/website/wiki/How-to-review-pull-requests) guide will teach you how to review pull requests.
 
 NOTE: We're working on our own version of the How to Review Pull Requests Document, details are at #1128.
 
-Continue to review 3 `good first issue` PRs. This repays the effort for the 2 PRs you submitted, and along with an extra review to account for members who haven't made it this far. All team members are encouraged to review PRs to build their own skills and to keep items progressing through the queue. Once a PR has been approved, a member of Dev Leads will do a final verification and merge the PR.
-- [ ] reviewed 1st `good first issue` pr
-- [ ] reviewed 2nd `good first issue` pr
-- [ ] reviewed 3nd `good first issue` pr
+Review 3 small PRs. This repays the effort for the 2 PRs you submitted, and along with an extra review to account for members who haven't made it this far. All team members are encouraged to review PRs to build their own skills and to keep items progressing through the queue. Once a PR has been approved, a maintainer will do a final verification and merge the PR.
+- [ ] reviewed 1st pr
+- [ ] reviewed 2nd pr
+- [ ] reviewed 3rd pr
    - [ ] After each PR that your review, please paste the following text in a comment below
       ```
-      ### 9 - PULL REQUEST REVIEWS - GFI - Update
-      I have reviewed a 'good first issue' PR #
+      ### 9 - FIRST PULL REQUEST REVIEWS - Update
+      I have reviewed PR #
       >Did you catch anything?
 
        - [ ] yes
@@ -320,11 +319,11 @@ Continue to review 3 `good first issue` PRs. This repays the effort for the 2 PR
  
       [return to section 9](#section-9)
       ```
-      - [ ] Once all 3 good first PRs have been merged, check of the box for "good first issue" under "Reviewed other people's Pull Requests" on the [Ongoing Skills List](#Ongoing_Skills_List)
-   - [ ] If there are no `good first issue` PRs to review right now, paste this comment instead and check back later.  You can also go onto section 10.
+      - [ ] Once all 3 PRs have been merged, check off the box for "first reviews" under "Reviewed other people's Pull Requests" on the [Ongoing Skills List](#Ongoing_Skills_List)
+   - [ ] If there are no small PRs to review right now, paste this comment instead and check back later.  You can also go onto section 10.
       ```
-      ### 9 - PULL REQUEST REVIEWS - GFI - Update
-      There are currently no `good first issue` PRs to review, but I'll check back later.
+      ### 9 - FIRST PULL REQUEST REVIEWS - Update
+      There are currently no small PRs to review, but I'll check back later.
       
       [return to section 9](#section-9)
       ```
@@ -332,7 +331,7 @@ Continue to review 3 `good first issue` PRs. This repays the effort for the 2 PR
 [**⇧** Table of Contents](#table-of=contents)
 
 <a name="section-10"></a>
-#### 10 - UNDERSTAND HOW TO PROGRESS THROUGH ISSUES IN THE PRIORITIZED BACKLOG AND ON ISSUE MAKING AND TEMPERATURE CHECK
+#### 10 - UNDERSTAND HOW TO PROGRESS THROUGH ISSUES AND ON ISSUE MAKING AND TEMPERATURE CHECK
 Congrats on making it this far.  Issues get more complicated from here, either they include more changes, or have several files to change or you have to research something that we are unsure how to do, or there is complicated logic that needs writing or rewriting. Each issue size that you take on will guide you to a more complicated level in sequence, and you can see from the labels and overviews what they are about.  
 
 Its important that you try to work on issues that fill in gaps in your knowledge (see the self tests for a reminder about what to look for).  
@@ -347,10 +346,10 @@ This will ensure you are a competent developer and an awesome collaborative cont
 
 - [ ] Let us know that you have re-reviewed your issues, have read the above and are continuing on the team
     ```
-    ### 10 - UNDERSTAND HOW TO PROGRESS THROUGH ISSUES IN THE PRIORITIZED BACKLOG AND ON ISSUE MAKING update
+    ### 10 - UNDERSTAND HOW TO PROGRESS THROUGH ISSUES AND ON ISSUE MAKING update
     >Up to now we have just been getting you ready.  Now the fun starts.  Are you continuing?
     - [ ] I'm so ready, bring it on (continuing)
-    - [ ] I am worn out from the setup and the good first issues but still game (continuing)
+    - [ ] I am worn out from the setup and the first issues but still game (continuing)
     - [ ] I won't be continuing, (please let us know why and close this issue)
     
     Comments:
@@ -362,7 +361,7 @@ This will ensure you are a competent developer and an awesome collaborative cont
 
 <a name="section-11"></a>
 #### 11 - MOVING ON TO A SMALL ISSUE
-- [ ] Assign yourself a small issue, for the role you have indicated, from this prefiltered view of the project board (status: prioritized backlog, small = [dev: small](https://github.com/orgs/Equal-Vote/projects/3/views/5))
+- [ ] Assign yourself a small issue, for the role you have indicated, from the To Do column of the [project board](https://github.com/orgs/Equal-Vote/projects/5). Look for the `Complexity: Small` label
 - [ ] Submit your PR  
 - [ ] Once your pull request has been merged post the following message in a comment below on this issue and then answer it:
     ```
@@ -453,9 +452,9 @@ This is the end of the onboarding guide for now, but your next steps will procee
  - Solve a large issue
  - Review a large issue
 
-From there continue to grab issues from the Prioritized Backlog, and we'll continue building a tomorrow with better elections!
+From there continue to grab issues from the To Do column, and we'll continue building a tomorrow with better elections!
 
- A dev lead may update this issue as we proceed to develop the onboarding template.
+ The project manager may update this issue as we proceed to develop the onboarding template.
 
 <a name="section-faq"></a>
 #### FAQ section
@@ -463,8 +462,8 @@ From there continue to grab issues from the Prioritized Backlog, and we'll conti
 <details><summary>What should I do if I have a question about an issue I'm working on, and I haven't gotten a response yet?</summary>
 
 - First, you should post the question or blocker as a comment on your assigned issue, so it can be easily referred to in the next bullet points.
-- Then, move the project board status to `Questions / In Review` so other developers can see it and potentially help answer your question. In addition, you will still need to post a Slack message or bring it up in meeting so we know you need help; see below for how to do that.
-- Also, you can post your question on the [#bettervoting slack channel](https://starvoting.slack.com/archives/C01EBAT283H) and link the issue you're working on, so other developers can see and respond.
+- Leave the issue in the `In Progress` column.
+- Then, post your question on the [#bettervoting slack channel](https://starvoting.slack.com/archives/C01EBAT283H) and link the issue you're working on, so other developers can see and respond.
 </details> 
 
 <details><summary>If you need to take some time off from the team</summary>
@@ -475,16 +474,15 @@ From there continue to grab issues from the Prioritized Backlog, and we'll conti
       I need to take some time off from the team. I believe I will be back on [Replace with DATE YOU WILL BE BACK]
        ```
    - Apply the label `away on hold`.
-   - Move your Onboarding Issue to the `Questions / In Review` column.
 - In addition, if you are assigned to an open issue (other than your Onboarding Issue), do the following for that issue:
    - If you have done some work on the issue, please write thorough documentation in a comment in that issue so that the issue can be handed off to another person, who can pick up working where you left off based on your notes.
-   - Move it to the 'New Issue Approval` column.
+   - Move it to the `To Do` column.
    - Then, unassign yourself from that issue.
 </details> 
 
 <details><summary>If you need to leave the team</summary>
 
-Contact a Dev Lead on slack, and let them know about your departure. Their contact information is listed the [BetterVoting About Page](bettervoting.com/about). They can sort out the project board and make sure that everything is in order. Good luck in your future endeavors!
+Contact the project manager on slack, and let them know about your departure. Their contact information is listed the [BetterVoting About Page](bettervoting.com/about). They can sort out the project board and make sure that everything is in order. Good luck in your future endeavors!
 
 </details> 
 
@@ -492,7 +490,7 @@ Contact a Dev Lead on slack, and let them know about your departure. Their conta
 
 ### Resources/Instructions
 - [Local Setup Guide](https://docs.bettervoting.com/contributions/developers/1_local_setup.html)
-- [GitHub Project Board - BetterVoting](https://github.com/orgs/Equal-Vote/projects/3)
+- [GitHub Project Board - BetterVoting](https://github.com/orgs/Equal-Vote/projects/5)
 - [BetterVoting HUB](https://docs.google.com/spreadsheets/d/1nN-w0hn2ltbtnczBVsaZONagAVBmUISyI7eXY5rnyqU/edit?gid=0#gid=0)
 - To find contact information team leads, please take a look at [The BetterVoting About Page](https://bettervoting.com/about)
 
@@ -543,7 +541,7 @@ Skills List, update as you do work on BetterVoting
 
    All Developers
    - Reviewed other people's Pull Requests
-      - [ ] good first issue ([section 9](#section-9))
+      - [ ] first reviews ([section 9](#section-9))
       - [ ] small ([section 12](#section-12))
       - [ ] medium
       - [ ] large

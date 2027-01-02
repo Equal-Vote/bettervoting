@@ -1,0 +1,56 @@
+name: New PR
+
+# Assigns each new PR to its author, and adds it to the project board unless it
+# closes an issue, since the issue already has the card. The board puts anything
+# that's added in the Inbox, so a PR gets triaged the same way an issue does.
+#
+# pull_request_target gives PRs from forks access to the tokens used here.
+# That also means this must never check out or run the PR's code.
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+  issues: read
+
+jobs:
+  triage:
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assign the author
+        if: "!github.event.pull_request.assignee"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: gh api --silent "repos/$REPO/issues/$PR/assignees" -f "assignees[]=$AUTHOR"
+
+      - name: Check for a linked issue
+        id: linked
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
+        run: |
+          sleep 15 # GitHub links issues shortly after the PR is opened
+          count=$(gh api graphql -f id="$PR_ID" -f query='
+            query($id: ID!) { node(id: $id) { ... on PullRequest { closingIssuesReferences { totalCount } } } }
+          ' --jq .data.node.closingIssuesReferences.totalCount)
+          echo "Linked issues: $count"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      - name: Add to the project board
+        if: steps.linked.outputs.count == '0'
+        env:
+          # The built-in token can't edit organization projects. This one needs
+          # read and write access to Equal-Vote's projects, and nothing else.
+          GH_TOKEN: ${{ secrets.PROJECT_BOARD_TOKEN }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
+          PROJECT_ID: PVT_kwDOBKU4384BxyxB # https://github.com/orgs/Equal-Vote/projects/5
+        run: |
+          gh api graphql --silent -f project="$PROJECT_ID" -f content="$PR_ID" -f query='
+            mutation($project: ID!, $content: ID!) {
+              addProjectV2ItemById(input: {projectId: $project, contentId: $content}) { item { id } }
+            }'

@@ -43,3 +43,7 @@ _Avoid_: Entitlement amount (reads as money)
 **Voter Block**:
 The unit a voter-limit increase is bought in: a fixed number of voters at a fixed Unit Price. A purchase's quantity counts Voter Blocks, never voters.
 _Avoid_: Additional voters (names the effect, not the unit), voter pack
+
+**Well-Defined**:
+Said of an issue that someone, or their agent, could finish using only what's written in it. It describes how complete the issue is, not its size, so a large issue can be Well-Defined.
+_Avoid_: Good first issue (implies small and for newcomers)
