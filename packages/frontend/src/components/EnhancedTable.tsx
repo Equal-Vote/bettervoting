@@ -427,6 +427,7 @@ function filterData<T>(array: readonly T[], headCells: HeadCell[], filters: any[
 
 function EnhancedTableHead(props: EnhancedTableHeadProps) {
   const { order, orderBy, onRequestSort } = props;
+  const { t } = useSubstitutedTranslation();
 
   const createSortHandler =
     (property: keyof TableData) => (event: MouseEvent<unknown>) => {
@@ -484,18 +485,13 @@ function EnhancedTableHead(props: EnhancedTableHeadProps) {
               />
             }
             {headCell.filterType === 'groups' &&
-              <FormControl sx={{ my: 1, width: 130 }} size="small">
+              <FormControl sx={{ my: 1, width: 175 }} size="small">
                 <Select
                   multiple
+                  displayEmpty
                   value={Object.keys(props.filters[cellInd]).filter(group => props.filters[cellInd][group]) as (| ElectionState)[]}
                   onChange={(e) => handleGroupFilterChange(cellInd, e.target.value as ("" | ElectionState)[])}
-                  renderValue={(selected: ("" | ElectionState)[]) => (
-                    <Box sx={{ display: 'flex', gap: 0.5 }}>
-                      {selected.map((value: "" | ElectionState) => (
-                        <Chip key={value} label={''} sx={makeChipStyle(value)} />
-                      ))}
-                    </Box>
-                  )}
+                  renderValue={() => t('table.select_category')}
                 >
                   {Object.keys(headCell.filterGroups).map((group, i) => (
                     <MenuItem key={`group-${i}`} value={group}>

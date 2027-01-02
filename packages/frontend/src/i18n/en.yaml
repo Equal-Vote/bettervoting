@@ -1344,6 +1344,7 @@ verified_email:
 # Table filters
 table:
   no_filter_matches: Nothing matches your filters
+  select_category: Select category
 
 # Email Templates
 emails:
