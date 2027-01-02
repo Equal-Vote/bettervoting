@@ -1,10 +1,11 @@
 import { ElectionRoll } from "./ElectionRoll";
-import { ElectionSettings, electionSettingsValidation } from "./ElectionSettings";
+import { ElectionSettings, electionSettingsValidation, allowsSubmitType } from "./ElectionSettings";
 import { ElectionState, validElectionStates } from "./ElectionStates";
 import { Race } from "./Race";
 import { Uid } from "./Uid";
 import { raceValidation } from "./Race";
-import { checkForDuplicates, emailRegex } from "./Util";
+import { checkForDuplicates } from "./Util";
+import { AUDIT_NOTE_MAX_LENGTH } from "./AuditLog";
 
 export { ElectionState }
 
@@ -30,11 +31,16 @@ export interface Election {
     head:           boolean;// Head version of this object
     ballot_source:  'live_election' | 'prior_election';
     public_archive_id?: string;
+    // Optional admin explanation for the action that produced this version
+    // (finalize, open/close, archive, publish results). Shown in the public
+    // audit log next to that event. Set per write by the model; never carried
+    // over from the previous version. See AuditLog.ts for the length bound.
+    audit_note?:    string | null;
 }
 type Omit<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>>
 export type PartialBy<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>
 
-export interface NewElection extends PartialBy<Election,'election_id'|'create_date'|'update_date'|'head'> {}
+export type NewElection = PartialBy<Election,'election_id'|'create_date'|'update_date'|'head'>;
 
 export function electionValidation(obj:Election): string | null {
   if (!obj){
@@ -108,7 +114,7 @@ export function electionValidation(obj:Election): string | null {
     }
     let raceErrors = ''
     obj.races.forEach(race => {
-      let raceError = raceValidation(race)
+      const raceError = raceValidation(race)
       if (raceError){
         raceErrors += `race_id: ${race.race_id}: ${raceError} `
       }
@@ -123,7 +129,7 @@ export function electionValidation(obj:Election): string | null {
   if (!obj.settings){
     return "Invalid Election Settings";
   } else {
-    const settingsError = electionSettingsValidation(obj.settings, obj.state);
+    const settingsError = electionSettingsValidation(obj.settings);
     if (settingsError){
       return settingsError;
     }
@@ -141,6 +147,11 @@ export function electionValidation(obj:Election): string | null {
     if (!obj.auth_key.includes('-----BEGIN PUBLIC KEY-----')) {
       return "auth_key must be a PEM-encoded RS256 public key";
     }
+  }
+  // An integration ballot is one signed with the private key matching auth_key, so an
+  // election without an auth_key has no way to receive one.
+  if (obj.settings && allowsSubmitType(obj.settings, 'submitted_via_integration') && !obj.auth_key) {
+    return "Only an election with an auth_key can allow ballots submitted via integration";
   }
   if (obj.claim_key_hash && typeof obj.claim_key_hash !== 'string'){
     return "Invalid Claim Key Hash";
@@ -163,6 +174,14 @@ export function electionValidation(obj:Election): string | null {
   if (obj.head && typeof obj.head !== 'boolean'){
     return "Invalid Head";
   }
+  if (obj.audit_note !== undefined && obj.audit_note !== null) {
+    if (typeof obj.audit_note !== 'string') {
+      return "Invalid Audit Note";
+    }
+    if (obj.audit_note.length > AUDIT_NOTE_MAX_LENGTH) {
+      return `Audit Note exceeds ${AUDIT_NOTE_MAX_LENGTH} characters`;
+    }
+  }
 
   //TODO... etc
   return null;
@@ -173,23 +192,29 @@ export function removeHiddenFields(obj: Election): void {
 }
 
 export function getPrecinctFilteredElection(obj:Election, electionRoll: ElectionRoll|null):Election {
+  const shouldFilter = obj.state === 'open' && voterGroupsActive(obj);
   return {
     ...obj,
-    races: (obj.state === 'open')?
+    races: shouldFilter ?
       getApprovedRaces(obj, electionRoll?.precinct)
     :
       obj.races
   }
 }
 
+// Voter groups are assigned on voter roll entries, so they only take effect when the
+// election uses a voter roll; an election anyone with the link can vote in ignores them.
+export function voterGroupsActive(election:Election): boolean {
+  return election.settings.voter_groups_enabled === true && election.settings.voter_access !== 'open';
+}
+
 // Where should this belong..
 export function getApprovedRaces(election:Election, voterPrecinct:string|null|undefined): Race[] {
+  if (!voterGroupsActive(election)) return election.races;
   return election.races.filter((race:Race) => {
     // If precincts aren't defined, open to all voters
     if(!race.precincts) return true;
-    // If race precinct list contains voter's precinct
-    if(voterPrecinct && race.precincts.includes(voterPrecinct)) return true;
-    // If race has precincts, but voter precinct doesn't match
+    if(race.precincts.includes(voterPrecinct ?? '')) return true;
     return false;
   })
 }

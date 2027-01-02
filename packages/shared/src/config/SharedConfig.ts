@@ -1,5 +1,4 @@
 export const sharedConfig = {
-    FREE_TIER_PRIVATE_VOTER_LIMIT: 100,
     ELECTION_VOTER_LIMIT_OVERRIDES: {
         'ee948c52-f79e-4449-acb1-1296debc0884': 10,
         'h33qt8': 1000, // Brianna Johns, Gathering for Open Science Hardware
@@ -9,6 +8,13 @@ export const sharedConfig = {
         'x36qt9': 400, // Thijs Kleinpaste, Bike farm
         't7dyvf': 400, // Thijs Kleinpaste, Bike farm #2
         'g8jf8t': 200, // Python Steering Election
+        'vwqgm6': 600, // AMPFA Union Poll
+        '79p6yw': 30000, // Arend 25k test
+        '29x62f': 28000, // FOSS United 2026 Election
+        'g39cd2': 600, // AMPFA Union Poll #2 
+        'cj3dhv': 600, // AMPFA Union Poll #3
+        'bmfh8k': 300, // Python 2027 Steering Election
+        '4k9y4b': 6600, // DSA-LA 2027
     },
     TEMPORARY_ACCESS_HOURS: 10,
     CLASSIC_DOMAIN: 'https://classic.star.vote',
@@ -20,7 +26,7 @@ export const sharedConfig = {
     FF_PRECINCTS: 'false',
     FF_THEMES: 'false',
     FF_ALL_STATS: 'false',
-    FF_AUDIT_LOG: 'false',
+    FF_PAYMENTS: 'false', // frontend-only: pay-at-finalize UI (itemized cost, checkout dialogs, return page)
     DEV_USERS: [
         'bc111019-40b1-41ad-9cc4-c292d3a8dc84', // Arend -  primary
         'df7d74a1-a2f6-48a7-b386-64705d1ec629', // Arend

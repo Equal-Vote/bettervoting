@@ -18,13 +18,13 @@ export function orDefault<T>(data: T | null, def:T):T {
     return data;
   }
 
-export function responseErr(res:Response, req:Request, code:number, errMessage:string, extraData?:any){
+export function responseErr(res:Response, req:Request, code:number, errMessage:string, extraData?:Record<string, unknown>): void {
   errMessage += reqIdSuffix(req);
   if (extraData == null){
     extraData = {};
   }
   extraData.error = errMessage;
-  return res.status(code).json(extraData);
+  res.status(code).json(extraData);
 }
 
 interface ImageKitLayer{
@@ -36,7 +36,7 @@ const formatImageKitURL = (layers: ImageKitLayer[]) : string => {
     ...layers.map(
       l => [
         l['type'],
-        ...[Object.entries(l).filter(([k, v]) => k != 'type').map(([k, v]) => `${k}-${encodeURIComponent(v)}`)],
+        ...[Object.entries(l).filter(([k, _v]) => k != 'type').map(([k, v]) => `${k}-${encodeURIComponent(v)}`)],
         ((l['type'] as string).startsWith('l')? 'l-end' : '')
       ].join(',')
     ).join(':'),
@@ -54,9 +54,9 @@ const truncName = (name: string, maxSize: number) => {
 interface TagObject{
   [key: string]: string
 }
-let ElectionsModel =  ServiceLocator.electionsDb();
-export async function getMetaTags(req: any) : Promise<TagObject>  {
-  let parts = req.url.split('/');
+const ElectionsModel =  ServiceLocator.electionsDb();
+export async function getMetaTags(req: Request) : Promise<TagObject>  {
+  const parts = req.url.split('/');
   let election:Election|null;
 
   // list copied from App.tsx
@@ -66,15 +66,15 @@ export async function getMetaTags(req: any) : Promise<TagObject>  {
     const electionID = (parts[1] == 'Election' ? parts[2] : parts[1])
     try{
       election = await ElectionsModel.getElectionByID(electionID, req);
-    } catch (err:any) {
+    } catch (_err: unknown) {
       election = null;
     }
   }
 
-  let race = election?.races?.[0] ?? undefined;
-  let len = race?.candidates.length ?? 0;
-  let n_hidden = (len > 5) ? 1 : (5-len);
-  let n_cropped = (len > 5) ? 0 : (5-len);
+  const race = election?.races?.[0] ?? undefined;
+  const len = race?.candidates.length ?? 0;
+  const n_hidden = (len > 5) ? 1 : (5-len);
+  const n_cropped = (len > 5) ? 0 : (5-len);
 
   const sanitizeText = (text: string) => text ? sanitizeHtml(text, { allowedTags: [], allowedAttributes: {} }) : text;
 

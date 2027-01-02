@@ -1,7 +1,6 @@
 import { Candidate } from "./Candidate";
 import { Uid } from "./Uid";
 import { checkForDuplicates } from "./Util";
-import { candidateValidation } from "./Candidate";
 import { WriteInCandidate } from "./WriteIn";
 
 export const validVotingMethods = ['STAR', 'STAR_PR', 'Approval', 'RankedRobin', 'IRV', 'Plurality', 'STV'] as const;
@@ -25,7 +24,7 @@ export interface Race {
     voting_method:  VotingMethod; //voting method to be used
     num_winners:    number; // number of winners
     candidates:     Candidate[]; // list of candidates
-    precincts?:     String[]; // list of precincts that vote in this election, if null then open to all precincts
+    precincts?:     string[]; // list of precincts that vote in this election, if null then open to all precincts
     enable_write_in?: boolean; //Allow voters to write in candidates
     write_in_candidates?: WriteInCandidate[]
 }
@@ -57,13 +56,6 @@ export function raceValidation(obj:Race):string | null {
         if (checkForDuplicates(obj.candidates.map(candidate => candidate.candidate_name))){
             return "Duplicate Candidate Names";
         }
-        let candidateErrors = '';
-        obj.candidates.forEach(candidate => {
-            const candidateError = candidateValidation(candidate);
-            if (candidateError){
-                candidateErrors += `candidate_id: ${candidate.candidate_id}: ${candidateError} `;
-            }
-        });
     }
     return null;
     

@@ -1,8 +1,7 @@
-import { IRequest, reqIdSuffix } from "../IRequest"
+import { IRequest, IUser } from "../IRequest"
 import { Election, electionValidation } from "@equal-vote/star-vote-shared/domain_model/Election";
 import Logger from "../Services/Logging/Logger"
 import { BadRequest, Unauthorized } from "@curveball/http-errors";
-import { Response } from 'express';
 import { roles } from "@equal-vote/star-vote-shared/domain_model/roles";
 import { permission } from '@equal-vote/star-vote-shared/domain_model/permissions';
 import { createHash, randomInt } from "crypto";
@@ -26,23 +25,33 @@ export async function expectValidElectionFromRequest(req:IRequest):Promise<Elect
     return inputElection;
 }
 
-export function catchAndRespondError(req:IRequest, res:Response, err:any):Response<any, Record<string, any>> {
-    var status = 500;
-    if (err.httpStatus) {
-        status = err.httpStatus;
-    }
-    var msg = "Error";
-    if (err.detail) {
-        msg = err.detail;
-    }
-    msg += reqIdSuffix(req);
-    return res.status(status).json({error:msg});
-}
-
-export function expectPermission(roles:roles[],permission:permission):any {
+export function expectPermission(roles:roles[],permission:permission): void {
         if (!roles.some( (role) => permission.includes(role))){
             throw new Unauthorized("Does not have permission")
       }
+}
+
+// Temp owners (a temp_id cookie, req.user.typ === 'TEMP_ID') get the full owner role
+// during the temporary-access window, but finalizing is reserved for accounts: the
+// wizard already blocks it in the UI, and this keeps a direct POST from bypassing that.
+export function expectPermanentUser(user: IUser | undefined, message = "Create an account to finalize this election"): void {
+    if (!user?.sub || user.typ === 'TEMP_ID') {
+        throw new Unauthorized(message)
+    }
+}
+
+// Write-ins only count once an election admin approves them (see setWriteInResultsController),
+// so an election with write-ins must end up with a signed-in owner. Drafts are fine: finalizing
+// already requires a signed-in user (expectPermanentUser above). This closes the other route,
+// creating the election already finalized, as the wizard's ownerless "Publish Now" does;
+// otherwise nobody could ever approve a write-in and every write-in vote would be dropped.
+export function expectOwnerForWriteIns(election: Election, user: IUser | undefined): void {
+    const hasWriteIns = (election.races ?? []).some((race) => race.enable_write_in);
+    if (!hasWriteIns || election.state === 'draft') return;
+    expectPermanentUser(user);
+    if (election.owner_id !== user?.sub) {
+        throw new BadRequest("Elections with write-in candidates must be owned by the signed-in user who creates them");
+    }
 }
 
 // All electionDB writes require an expected_update_date for optimistic concurrency

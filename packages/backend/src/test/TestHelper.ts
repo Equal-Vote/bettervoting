@@ -2,25 +2,28 @@ import { Ballot, NewBallot } from "@equal-vote/star-vote-shared/domain_model/Bal
 import { Election } from "@equal-vote/star-vote-shared/domain_model/Election";
 import { Uid } from "@equal-vote/star-vote-shared/domain_model/Uid";
 import { VoterAuth } from "@equal-vote/star-vote-shared/domain_model/VoterAuth";
+import { ElectionEntitlements } from "@equal-vote/star-vote-shared/domain_model/Entitlement";
 import makeApp from "../app";
 import Logger from "../Services/Logging/Logger";
 import { TestLoggerImpl } from "../Services/Logging/TestLoggerImpl";
 import ServiceLocator  from "../ServiceLocator"
-import { MockEventQueue } from "../Services/EventQueue/MockEventQueue";
 import { candidate, rawVote } from "@equal-vote/star-vote-shared/domain_model/ITabulators";
-const request = require("supertest");
+import request, { Response as SupertestResponse, Test as SupertestTest } from "supertest";
+import EmailService from "../Services/Email/EmailService";
+import { MockEventQueue } from "../Services/EventQueue/MockEventQueue";
 
 type ElectionResponse = {
     statusCode: number;
-    err: Object | null;
+    err: object | null;
     election: Election;
     precinctFilteredElection: Election;
     voterAuth: VoterAuth;
+    entitlements?: ElectionEntitlements; // only on GET /Election/:id
 };
 
 type BallotResponse = {
     statusCode: number;
-    err: Object | null;
+    err: object | null;
     election: Election;
     voterAuth: VoterAuth;
 };
@@ -38,31 +41,34 @@ export const mapMethodInputs = (names: string[], votes: (number | null)[][]): [c
 export class TestHelper {
     public expressApp;
     public logger: TestLoggerImpl;
-    public emailService: any;
-    public eventQueue:any;
+    public emailService: EmailService;
+    public eventQueue: Promise<MockEventQueue>;
 
     private ctx = Logger.createContext("testHelper");
 
     constructor() {
         this.emailService = ServiceLocator.emailService();
-        this.eventQueue = ServiceLocator.eventQueue();
+        // ServiceLocator is jest.mock()'d in tests (see setupTests.ts), and that mock's
+        // eventQueue() resolves to a MockEventQueue — narrower than the real module's
+        // declared Promise<IEventQueue>, which TS can't see through the mock swap.
+        this.eventQueue = ServiceLocator.eventQueue() as Promise<MockEventQueue>;
         this.expressApp = makeApp();
         this.logger = new TestLoggerImpl().setup();
     }
 
-    getRequest(url: string, userToken: string | null, customToken: string| null = null, tempId: string|null=null) {
-        var r = request(this.expressApp)
+    getRequest(url: string, userToken: string | null, customToken: string| null = null, tempId: string|null=null, extraCookies: Record<string, string> = {}) {
+        let r = request(this.expressApp)
             .get(url)
             .set("Accept", "application/json");
-        r = this.addUserTokenVoterIdCookie(r, userToken, null, customToken, tempId);
+        r = this.addUserTokenVoterIdCookie(r, userToken, null, customToken, tempId, extraCookies);
         return r;
     }
 
-    postRequest(url: string, body: Object, userToken: string | null, customToken: string| null = null, tempId: string|null=null) {
-        var r = request(this.expressApp)
+    postRequest(url: string, body: object, userToken: string | null, customToken: string| null = null, tempId: string|null=null, extraCookies: Record<string, string> = {}) {
+        let r = request(this.expressApp)
             .post(url)
             .set("Accept", "application/json");
-        r = this.addUserTokenVoterIdCookie(r, userToken, null, customToken, tempId);
+        r = this.addUserTokenVoterIdCookie(r, userToken, null, customToken, tempId, extraCookies);
         return r.send(body);
     }
 
@@ -88,9 +94,11 @@ export class TestHelper {
         election: Election,
         userToken: string | null,
         customToken: string | null = null,
-        tempId: string | null = null
+        tempId: string | null = null,
+        // e.g. the `${election_id}_claim_key` cookie a temp owner needs for edit access
+        extraCookies: Record<string, string> = {}
     ): Promise<ElectionResponse> {
-        const current = await this.fetchElectionById(election.election_id, userToken, customToken, tempId);
+        const current = await this.fetchElectionById(election.election_id, userToken, customToken, tempId, extraCookies);
         const res = await this.postRequest(
             `/API/Election/${election.election_id}/edit`,
             {
@@ -99,25 +107,32 @@ export class TestHelper {
             },
             userToken,
             customToken,
-            tempId
+            tempId,
+            extraCookies
         );
         return this.electionResponse(res);
     }
 
+    // extraCookies lets a temp owner send its `<election_id>_claim_key` cookie alongside temp_id.
     async finalizeElection(
         election_id: Uid,
-        userToken: string | null
+        userToken: string | null,
+        tempId: string | null = null,
+        extraCookies: Record<string, string> = {}
     ): Promise<ElectionResponse> {
-        const current = await this.fetchElectionById(election_id, userToken);
+        const current = await this.fetchElectionById(election_id, userToken, null, tempId, extraCookies);
         const res = await this.postRequest(
             `/API/Election/${election_id}/finalize`,
             { expected_update_date: current.election?.update_date },
-            userToken
+            userToken,
+            null,
+            tempId,
+            extraCookies
         );
         return this.electionResponse(res);
     }
 
-    private electionResponse(res: any): ElectionResponse {
+    private electionResponse(res: SupertestResponse): ElectionResponse {
         if (res.statusCode != 200) {
             return {
                 statusCode: res.statusCode,
@@ -133,6 +148,7 @@ export class TestHelper {
             election: res.body.election,
             precinctFilteredElection: res.body.precinctFilteredElection,
             voterAuth: res.body.voterAuth,
+            entitlements: res.body.entitlements,
         };
     }
 
@@ -140,22 +156,37 @@ export class TestHelper {
         electionId: Uid,
         userToken: string | null,
         customToken: string | null = null,
-        tempId: string | null = null
+        tempId: string | null = null,
+        extraCookies: Record<string, string> = {}
     ): Promise<ElectionResponse> {
         const res = await this.getRequest(
             `/API/Election/${electionId}`,
             userToken,
             customToken,
-            tempId
+            tempId,
+            extraCookies
         );
         return this.electionResponse(res);
+    }
+
+    async fetchElectionByIdWithVoterId(
+        electionId: Uid,
+        userToken: string | null,
+        voterId: string | null
+    ): Promise<ElectionResponse> {
+        let req = request(this.expressApp)
+            .get(`/API/Election/${electionId}`)
+            .set("Accept", "application/json");
+
+        req = this.addUserTokenVoterIdCookie(req, userToken, voterId, null, null);
+        return this.electionResponse(await req);
     }
 
     async submitBallot(
         electionId: Uid,
         ballot: Ballot | NewBallot,
         userToken: string | null
-    ): Promise<any> {
+    ): Promise<SupertestResponse> {
         return this.postRequest(
             `/API/Election/${electionId}/vote`,
             { ballot: ballot },
@@ -174,7 +205,7 @@ export class TestHelper {
             userToken,
             customToken
         );
-        var err = null;
+        let err = null;
         if (res.statusCode != 200) {
             err = res.body;
         }
@@ -192,14 +223,14 @@ export class TestHelper {
         voterId: string | null, 
         customToken: string| null = null
     ): Promise<BallotResponse> {
-        var req = request(this.expressApp)
+        let req = request(this.expressApp)
             .post(`/API/Election/${electionId}/ballot`)
             .set("Accept", "application/json");
 
         req = this.addUserTokenVoterIdCookie(req, userToken, voterId, customToken, null);
 
         const res = await req.send({});
-        var err = null;
+        let err = null;
         if (res.statusCode != 200) {
             err = res.body;
         }
@@ -217,8 +248,8 @@ export class TestHelper {
         userToken: string | null,
         voterId: string | null,
         customToken: string| null = null
-    ): Promise<any> {
-        var r = request(this.expressApp)
+    ): Promise<SupertestResponse> {
+        let r = request(this.expressApp)
             .post(`/API/Election/${electionId}/vote`)
             .set("Accept", "application/json");
 
@@ -228,11 +259,11 @@ export class TestHelper {
 
     async submitElectionRoll(
         electionId: Uid,
-        electionRoll: any[],
+        electionRoll: unknown[],
         userToken: string | null,
         customToken: string| null = null
-    ): Promise<any> {
-        var r = request(this.expressApp)
+    ): Promise<SupertestResponse> {
+        let r = request(this.expressApp)
             .post(`/API/Election/${electionId}/rolls`)
             .set("Accept", "application/json");
 
@@ -244,8 +275,8 @@ export class TestHelper {
         electionId: Uid,
         userToken: string | null,
         customToken: string| null = null
-    ): Promise<any> {
-        var r = request(this.expressApp)
+    ): Promise<SupertestResponse> {
+        let r = request(this.expressApp)
             .delete(`/API/Election/${electionId}/rolls`)
             .set("Accept", "application/json");
 
@@ -253,12 +284,24 @@ export class TestHelper {
         return r.send();
     }
 
+    async deleteAllBallots(
+        electionId: Uid,
+        userToken: string | null,
+    ): Promise<SupertestResponse> {
+        let r = request(this.expressApp)
+            .delete(`/API/Election/${electionId}/ballots`)
+            .set("Accept", "application/json");
+
+        r = this.addUserTokenVoterIdCookie(r, userToken, null, null, null);
+        return r.send();
+    }
+
     async fetchElectionRoll(
         electionId: Uid,
         userToken: string | null,
         customToken: string| null = null
-    ): Promise<any> {
-        var r = request(this.expressApp)
+    ): Promise<SupertestResponse> {
+        let r = request(this.expressApp)
             .get(`/API/Election/${electionId}/rolls`)
             .set("Accept", "application/json");
 
@@ -267,13 +310,14 @@ export class TestHelper {
     }
 
     private addUserTokenVoterIdCookie(
-        req: any,
+        req: SupertestTest,
         userToken: string | null,
         voterId: string | null,
         customToken: string | null,
         tempId: string | null,
-    ): any {
-        var cookies = "";
+        extraCookies: Record<string, string> = {},
+    ): SupertestTest {
+        let cookies = "";
         if (userToken != null) {
             cookies = "id_token=" + userToken;
         }
@@ -294,6 +338,12 @@ export class TestHelper {
                 cookies += "; ";
             }
             cookies += "temp_id=" + tempId;
+        }
+        for (const [name, value] of Object.entries(extraCookies)) {
+            if (cookies.length > 0) {
+                cookies += "; ";
+            }
+            cookies += `${name}=${value}`;
         }
         if (cookies.length > 0) {
             req = req.set("Cookie", [cookies]);

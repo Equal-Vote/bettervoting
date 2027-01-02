@@ -1,9 +1,17 @@
 import { Election, PartialBy, getApprovedRaces } from "./Election";
-import { ElectionRoll } from "./ElectionRoll";
 import { Race } from "./Race";
-import { Score } from "./Score";
 import { Uid } from "./Uid";
 import { OrderedVote, Vote } from "./Vote";
+
+// The channels a ballot can arrive by. An election lists the ones it accepts in
+// settings.allowed_submit_types (see ElectionSettings).
+//  - submitted_via_browser: a voter casts it on the website.
+//  - submitted_via_admin: an election admin uploads it.
+//  - submitted_via_integration: an external service (a discord bot, say) sends it, signed
+//    with the private key matching the election's auth_key (see castVoteController).
+//    electionValidation only lets an election with an auth_key allow it.
+export const BALLOT_SUBMIT_TYPES = ['submitted_via_browser', 'submitted_via_admin', 'submitted_via_integration'] as const;
+export type BallotSubmitType = typeof BALLOT_SUBMIT_TYPES[number];
 
 export interface NewBallotWithVoterID {
     voter_id: string;
@@ -29,7 +37,7 @@ export interface RaceCandidateOrder {
     candidate_id_order: Uid[];
 }
 
-export interface NewBallot extends PartialBy<Ballot,'ballot_id'|'create_date'|'update_date'|'head'> {}
+export type NewBallot = PartialBy<Ballot,'ballot_id'|'create_date'|'update_date'|'head'>;
 
 export interface OrderedNewBallot extends PartialBy<NewBallot,'votes'> {
     orderedVotes: OrderedVote[]
@@ -46,6 +54,9 @@ export interface BallotAction {
     action_type:string;
     actor:Uid;
     timestamp:number;
+    // Optional admin explanation, only on submitted_via_admin actions (the
+    // public audit log reports uploads as one event per batch). See AuditLog.ts.
+    audit_note?: string;
 }
 
 export interface BallotSubmitStatus {
@@ -114,10 +125,9 @@ export function ballotValidation(election: Election, obj:NewBallot): string | nu
         })
 
         if (['RankedRobin', 'IRV', 'STV'].includes(race.voting_method)) {
-            const numCandidates = race.candidates.length;
             vote.scores.forEach(score => {
                 // Arend: Removing check against numCandidates, that's not necessarily true for public RCV elections
-                    if (score && score.score !== null && (/*score.score > numCandidates ||*/ (maxRankings && score.score > maxRankings) || score.score < 0)) {
+                    if (score && score.score !== null && ((maxRankings && score.score > maxRankings) || score.score < 0)) {
                         outOfBoundsError +=  `Race: ${race.title}, Score: ${score.score}; `;
                     }
                 })

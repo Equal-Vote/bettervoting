@@ -35,7 +35,6 @@ function STARResultsViewer({ filterRandomFromLogs }: {filterRandomFromLogs: bool
   const rounds = race.num_winners;
   const roundIndexes = Array.from({length: rounds}, () => i++);
   const flags = useFeatureFlags();
-  const candidates = results.summaryData.candidates;
 
   results = results as starResults;
 
@@ -43,25 +42,21 @@ function STARResultsViewer({ filterRandomFromLogs }: {filterRandomFromLogs: bool
     <WinnerResultPages numWinners={rounds}>
       {roundIndexes.map((i) => <STARResultSummaryWidget key={`STAR-widget-${i}`} results={results} roundIndex={i} t={t}/>)}
     </WinnerResultPages>
-    {rounds == 1 &&
-      <DetailExpander>
-        <STARDetailedResults/>
-        <DetailExpander level={1}>
-          <STARResultDetailedStepsWidget results={results} rounds={rounds} t={t} filterRandomFromLogs={filterRandomFromLogs}/>
-          <STAREqualPreferencesWidget frontRunners={[results.roundResults[0].winners[0], results.roundResults[0].runner_up[0]] as [starCandidate, starCandidate]}/>
-          <HeadToHeadWidget/>
-          <VoterProfileWidget topScore={5}/>
-          {flags.isSet('ALL_STATS') && <ScoreRangeWidget/>}
-          {flags.isSet('ALL_STATS') && <ColumnDistributionWidget/>}
-          {flags.isSet('ALL_STATS') && <NameRecognitionWidget/>}
-        </DetailExpander>
-      </DetailExpander>
-    }
-    {rounds > 1 &&
-      <DetailExpander>
+    <DetailExpander>
+      {/* The score/runoff tables only know about one runoff pair, so they stay single-winner (#1674 keeps them out of scope). */}
+      {rounds == 1 && <STARDetailedResults/>}
+      {/* Stats for Nerds. Each widget must be one direct child in menu order: the level-1 expander
+          builds its dropdown from the registered children but indexes the raw children array. */}
+      <DetailExpander level={1}>
         <STARResultDetailedStepsWidget results={results} rounds={rounds} t={t} filterRandomFromLogs={filterRandomFromLogs}/>
+        <STAREqualPreferencesWidget/>
+        <HeadToHeadWidget/>
+        <VoterProfileWidget topScore={5}/>
+        {flags.isSet('ALL_STATS') && <ScoreRangeWidget/>}
+        {flags.isSet('ALL_STATS') && <ColumnDistributionWidget/>}
+        {flags.isSet('ALL_STATS') && <NameRecognitionWidget/>}
       </DetailExpander>
-    }
+    </DetailExpander>
   </ResultsViewer>
 }
 
@@ -251,7 +246,8 @@ function ApprovalResultsViewer() {
   </ResultsViewer>
 }
 
-function ResultsViewer({ methodKey, children }:{methodKey: string, children:ReactNode}) {
+// methodKey is accepted so every viewer names its method at the call site, but nothing reads it yet
+function ResultsViewer({ children }:{methodKey: string, children:ReactNode}) {
 
   return (
     <Box className="resultViewer">
@@ -315,7 +311,10 @@ function STARPRResultsViewer() {
     <WidgetContainer>
       <Widget title={title} wide>
         <Typography>
-            Chart shows total scores for the {remainingVoters} remaining unrepresented voters
+            {page == 1 ?
+              'Chart shows total scores from all voters' :
+              `Chart shows total scores from the ${remainingVoters} remaining unrepresented voters`
+            }
         </Typography>
         {flags.isSet('PR_CONTROLS') && <>
           <Typography sx={{mt: 2}}>Round Selector</Typography>
@@ -336,7 +335,10 @@ function STARPRResultsViewer() {
                   votes: Math.round(totalScore*10)/10,
                   label: undefined,
                   star: winIndex(results.summaryData.candidates[index]) < page,
-                  sortIndex: sortedCandidates.findIndex((c) => c.index == index)
+                  sortIndex: sortedCandidates.findIndex((c) => c.index == index),
+                  previousRoundVotes: page > 1
+                    ? Math.round(results.summaryData.weightedScoresByRound[page-2][index]*10)/10
+                    : undefined,
                 })
               )
           }
@@ -345,6 +347,7 @@ function STARPRResultsViewer() {
             (prev, totalScore) => Math.max(prev, totalScore), 0
           )}
           maxCandidates = {maxCandidates}
+          shadowKey='previousRoundVotes'
         />
         <Typography>Round Selector</Typography>
         <Pagination count={results.summaryData.weightedScoresByRound.length} page={page} onChange={handleChange} />
@@ -501,7 +504,15 @@ export default function Results({ race, results }: {race: Race, results: Electio
             }
             </Typography>
           }
-          <Typography variant="h6">{t('results.vote_count', {n: results.summaryData.nTallyVotes})}</Typography>
+          <Typography variant="h6">
+            {t('results.vote_count', {n: results.summaryData.nTallyVotes + results.summaryData.nAbstentions})}
+            {/* Proportional results are based on the tallied votes only (ex. quotas), so clarify why the numbers differ from the total */}
+            {['STAR_PR', 'STV'].includes(results.votingMethod) && results.summaryData.nAbstentions > 0 &&
+              <Typography component="span" sx={{display: 'block', color: '#808080', fontSize: '1rem'}}>
+                {t('results.abstention_count', {count: results.summaryData.nAbstentions})}
+              </Typography>
+            }
+          </Typography>
             {results.writeInDiagnostics?.numScoresDisregarded > 0 &&
               <Typography component="p" sx={{color: '#808080', fontSize: '0.9rem', mt: 1}}>
                 {results.writeInDiagnostics.numScoresDisregarded} write-in vote{results.writeInDiagnostics.numScoresDisregarded === 1 ? '' : 's'} not included in results
