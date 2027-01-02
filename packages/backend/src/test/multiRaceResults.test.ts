@@ -60,6 +60,7 @@ const TwoRaceElection: Election = {
         voter_access: 'open',
         voter_authentication: {},
         public_results: true,
+        allow_preliminary_results: true,
     } as ElectionSettings,
 } as Election;
 

@@ -32,6 +32,15 @@ test.describe('Create Election', () => {
 
         // Confirm Title
         await expect(page.getByRole('heading', { name: 'Favorite Fruit' })).toBeVisible({timeout: 2000})
+
+        // Nobody owns a "Publish Now" poll, so nobody could reveal its results later:
+        // it is created showing them while it is open.
+        const publishedId = new URL(page.url()).pathname.split('/')[1];
+        const published = await (await page.request.get(`${API_BASE_URL}/Election/${publishedId}`)).json();
+        expect(published.election.settings.allow_preliminary_results).toBe(true);
+        expect(published.election.settings.public_results).toBe(true);
+        expect((await page.request.get(`${API_BASE_URL}/ElectionResult/${publishedId}`)).status()).toBe(200);
+
         await page.getByRole('link', { name: 'Vote', exact: true }).click();
 
         // Confirm Candidates
@@ -63,7 +72,7 @@ test.describe('Create Election', () => {
 
         // Elections customized in the editor start with preliminary results off
         await page.getByRole('link', { name: 'Settings' }).click();
-        await expect(page.getByRole('switch', { name: /Show Preliminary Results/ })).not.toBeChecked({ timeout: 10000 });
+        await expect(page.getByRole('switch', { name: /Allow Preliminary Results/ })).not.toBeChecked({ timeout: 10000 });
     });
 
     test('Poll, Single Race, Customize in editor', async ({ page }) => {
@@ -90,7 +99,7 @@ test.describe('Create Election', () => {
 
         // Elections customized in the editor start with preliminary results off
         await page.getByRole('link', { name: 'Settings' }).click();
-        await expect(page.getByRole('switch', { name: /Show Preliminary Results/ })).not.toBeChecked({ timeout: 10000 });
+        await expect(page.getByRole('switch', { name: /Allow Preliminary Results/ })).not.toBeChecked({ timeout: 10000 });
     });
 
     test('Poll, Multi Race, default voter auth is device ID', async ({ page }) => {

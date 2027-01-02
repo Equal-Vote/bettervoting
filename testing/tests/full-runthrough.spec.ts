@@ -106,7 +106,7 @@ test('Full Runthrough', async ({ page }) => {
 	// toggle button per value, each labelled "<n> ranks"; pick "8". The control is behind
 	// the RANK_LIMIT flag, but a custom limit stays visible after the organizer turns it off.
 	await page.getByRole('link', { name: 'Settings' }).click();
-	await expect(page.getByRole('switch', { name: /Show Preliminary Results/ })).toBeVisible();
+	await expect(page.getByRole('switch', { name: /Allow Preliminary Results/ })).toBeVisible();
 	await expect(page.getByRole('group', { name: 'Rank Limit' })).toHaveCount(0);
 	// No race uses draggable ballots, so its setting goes in the "not used" box. The box is
 	// hidden when the flags leave nothing to put in it.
@@ -121,13 +121,10 @@ test('Full Runthrough', async ({ page }) => {
 	await setFeatureFlags(page, {});
 	await expect(notUsed).toHaveCount(0);
 	await expect(rankEight).toHaveAttribute('aria-pressed', 'true');
-	// Editor-created elections start with preliminary results off; turn them on so
-	// the results check at the end can see the winner.
-	const prelimResults = page.getByRole('switch', { name: /Show Preliminary Results/ });
-	await expect(prelimResults).not.toBeChecked();
-	await prelimResults.click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Submit' }).click();
-	await expect(prelimResults).toBeChecked();
+	// Allow results to be revealed while voting is still open.
+	const allowPreliminary = page.getByRole('switch', { name: /Allow Preliminary Results/ });
+	await allowPreliminary.check();
+	await expect(allowPreliminary).toBeChecked();
 
 	// Finalize
 	await page.getByRole('link', { name: 'Publish & Share' }).click();
@@ -135,6 +132,17 @@ test('Full Runthrough', async ({ page }) => {
 	await page.getByRole('button', { name: 'Submit'}).click();
 	// Close the "finalized" success dialog
 	await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+
+	// Results start hidden, so reveal them (still on Publish & Share). The election is
+	// open, so the dialog is the preliminary-results warning; confirm it.
+	const published = page.waitForResponse(response =>
+		response.url().endsWith(`/API/Election/${electionId}/setPublicResults`) &&
+		response.request().method() === 'POST'
+	);
+	await page.getByRole('switch', { name: /Reveal Results/ }).click();
+	await expect(page.getByRole('dialog')).toContainText('preliminary results');
+	await page.getByRole('button', { name: 'Submit' }).click();
+	expect((await (await published).json()).election.settings.public_results).toBe(true);
 
 	// Vote
 	await page.getByRole('link', { name: 'Live Ballot' }).click();

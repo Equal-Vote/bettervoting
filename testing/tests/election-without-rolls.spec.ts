@@ -107,6 +107,7 @@ test.beforeEach(async ({ context, request }) => {
                     },
                     "ballot_updates": false,
                     "public_results": true,
+                    "allow_preliminary_results": true,
                     "time_zone": "America/Denver",
                     "random_candidate_order": false,
                     "require_instruction_confirmation": true,
@@ -126,7 +127,7 @@ test.beforeEach(async ({ context, request }) => {
 test('draggable ballots and network limits stay visible once configured', async ({page}) => {
     await page.goto(`/${electionId}/admin/settings`);
     const draggable = page.getByRole('switch', { name: /Use Draggable Ballots/ });
-    await expect(page.getByRole('switch', { name: /Show Preliminary Results/ })).toBeVisible();
+    await expect(page.getByRole('switch', { name: /Allow Preliminary Results/ })).toBeVisible();
     await expect(draggable).toHaveCount(0);
     await setFeatureFlags(page, { DRAGGABLE_BALLOT: true });
     const saved = page.waitForResponse(`**/API/Election/${electionId}/edit`);
