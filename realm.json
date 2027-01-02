@@ -1459,7 +1459,7 @@
     "port": "465",
     "host": "smtp.sendgrid.net",
     "replyTo": "",
-    "from": "elections@star.vote",
+    "from": "noreply@bettervoting.com",
     "fromDisplayName": "",
     "user": "apikey"
   },
