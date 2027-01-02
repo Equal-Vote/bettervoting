@@ -94,6 +94,15 @@ export default function ElectionSettings() {
     const hasRcvRace = election.races.some(race => race.voting_method === 'IRV');
     const hasRankedRace = election.races.some(race => ['IRV', 'STV', 'RankedRobin'].includes(race.voting_method));
 
+    // Both settings are behind feature flags. A choice that was already saved stays visible
+    // without the flag. Finalization also writes the default limit on elections that never
+    // chose one, so the default doesn't count as a choice.
+    const rankLimitValue = election.settings.max_rankings ?? default_rankings;
+    const showDraggable = flags.isSet('DRAGGABLE_BALLOT') || !!election.settings.draggable_ballot;
+    const showRankLimit = flags.isSet('RANK_LIMIT') || rankLimitValue !== default_rankings;
+    const draggableNotUsed = showDraggable && !hasRcvRace;
+    const rankLimitNotUsed = showRankLimit && !hasRankedRace;
+
     // max_rankings is set for every election (defaulting to default_rankings), so there
     // is no toggle in front of it.
     const rankLimit = (
@@ -103,7 +112,7 @@ export default function ElectionSettings() {
                 <Tip name='max_rankings' values={{ min_rankings, max_rankings }} />
             </Typography>
             <ToggleButtonGroup
-                value={election.settings.max_rankings ?? default_rankings}
+                value={rankLimitValue}
                 exclusive
                 disabled={election.state !== 'draft' || !hasRankedRace}
                 aria-label='Rank Limit'
@@ -203,7 +212,7 @@ export default function ElectionSettings() {
                     <ElectionSwitchSetting settingKey="random_candidate_order" />
                     <ElectionSwitchSetting settingKey="ballot_updates" />
                     <ElectionSwitchSetting settingKey="require_instruction_confirmation" />
-                    {hasRcvRace && <ElectionSwitchSetting settingKey="draggable_ballot" />}
+                    {showDraggable && hasRcvRace && <ElectionSwitchSetting settingKey="draggable_ballot" />}
                     {/* Note: this can't use ElectionSwitchSetting because we need to use the results from makePublicResultsRequest as the source of truth */}
                     <SwitchSetting
                         label={election.state === 'closed' || election.state === 'archived' ? t('election_settings.public_results') : t('election_settings.preliminary_results')}
@@ -219,7 +228,7 @@ export default function ElectionSettings() {
                         disabled={election.state !== 'draft' || !browsable}
                         disabledMessage={browsable ? undefined : t('disabled_msgs.is_public_when_voter_list')}
                     />
-                    {hasRankedRace && rankLimit}
+                    {showRankLimit && hasRankedRace && rankLimit}
                     {flags.isSet('PRECINCTS') && (
                         <Box sx={{ py: 0.5 }}>
                             {/* Voter groups are assigned per row of the voter list, so they
@@ -235,7 +244,7 @@ export default function ElectionSettings() {
                             )}
                         </Box>
                     )}
-                    {(!hasRcvRace || !hasRankedRace) && (
+                    {(draggableNotUsed || rankLimitNotUsed) && (
                         <Box
                             role='group'
                             aria-label={t('election_settings.not_used.title')}
@@ -247,14 +256,14 @@ export default function ElectionSettings() {
                             <Typography variant='body2' sx={{ mb: 1 }}>
                                 {t('election_settings.not_used.description')}
                             </Typography>
-                            {!hasRcvRace && (
+                            {draggableNotUsed && (
                                 <ElectionSwitchSetting
                                     settingKey="draggable_ballot"
                                     disabled
                                     disabledMessage={t('election_settings.not_used.draggable_ballot')}
                                 />
                             )}
-                            {!hasRankedRace && <>
+                            {rankLimitNotUsed && <>
                                 {rankLimit}
                                 <FormHelperText sx={{ mt: 0, ml: SECONDARY_INDENT, fontStyle: 'italic' }}>
                                     {t('election_settings.not_used.max_rankings')}

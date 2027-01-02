@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { API_BASE_URL, getSub } from './helperfunctions';
+import { API_BASE_URL, getSub, setFeatureFlags } from './helperfunctions';
 import { randomUUID } from 'crypto';
 import { Election } from '@equal-vote/star-vote-shared/domain_model/Election';
 
@@ -123,9 +123,69 @@ test.beforeEach(async ({ context, request }) => {
     electionId = election.election_id;
 });
 
+test('draggable ballots and network limits stay visible once configured', async ({page}) => {
+    await page.goto(`/${electionId}/admin/settings`);
+    const draggable = page.getByRole('switch', { name: /Use Draggable Ballots/ });
+    await expect(page.getByRole('switch', { name: /Show Preliminary Results/ })).toBeVisible();
+    await expect(draggable).toHaveCount(0);
+    await setFeatureFlags(page, { DRAGGABLE_BALLOT: true });
+    const saved = page.waitForResponse(`**/API/Election/${electionId}/edit`);
+    await draggable.click();
+    expect((await saved).status()).toBe(200);
+    await setFeatureFlags(page, {});
+    await expect(draggable).toBeChecked();
+
+    await page.goto(`/${electionId}/admin/voters`);
+    const network = page.getByLabel('WiFi/cellular network');
+    await expect(page.getByLabel('no limit')).toBeChecked();
+    await expect(network).toHaveCount(0);
+    await setFeatureFlags(page, { IP_AUTH: true });
+    await network.click();
+    await expect(network).toBeChecked();
+    await setFeatureFlags(page, {});
+    await expect(network).toBeChecked();
+    await expect(page.getByLabel('user (login required)')).toHaveCount(0);
+});
+
+test('the STV flag controls new choices without hiding a saved STV race', async ({page}) => {
+    await page.goto(`/${electionId}/admin/build_ballot`);
+    const dialog = page.getByRole('dialog', { name: 'Edit Race' });
+    const showMethods = async (raceButton: string) => {
+        await page.getByRole('button', { name: raceButton }).click();
+        await dialog.getByRole('button', { name: /Select the voting method|with \d+.*winner/i }).click();
+        await dialog.getByRole('radio', { name: 'Proportional Multi-Winner' }).click();
+        await dialog.getByRole('button', { name: 'Next' }).click();
+        await expect(dialog.getByRole('radio', { name: 'Proportional STAR Voting' })).toBeVisible();
+    };
+    const more = dialog.getByRole('button', { name: 'more-options' });
+    const stv = dialog.getByRole('radio', { name: 'Single Transferable Vote' });
+    await showMethods('Add Race');
+    await expect(more).toHaveCount(0);
+    await expect(stv).toHaveCount(0);
+    await setFeatureFlags(page, { STV: true });
+    await showMethods('Edit Race: Race 1');
+    await more.click();
+    await stv.click();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toBeHidden();
+    await setFeatureFlags(page, {});
+    await showMethods('Edit Race: Race 1');
+    await more.click();
+    await expect(stv).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await showMethods('Add Race');
+    await expect(more).toHaveCount(0);
+    await expect(stv).toHaveCount(0);
+});
+
 test('vote in election restricted by account', async ({page}) => {
     await page.goto(`/${electionId}/admin/voters`);
+    await expect(page.getByLabel('no limit')).toBeChecked();
+    await expect(page.getByLabel('user (login required)')).toHaveCount(0);
+    await setFeatureFlags(page, { KEYCLOAK_AUTH: true });
     await page.getByLabel('user (login required)').click();
+    await expect(page.getByLabel('user (login required)')).toBeChecked();
+    await setFeatureFlags(page, {});
     await expect(page.getByLabel('user (login required)')).toBeChecked();
     await page.getByRole('link', { name: 'Publish & Share' }).click();
     await page.waitForURL(`**/${electionId}/admin/publish`)

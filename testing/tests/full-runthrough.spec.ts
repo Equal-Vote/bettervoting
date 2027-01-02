@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-import {  API_BASE_URL } from './helperfunctions';
+import { API_BASE_URL, setFeatureFlags } from './helperfunctions';
 let electionId = '';
 
 test('Full Runthrough', async ({ page }) => {
@@ -103,11 +103,23 @@ test('Full Runthrough', async ({ page }) => {
 
 	// Election Settings. The rank limit only applies to ranked races, so it is greyed out
 	// until one exists (race 2 is Ranked Robin). It is an inline segmented control, one
-	// toggle button per value, each labelled "<n> ranks"; pick "8". Asserting aria-pressed
-	// gives the optimistic write a settle point before we navigate away.
+	// toggle button per value, each labelled "<n> ranks"; pick "8". The control is behind
+	// the RANK_LIMIT flag, but a custom limit stays visible after the organizer turns it off.
 	await page.getByRole('link', { name: 'Settings' }).click();
+	await expect(page.getByRole('switch', { name: /Show Preliminary Results/ })).toBeVisible();
+	await expect(page.getByRole('group', { name: 'Rank Limit' })).toHaveCount(0);
+	// No race uses draggable ballots, so its setting goes in the "not used" box. The box is
+	// hidden when the flags leave nothing to put in it.
+	const notUsed = page.getByRole('group', { name: /Not used by this/ });
+	await expect(notUsed).toHaveCount(0);
+	await setFeatureFlags(page, { RANK_LIMIT: true, DRAGGABLE_BALLOT: true });
+	await expect(notUsed.getByRole('switch', { name: /Use Draggable Ballots/ })).toBeDisabled();
 	const rankEight = page.getByRole('button', { name: '8 ranks' });
+	const saved = page.waitForResponse(`**/API/Election/${electionId}/edit`);
 	await rankEight.click();
+	expect((await saved).status()).toBe(200);
+	await setFeatureFlags(page, {});
+	await expect(notUsed).toHaveCount(0);
 	await expect(rankEight).toHaveAttribute('aria-pressed', 'true');
 	// Editor-created elections start with preliminary results off; turn them on so
 	// the results check at the end can see the winner.
