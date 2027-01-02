@@ -51,7 +51,7 @@ describe("Voters can't prove how they voted", () => {
 
         const receipt = emailService.sentEmails.find(m => m.subject.startsWith('Ballot Receipt'));
         expect(receipt).toBeDefined();
-        const ballots = await th.getRequest(`/API/Election/${electionId}/ballots`, testInputs.user1token);
+        const ballots = await th.getRequest(`/API/Election/${electionId}/anonymizedBallots`, testInputs.user1token);
         expect(ballots.statusCode).toBe(200);
         const ballotId = ballots.body.ballots[0].ballot_id as string;
         return { electionId, ballotId, receipt: receipt!, voterId };

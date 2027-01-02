@@ -350,9 +350,9 @@ describe("Zero-ballot paths", () => {
         th.testComplete();
     });
 
-    test("getBallots returns empty list when no ballots exist", async () => {
+    test("anonymizedBallots returns empty list when no ballots exist", async () => {
         const res = await th.getRequest(
-            `/API/Election/${election.election_id}/ballots`,
+            `/API/Election/${election.election_id}/anonymizedBallots`,
             testInputs.user1token,
         );
         expect(res.statusCode).toBe(200);
