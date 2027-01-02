@@ -302,9 +302,12 @@ test.describe('Add Voters', () => {
         await expect(page.getByRole('heading', { name: 'Thank you for voting!' })).toBeVisible();
         await page.waitForTimeout(200) // give the backend a short window to process to ensure that both voters show up int he table
         await page.goto(`/${electionId}/admin/voters`)
-        await page.getByRole('columnheader', { name: 'Has Voted' }).getByRole('combobox').click();
+        const votedFilter = page.getByRole('columnheader', { name: 'Has Voted' }).getByRole('combobox');
+        await expect(votedFilter).toHaveText('Select category');
+        await votedFilter.click();
         await page.getByRole('option', { name: 'Not Voted', exact: true }).getByRole('checkbox').uncheck();
         await page.locator('#menu- > .MuiBackdrop-root').click();
+        await expect(votedFilter).toHaveText('Select category');
         await expect(page.getByText('1–2 of 2')).toBeVisible();
         await expect(page.getByRole('rowheader', { name: '1' })).toBeVisible();
         await expect(page.getByRole('rowheader', { name: '2' })).toBeVisible();
