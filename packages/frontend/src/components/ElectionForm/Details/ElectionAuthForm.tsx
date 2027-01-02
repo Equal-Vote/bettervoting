@@ -1,5 +1,6 @@
 import { FormControl, FormControlLabel, FormLabel, Grid, Paper, Radio, Typography } from "@mui/material"
 import useElection from '../../ElectionContextProvider';
+import useFeatureFlags from '../../FeatureFlagContextProvider';
 import { useSubstitutedTranslation } from '~/components/util';
 import {
     getVoterAuthenticationMode,
@@ -10,6 +11,7 @@ import {
 export default function ElectionAuthForm() {
 
     const { election, refreshElection, updateElection } = useElection()
+    const flags = useFeatureFlags();
     // Try to read the canonical mode; legacy non-canonical rows leave all radios unchecked.
     let currentMode: VoterAuthenticationMode | null;
     try { currentMode = getVoterAuthenticationMode(election.settings); } catch { currentMode = null; }
@@ -50,22 +52,22 @@ export default function ElectionAuthForm() {
                             value="device_id"
                         />}
                         label={t('admin_home.voter_authentication.device_label')} />
-                    <FormControlLabel control={
+                    {(email || flags.isSet('KEYCLOAK_AUTH')) && <FormControlLabel control={
                         <Radio
                             disabled = {election.state !== 'draft'}
                             checked={email}
                             onChange={() => handleUpdate('open_unique_keycloak')}
                             value="email"
                         />}
-                        label={t('admin_home.voter_authentication.email_label')} />
-                    <FormControlLabel control={
+                        label={t('admin_home.voter_authentication.email_label')} />}
+                    {(ip || flags.isSet('IP_AUTH')) && <FormControlLabel control={
                         <Radio
                             disabled = {election.state !== 'draft'}
                             checked={ip}
                             onChange={() => handleUpdate('open_unique_ip_address')}
                             value="ip"
                         />}
-                        label={t('admin_home.voter_authentication.ip_label')} />
+                        label={t('admin_home.voter_authentication.ip_label')} />}
                     <FormControlLabel control={
                         <Radio
                             disabled = {election.state !== 'draft'}

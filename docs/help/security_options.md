@@ -47,6 +47,9 @@ If you don't have a full list of emails, then the ID list is also available as a
 
 For more casual elections, like online polls, you won't have a voter list available, but BetterVoting still offers some security options to fit your needs.
 
+{: .note }
+> "One vote per user" and "One vote per network" are beta options, so they're hidden on the Manage Voters page until you turn on their [feature flag](how_to_enable_beta_features.md): `KEYCLOAK_AUTH` or `IP_AUTH`. An option you've already chosen stays visible.
+
 ### One vote per device
 
 Stores a cookie to ensure voter can't vote multiple times while using the same browser. This is default option when trying to ensure one person, one vote for casual elections. It provides a great user experience, while also ensuring basic security.

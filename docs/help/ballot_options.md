@@ -22,6 +22,9 @@ Several settings change what the ballot looks like and how voters interact with 
 
 Randomized order, instruction confirmation, vote editing, and write-ins work with every voting method. The rank limit applies to every ranked method (RCV, STV, Ranked Robin); the drag-and-drop option applies to RCV races. The skipped-rank rule discussed at the end of this page affects RCV counting only.
 
+{: .note }
+> Draggable ballots and the rank limit are beta options, so they're hidden on the Settings page until you turn on their [feature flag](how_to_enable_beta_features.md): `DRAGGABLE_BALLOT` or `RANK_LIMIT`. An option you've already changed stays visible.
+
 ## Randomize Candidate Order
 
 When this is on, each ballot page shuffles the candidates into a fresh random order every time it loads — two voters (or the same voter reloading the page) will generally see different orders. This counteracts ballot-order bias: candidates listed first tend to pick up extra support simply for being first, so randomizing spreads that advantage evenly instead of giving it to whoever you happened to list first.

@@ -44,6 +44,11 @@ const flagDefinitions = {
 	ELECTION_TESTIMONIALS:
 		'Enables the election testimonials widget on the landing page',
 	PRECINCTS: 'Allows elections to groups voters by precinct',
+	DRAGGABLE_BALLOT: 'Show the setting for drag-and-drop ranked ballots',
+	RANK_LIMIT: 'Show the rank limit in election settings',
+	STV: 'Offer Single Transferable Vote for proportional races',
+	IP_AUTH: 'Offer one vote per network in Manage Voters',
+	KEYCLOAK_AUTH: 'Offer one vote per signed-in user in Manage Voters',
 	THEMES: "Let's user pick a theme for their UI (temporarily via the top-right account button)",
 	ALL_STATS: 'Show all work in progress widgets under "Stats for Nerds"',
 	PR_CONTROLS: 'Adds extra controls for PR results',
