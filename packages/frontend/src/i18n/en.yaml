@@ -10,6 +10,7 @@ election_home:
   ended_time: '{{capital_election}} ended on {{datetime, datetime}}'
   vote: Vote
   or_view_results: or view results
+  no_online_voting: This {{election}} doesn't take {{votes}} on this website.
   ballot_submitted: '{{capital_ballot}} Submitted'
   view_results: View Results
   drafted: This election is still being drafted
@@ -79,8 +80,6 @@ ballot:
   instructions_rcv_draggable: Drag candidates left → right. Rank 1 is your top choice. Your vote never counts for a candidate you leave unranked.
 
   dialog_submit_title: Submit {{capital_ballot}}?
-  dialog_send_receipt: Send Ballot Receipt Email?
-  dialog_email_placeholder: Receipt Email (Optional)
   dialog_cancel: Cancel
   dialog_submit: Submit
   dialog_abstention: Abstained - All candidates were left blank or marked the same
@@ -1016,7 +1015,7 @@ about:
     - 'Evans Tucker [@evanstucker](https://github.com/evanstucker-hates-2fa): BetterVoting Infrastructure Lead'
     - 'Adam Masiarek [@masiarek](https://github.com/masiarek): BetterVoting Testing & Admin Lead'
     - 'Jon Blauvelt [@JonBlauvelt](https://github.com/JonBlauvelt): BetterVoting Dev Lead'
-    - 'Jackson Loper [@JonBlauvelt](https://github.com/JonBlauvelt): BetterVoting Dev Lead'
+    - 'Jackson Loper [@jacksonloper](https://github.com/jacksonloper): BetterVoting Dev Lead'
   contributors_title: All Contributors
   # The image Id can be found by copying the image address of their github profile
   contributors:
@@ -1205,12 +1204,6 @@ admin_home:
     message: This removes all {{voter_count}} voters from your election and unlocks your voter list settings so you can change them. You'll need to add your voters again afterwards. Would you like to continue?
     submit: 'Yes, clear the list'
 
-  finalize_email_confirm:
-    title: Send Email Blast
-    message: You can send emails from the voters tab at anytime. Would you like to notify your voters? 
-    cancel: 'No, not now'
-    submit: 'Yes, take me to the voters tab'
-
   finalize_snack: 'Election successfully finalized!'
   
   duplicate_confirm:
@@ -1254,6 +1247,13 @@ election_settings:
   is_public: Make {{capital_election}} Publicly Searchable !tip(is_public)
 
   max_rankings: Set Number Of Rankings Allowed !tip(max_rankings)
+
+  # Settings that do nothing for this election's voting methods, shown greyed out at the bottom
+  not_used:
+    title: Not used by this {{election}}
+    description: These settings only affect certain voting methods, and none of your {{races}} use them.
+    draggable_ballot: Only used by Ranked Choice Voting (RCV) {{races}}.
+    max_rankings: Only used by ranked {{races}} (Ranked Choice Voting, Single Transferable Vote, or Ranked Robin).
 
   contact_email: Election Support Email !tip(contact_email)
 
@@ -1329,6 +1329,17 @@ voters:
     invite: "{{capital_election}} Invitation Template"
     receipt: "Voter Receipt Template"
     blank: Empty Template
+
+# Messages for things that need a signed-in account with a verified email address
+verified_email:
+  vote_title: Verify your email address to vote
+  vote_description: This {{election}} gives one vote to each account email address, and the address on your account has not been verified yet. Log out and log back in to be sent a verification link, or check your account settings, then return to this page.
+  log_out: Log out
+  account_settings: Account settings
+  send_sign_in_link: Sign in
+  send_sign_in_rest: with a verified email address to send emails to voters.
+  send_unverified: The email address on your account has not been verified. Verify it (log out and back in to be sent a link) before sending emails to voters.
+  photo_failed: The photo could not be uploaded.
 
 # Table filters
 table:

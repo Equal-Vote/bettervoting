@@ -23,6 +23,7 @@ One thing to know up front: **BetterVoting hosts the election, but the election 
 | `Invalid Voter ID` | The ID you entered isn't on this election's voter list. | Re-enter it exactly as it was given to you, then contact the organiser. |
 | `You are not authorized to vote in this election` | You're signed in, but your email address isn't on the voter list. | Contact the organiser and confirm which address they registered. |
 | `You must log in to access this election` | This election requires a signed-in, email-verified account. | Click the log in link in that message and sign in. |
+| `Verify your email address to vote` | You're signed in, but the email address on your account hasn't been verified. | Log out and log back in; you'll be sent a verification link. Then return to the election. |
 | `Voter ID Required for closed elections` | You submitted without entering a voter ID. | Enter your voter ID on the election page, or open your unique voting link. |
 | `Voter ID does not match saved voter roll` | The ID you supplied doesn't match the voter record. | Check for typos and extra spaces; contact the organiser. |
 | `Email does not match saved election roll` | You're signed in with a different email than the one on the voter list. | Sign in with the registered address, or ask the organiser to update it. |
@@ -97,7 +98,7 @@ After a successful submission you land on a page headed *"Ballot Submitted"* —
 
 Beyond that, there are two positive confirmations:
 
-- **The receipt email.** In the submit dialog you can have a receipt sent (*"Send Ballot Receipt Email?"*). If your email is already known — from your voting link or your account — the dialog shows where the receipt will go; otherwise you can type an address into the optional field. The receipt's subject is *"Ballot Receipt For"* followed by the election title. **If no email address is provided, no receipt is sent** — there is no way to generate one later, so enter an address if you want proof.
+- **The receipt email.** If you were invited by email, or you're signed in to an account with a verified email address, a receipt is sent automatically, and the submit dialog shows where it will go. The receipt's subject is *"Ballot Receipt For"* followed by the election title. **If the dialog doesn't mention a receipt, none is sent** — there is no way to generate one later, so sign in before voting if you want proof.
 - **No ballot lookup.** You aren't given a ballot ID or a link to view your ballot after voting. This is deliberate: it protects voters from being pressured to prove how they voted.
 
 If the election publishes live tallies, you may also be able to watch the count as it happens — see [Preliminary Results](preliminary_results.md). Whether results are visible, and when, is the organiser's choice.

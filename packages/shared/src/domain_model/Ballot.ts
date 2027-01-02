@@ -3,6 +3,16 @@ import { Race } from "./Race";
 import { Uid } from "./Uid";
 import { OrderedVote, Vote } from "./Vote";
 
+// The channels a ballot can arrive by. An election lists the ones it accepts in
+// settings.allowed_submit_types (see ElectionSettings).
+//  - submitted_via_browser: a voter casts it on the website.
+//  - submitted_via_admin: an election admin uploads it.
+//  - submitted_via_integration: an external service (a discord bot, say) sends it, signed
+//    with the private key matching the election's auth_key (see castVoteController).
+//    electionValidation only lets an election with an auth_key allow it.
+export const BALLOT_SUBMIT_TYPES = ['submitted_via_browser', 'submitted_via_admin', 'submitted_via_integration'] as const;
+export type BallotSubmitType = typeof BALLOT_SUBMIT_TYPES[number];
+
 export interface NewBallotWithVoterID {
     voter_id: string;
     ballot: OrderedNewBallot;

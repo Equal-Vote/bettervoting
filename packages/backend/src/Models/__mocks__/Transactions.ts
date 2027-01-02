@@ -10,12 +10,22 @@ export default class TransactionsDB {
     _transactions: Transaction[] = [];
     _nextId = 1;
 
-    async insert(transaction: Omit<Transaction, 'id'>, ctx: ILoggingContext): Promise<void> {
+    async tryLockCheckout(_election_id: string, _ctx: ILoggingContext, _trx: KyselyTransaction<Database>): Promise<boolean> {
+        return true;
+    }
+
+    async getPendingSessionIds(election_id: string, _ctx: ILoggingContext, _trx?: KyselyTransaction<Database>): Promise<string[]> {
+        return this._transactions
+            .filter(t => t.election_id === election_id && t.status === 'pending')
+            .map(t => t.stripe_checkout_session_id);
+    }
+
+    async insert(transaction: Omit<Transaction, 'id'>, ctx: ILoggingContext, _trx?: KyselyTransaction<Database>): Promise<void> {
         Logger.debug(ctx, `MockTransactions insert stripe_checkout_session_id=${transaction.stripe_checkout_session_id}`);
         this._transactions.push({ ...transaction, id: this._nextId++ });
     }
 
-    async getByStripeSessionId(stripe_checkout_session_id: string, _ctx: ILoggingContext): Promise<Transaction | null> {
+    async getByStripeSessionId(stripe_checkout_session_id: string, _ctx: ILoggingContext, _trx?: KyselyTransaction<Database>): Promise<Transaction | null> {
         return this._transactions.find(t => t.stripe_checkout_session_id === stripe_checkout_session_id) ?? null;
     }
 
@@ -29,9 +39,9 @@ export default class TransactionsDB {
         return 'completed';
     }
 
-    async markExpired(stripe_checkout_session_id: string, _ctx: ILoggingContext): Promise<void> {
+    async markExpired(stripe_checkout_session_id: string, _ctx: ILoggingContext, _trx?: KyselyTransaction<Database>): Promise<void> {
         const transaction = this._transactions.find(t => t.stripe_checkout_session_id === stripe_checkout_session_id);
-        if (transaction) {
+        if (transaction?.status === 'pending') {
             transaction.status = 'expired';
         }
     }
